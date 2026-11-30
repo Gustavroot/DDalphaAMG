@@ -4036,7 +4036,7 @@ void cuda_apply_schur_complement_PRECISION( cuda_vector_PRECISION out,
 
   // out_e = Dee * in_e
   PROF_PRECISION_START_UNTHREADED( _SC );
-  cuda_diag_ee_componentwise_PRECISION(out, in, op->clover_componentwise_gpu, op->num_even_sites, l);
+  cuda_op_diag_ee_PRECISION(out, in, op, 0, op->num_even_sites, l);
   PROF_PRECISION_STOP_UNTHREADED( _SC, 1 );
 
   // tmp0_o = tmp0_o + Doe * in_e .. but note now tmp0_o is zero right before this call
@@ -4046,8 +4046,7 @@ void cuda_apply_schur_complement_PRECISION( cuda_vector_PRECISION out,
 
   // tmp1_o = Dooinv * tmp0_o
   PROF_PRECISION_START_UNTHREADED( _SC );
-  cuda_diag_oo_inv_componentwise_PRECISION( tmp1+start_odd, tmp0+start_odd,
-                                            op->clover_componentwise_gpu+css*(start_odd/12),
+  cuda_op_diag_oo_inv_PRECISION( tmp1+start_odd, tmp0+start_odd, op, op->num_even_sites,
                                             op->num_odd_sites, l );
   PROF_PRECISION_STOP_UNTHREADED( _SC, 0 );
 
@@ -4434,8 +4433,7 @@ void cuda_solve_oddeven_PRECISION( gmres_PRECISION_struct *p, operator_PRECISION
 
   // odd to even
   PROF_PRECISION_START_UNTHREADED( _SC );
-  cuda_diag_oo_inv_componentwise_PRECISION( tmp+start_odd, b+start_odd,
-                                            op->clover_componentwise_gpu+css*(start_odd/12),
+  cuda_op_diag_oo_inv_PRECISION( tmp+start_odd, b+start_odd, op, op->num_even_sites,
                                             op->num_odd_sites, l );
   PROF_PRECISION_STOP_UNTHREADED( _SC, 0 );
 
@@ -4473,8 +4471,7 @@ void cuda_solve_oddeven_PRECISION( gmres_PRECISION_struct *p, operator_PRECISION
     //bicgstab_PRECISION( p, l, threading );
   }
 
-  cuda_diag_oo_inv_componentwise_PRECISION( x+start_odd, b+start_odd,
-                                            op->clover_componentwise_gpu+css*(start_odd/12),
+  cuda_op_diag_oo_inv_PRECISION( x+start_odd, b+start_odd, op, op->num_even_sites,
                                             op->num_odd_sites, l );
 
   // even to odd
@@ -4486,8 +4483,7 @@ void cuda_solve_oddeven_PRECISION( gmres_PRECISION_struct *p, operator_PRECISION
   PROF_PRECISION_STOP_UNTHREADED( _NC, 1 );
 
   PROF_PRECISION_START_UNTHREADED( _SC );
-  cuda_diag_oo_inv_componentwise_PRECISION( b+start_odd, tmp+start_odd,
-                                            op->clover_componentwise_gpu+css*(start_odd/12),
+  cuda_op_diag_oo_inv_PRECISION( b+start_odd, tmp+start_odd, op, op->num_even_sites,
                                             op->num_odd_sites, l );
   PROF_PRECISION_STOP_UNTHREADED( _SC, 1 );
 
@@ -4674,9 +4670,7 @@ void cuda_apply_oe_op_PRECISION( cuda_vector_PRECISION out, cuda_vector_PRECISIO
 
   // even to even : tmp0_e = Dee * in_e
   PROF_PRECISION_START_UNTHREADED( _SC );
-  cuda_diag_ee_componentwise_PRECISION( tmp0, in,
-                                       op->clover_componentwise_gpu,
-                                       op->num_even_sites, l );
+  cuda_op_diag_ee_PRECISION( tmp0, in, op, 0, op->num_even_sites, l );
   PROF_PRECISION_STOP_UNTHREADED( _SC, 1 );
   // tmp1_e = tmp1_e + Deo * in_o .. but note how tmp1_e is zero right before this call
   PROF_PRECISION_START_UNTHREADED( _NC );
@@ -4689,9 +4683,16 @@ void cuda_apply_oe_op_PRECISION( cuda_vector_PRECISION out, cuda_vector_PRECISIO
 
   // odd to odd : tmp0_o = Doo * in_o
   PROF_PRECISION_START_UNTHREADED( _SC );
-  cuda_diag_ee_componentwise_PRECISION( tmp0+start_odd, in+start_odd,
-                                       op->clover_componentwise_gpu_oo_copy,
-                                       op->num_odd_sites, l );
+  // D_oo is kept (not inverted) only in the single-precision copy: this operator computes the
+  // residual before the smoother, outside the half-precision window
+  {
+    constexpr size_t blockSize = 128;
+    const size_t gridSize = minGridSizeForN( op->num_odd_sites, blockSize );
+    cuda_site_diag_ee_componentwise_PRECISION<<<gridSize, blockSize>>>( tmp0+start_odd, in+start_odd,
+                                                                         op->clover_componentwise_gpu_oo_copy,
+                                                                         op->num_odd_sites );
+    cuda_safe_call( cudaDeviceSynchronize() );
+  }
   PROF_PRECISION_STOP_UNTHREADED( _SC, 0 );
   // tmp1_o = tmp1_o + Doe * in_e .. but note how tmp1_o is zero right before this call
   PROF_PRECISION_START_UNTHREADED( _NC );
