@@ -22,7 +22,8 @@
   void cuda_coarse_oddeven_PRECISION_op_to_gpu( level_struct *l );
   void cuda_coarse_oddeven_PRECISION_free( level_struct *l );
 
-  // on GPU vectors of length l->vector_size (one thread, default stream, synchronised on return)
+  // on GPU vectors of length l->vector_size (one thread, default stream; not synchronized on return:
+  // the work is ordered on the default stream, synchronize before reading the result on the host)
   void cuda_coarse_self_couplings_PRECISION( cuda_vector_PRECISION y, cuda_vector_PRECISION x,
                                              int start, int end, operator_PRECISION_struct *op, level_struct *l );
   void cuda_coarse_pn_hopping_term_PRECISION( cuda_vector_PRECISION out, cuda_vector_PRECISION in,

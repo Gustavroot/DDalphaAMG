@@ -26,8 +26,9 @@ extern "C"{
 // column j at A[2*j*lda + i] and its imaginary parts at A[(2*j+1)*lda + i], i = 0..n-1, with
 // lda = n rounded up to a multiple of SIMD_LENGTH_PRECISION (see cgemv and cgenmv in sse_blas_vectorized.h).
 //
-// The kernels use one thread per row of a matrix-vector product: the threads of a site read the
-// same entries of the vector and consecutive entries of each column of the matrix.
+// The kernels compute each row of a matrix-vector product with one thread: the threads of a site read
+// the same entries of the vector and consecutive entries of each column of the matrix (the hopping
+// kernel uses one block per site, see cuda_coarse_hopping_kernel_PRECISION).
 
 static constexpr int coarse_oe_block_size = 128;
 
