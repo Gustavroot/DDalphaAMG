@@ -973,23 +973,27 @@ extern "C" void cuda_block_vector_PRECISION_minus( cuda_vector_PRECISION out, cu
 
 // TODO: generalize to receive a CUDA stream as parameter
 
-__global__ void _cuda_vector_PRECISION_define( cuda_vector_PRECISION phi, cu_cmplx_PRECISION scalar ){
+// launch configuration of the elementwise vector kernels: 256 threads per block and a grid-stride
+// loop over at most 1024 blocks (one element per thread with 32-thread blocks left the GPU limited
+// by the block scheduling: 5-30% of the DRAM bandwidth for define, scale, saxpy and minus)
+static constexpr int cuda_vector_block_size = 256;
+static inline int cuda_vector_grid_size( int length ) {
+  int nr_blocks = (length+cuda_vector_block_size-1)/cuda_vector_block_size;
+  return nr_blocks < 1 ? 1 : ( nr_blocks > 1024 ? 1024 : nr_blocks );
+}
 
-  int idx = threadIdx.x + blockDim.x * blockIdx.x;
-
-  phi[idx] = scalar;
-
+__global__ void _cuda_vector_PRECISION_define( cuda_vector_PRECISION phi, cu_cmplx_PRECISION scalar, int length ){
+  for ( int idx = threadIdx.x + blockDim.x*blockIdx.x; idx < length; idx += blockDim.x*gridDim.x )
+    phi[idx] = scalar;
 }
 
 
 extern "C" void cuda_vector_PRECISION_define( cuda_vector_PRECISION phi, cu_cmplx_PRECISION scalar, int start,
                                               int length, level_struct *l, int sync_type, int stream_id, cudaStream_t *streams ){
 
-  int nr_threads = length;
-  int threads_per_cublock = 32;
-
-  _cuda_vector_PRECISION_define<<< nr_threads/threads_per_cublock, threads_per_cublock, 0, streams[stream_id] >>>
-                               ( phi+start, scalar );
+  if ( length <= 0 ) return;
+  _cuda_vector_PRECISION_define<<< cuda_vector_grid_size( length ), cuda_vector_block_size, 0, streams[stream_id] >>>
+                               ( phi+start, scalar, length );
 
   if( sync_type == _CUDA_SYNC ){
     cuda_safe_call( cudaDeviceSynchronize() );
@@ -999,24 +1003,19 @@ extern "C" void cuda_vector_PRECISION_define( cuda_vector_PRECISION phi, cu_cmpl
 
 
 // TODO: generalize to receive a CUDA stream as parameter
-__global__ void _cuda_vector_PRECISION_scale( cuda_vector_PRECISION phi1, cuda_vector_PRECISION phi2, cu_cmplx_PRECISION scalar ){
-
-  int idx = threadIdx.x + blockDim.x * blockIdx.x;
-
-  //phi[idx] = cu_cmul_PRECISION( phi[idx], scalar );
-  phi1[idx] = cu_cmul_PRECISION( phi2[idx], scalar );
-
+__global__ void _cuda_vector_PRECISION_scale( cuda_vector_PRECISION phi1, cuda_vector_PRECISION phi2, cu_cmplx_PRECISION scalar,
+                                              int length ){
+  for ( int idx = threadIdx.x + blockDim.x*blockIdx.x; idx < length; idx += blockDim.x*gridDim.x )
+    phi1[idx] = cu_cmul_PRECISION( phi2[idx], scalar );
 }
 
 
 extern "C" void cuda_vector_PRECISION_scale( cuda_vector_PRECISION phi1, cuda_vector_PRECISION phi2, cu_cmplx_PRECISION scalar, int start,
                                              int length, level_struct *l, int sync_type, int stream_id, cudaStream_t *streams ){
 
-  int nr_threads = length;
-  int threads_per_cublock = 32;
-
-  _cuda_vector_PRECISION_scale<<< nr_threads/threads_per_cublock, threads_per_cublock, 0, streams[stream_id] >>>
-                               ( phi1+start, phi2+start, scalar );
+  if ( length <= 0 ) return;
+  _cuda_vector_PRECISION_scale<<< cuda_vector_grid_size( length ), cuda_vector_block_size, 0, streams[stream_id] >>>
+                               ( phi1+start, phi2+start, scalar, length );
 
   if( sync_type == _CUDA_SYNC ){
     cuda_safe_call( cudaDeviceSynchronize() );
