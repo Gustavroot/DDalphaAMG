@@ -80,35 +80,52 @@ __global__ void cuda_coarse_hopping_boundary_kernel_PRECISION( cu_cmplx_PRECISIO
 
 
 // out_x += factor * ( sum_mu Dt_mu(x-mu) in_{x-mu} [x-mu inner site] + sum_mu D_mu(x) in_{x+mu} )
-// on the sites start..start+num_sites-1 (second part of coarse_pn_hopping_term_PRECISION_vectorized)
+// on the sites start..start+num_sites-1 (second part of coarse_pn_hopping_term_PRECISION_vectorized).
+// One block per site: the 8*n (link, row) products of the site are spread over the threads of the
+// block (8x more threads than one thread per row, which left the kernel at ~35% occupancy and ~60%
+// of the DRAM bandwidth), and the 8 partial rows are summed in shared memory in a fixed order.
 __global__ void cuda_coarse_hopping_kernel_PRECISION( cu_cmplx_PRECISION *out, const cu_cmplx_PRECISION *in,
                                                       const OPERATOR_TYPE_PRECISION *D,
                                                       const OPERATOR_TYPE_PRECISION *Dt,
                                                       const int *fw, const int *bw,
                                                       int start, int num_sites, int num_inner_sites,
                                                       int n, int lda, PRECISION factor ) {
-  int idx = blockIdx.x*blockDim.x + threadIdx.x;
-  if ( idx >= num_sites*n ) return;
-  int k = start + idx/n, i = idx%n;
+  extern __shared__ unsigned char cuda_coarse_hopping_smem_PRECISION[];
+  cu_cmplx_PRECISION *part = (cu_cmplx_PRECISION*) cuda_coarse_hopping_smem_PRECISION;   // 8*n entries
+  int k = start + blockIdx.x;
   int s = fw[5*k];
   size_t link_offset = (size_t)2*n*lda;
-  PRECISION re = 0, im = 0;
-  for ( int mu=0; mu<4; mu++ ) {
-    int b = bw[5*k+1+mu];
-    // the terms from ghost sites are added by cuda_ghost_wait_PRECISION
-    if ( b >= num_inner_sites ) continue;
-    cu_cmplx_PRECISION v = cuda_coarse_vectorized_row_PRECISION( Dt + (4*(size_t)b+mu)*link_offset, lda,
-                                                                 in + (size_t)b*n, n, i );
-    re += v.x; im += v.y;
+  for ( int t = threadIdx.x; t < 8*n; t += blockDim.x ) {
+    int term = t/n, i = t%n, mu = term%4;
+    cu_cmplx_PRECISION v = make_cu_cmplx_PRECISION( 0, 0 );
+    if ( term < 4 ) {
+      // backward coupling from the inner site x-mu (the terms from ghost sites are added by
+      // cuda_ghost_wait_PRECISION)
+      int b = bw[5*k+1+mu];
+      if ( b < num_inner_sites )
+        v = cuda_coarse_vectorized_row_PRECISION( Dt + (4*(size_t)b+mu)*link_offset, lda, in + (size_t)b*n, n, i );
+    } else {
+      v = cuda_coarse_vectorized_row_PRECISION( D + (4*(size_t)s+mu)*link_offset, lda,
+                                                in + (size_t)fw[5*k+1+mu]*n, n, i );
+    }
+    part[t] = v;
   }
-  for ( int mu=0; mu<4; mu++ ) {
-    cu_cmplx_PRECISION v = cuda_coarse_vectorized_row_PRECISION( D + (4*(size_t)s+mu)*link_offset, lda,
-                                                                 in + (size_t)fw[5*k+1+mu]*n, n, i );
-    re += v.x; im += v.y;
+  __syncthreads();
+  for ( int i = threadIdx.x; i < n; i += blockDim.x ) {
+    PRECISION re = 0, im = 0;
+    for ( int term=0; term<8; term++ ) {
+      re += part[term*n+i].x; im += part[term*n+i].y;
+    }
+    cu_cmplx_PRECISION *o = out + (size_t)s*n + i;
+    o->x += factor*re;
+    o->y += factor*im;
   }
-  cu_cmplx_PRECISION *o = out + (size_t)s*n + i;
-  o->x += factor*re;
-  o->y += factor*im;
+}
+
+// threads per block of cuda_coarse_hopping_kernel_PRECISION: 8*n rounded up to a warp, at most 512
+static inline int cuda_coarse_hopping_block_PRECISION( int n ) {
+  int t = 32*((8*n+31)/32);
+  return t > 512 ? 512 : t;
 }
 
 
@@ -353,8 +370,8 @@ extern "C" void cuda_coarse_pn_hopping_term_PRECISION( cuda_vector_PRECISION out
     start = 0; num_sites = num_inner_sites;
   }
   if ( num_sites > 0 ) {
-    cuda_coarse_hopping_kernel_PRECISION<<< cuda_coarse_oddeven_grid_PRECISION( (size_t)num_sites*n ),
-                                            coarse_oe_block_size >>>
+    cuda_coarse_hopping_kernel_PRECISION<<< num_sites, cuda_coarse_hopping_block_PRECISION( n ),
+                                            (size_t)8*n*sizeof(cu_cmplx_PRECISION) >>>
       ( out, in, op->D_vectorized_gpu, op->D_transformed_vectorized_gpu, op->neighbor_fw_gpu, op->neighbor_bw_gpu,
         start, num_sites, num_inner_sites, n, lda, factor );
     cuda_safe_call( cudaGetLastError() );
