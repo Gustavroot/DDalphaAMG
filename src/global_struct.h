@@ -62,6 +62,10 @@ typedef struct global_struct
     // copies only inside the depth-0 smoother (cuda_half_smoother, set in cuda_solve_oddeven_PRECISION) during the
     // solve phase (cuda_half_solve, set in solve()), so the setup is unchanged
     int cuda_half_solve, cuda_half_smoother;
+    // with -DCUDA_HALF_COARSE_OPERATORS the same for the couplings of the coarse levels on the GPU:
+    // half-precision copies only inside the coarse odd-even smoother (cuda_half_coarse_smoother, set in
+    // cuda_coarse_solve_odd_even_PRECISION) during the solve phase (cuda_half_solve)
+    int cuda_half_coarse_smoother;
 #endif
     // with -DHALF_COARSE_OPERATORS the odd-even smoother of the coarse levels and the odd-even coarsest-level
     // solver on the CPU read half-precision copies of their couplings, during the solve phase only (set in

@@ -111,6 +111,7 @@ void coarse_half_test_float( level_struct *l, struct Thread *threading ); // coa
 
 #if defined(CUDA_OPT) && defined(CUDA_HALF_TEST)
 void cuda_half_ops_float_test( level_struct *l ); // gpu/cuda_half_ops_generic.cu
+void cuda_coarse_half_float_test( level_struct *l ); // gpu/cuda_coarse_oddeven_generic.cu
 #endif
 
 void solve( vector_double solution, vector_double source, level_struct *l, struct Thread *threading ) {
@@ -132,6 +133,7 @@ void solve( vector_double solution, vector_double source, level_struct *l, struc
     g.cuda_half_solve = 1;
 #ifdef CUDA_HALF_TEST
     cuda_half_ops_float_test( l );
+    cuda_coarse_half_float_test( l );
 #endif
     END_MASTER(threading)
     SYNC_MASTER_TO_ALL(threading)

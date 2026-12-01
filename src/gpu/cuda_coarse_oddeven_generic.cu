@@ -12,6 +12,7 @@ extern "C"{
 
 }
 
+#include <cuda_fp16.h>
 #include "cuda_ghost_PRECISION.h"
 
 #ifdef CUDA_OPT
@@ -33,13 +34,28 @@ extern "C"{
 static constexpr int coarse_oe_block_size = 128;
 
 
-// i-th row of A*x, A in the vectorized layout
+// With -DCUDA_HALF_COARSE_OPERATORS the coarse odd-even smoother (cuda_coarse_solve_odd_even_PRECISION)
+// reads, during the solve phase only, half-precision copies of D_vectorized, D_transformed_vectorized
+// and clover_vectorized: same layout, __half instead of float, with one scale per n x n matrix
+// (value = scale * stored value, scale = largest |entry| of the matrix). The vectors and all the
+// arithmetic stay in single precision. The kernels are templates on the storage type T (float or
+// __half); with float storage the scales are not read.
+
+__device__ static __forceinline__ PRECISION cuda_coarse_load_PRECISION( const OPERATOR_TYPE_PRECISION *a ) { return *a; }
+__device__ static __forceinline__ PRECISION cuda_coarse_load_PRECISION( const __half *a ) { return __half2float( *a ); }
+
+template <typename T> __device__ static __forceinline__ PRECISION
+cuda_coarse_scale_PRECISION( const float *scale, size_t m ) { return 1; }
+template <> __device__ __forceinline__ PRECISION
+cuda_coarse_scale_PRECISION<__half>( const float *scale, size_t m ) { return scale[m]; }
+
+// i-th row of A*x, A in the vectorized layout (without the scale of A)
+template <typename T>
 __device__ static __forceinline__ cu_cmplx_PRECISION
-cuda_coarse_vectorized_row_PRECISION( const OPERATOR_TYPE_PRECISION *A, int lda,
-                                      const cu_cmplx_PRECISION *x, int n, int i ) {
+cuda_coarse_vectorized_row_PRECISION( const T *A, int lda, const cu_cmplx_PRECISION *x, int n, int i ) {
   PRECISION re = 0, im = 0;
   for ( int j=0; j<n; j++ ) {
-    PRECISION a_re = A[2*j*lda+i], a_im = A[(2*j+1)*lda+i];
+    PRECISION a_re = cuda_coarse_load_PRECISION( A + 2*j*lda+i ), a_im = cuda_coarse_load_PRECISION( A + (2*j+1)*lda+i );
     cu_cmplx_PRECISION xj = x[j];
     re += a_re*xj.x - a_im*xj.y;
     im += a_re*xj.y + a_im*xj.x;
@@ -49,20 +65,24 @@ cuda_coarse_vectorized_row_PRECISION( const OPERATOR_TYPE_PRECISION *A, int lda,
 
 
 // y_s = A_s x_s on the sites s = start..start+num_sites-1 (as coarse_self_couplings_PRECISION_vectorized)
+template <typename T>
 __global__ void cuda_coarse_self_couplings_kernel_PRECISION( cu_cmplx_PRECISION *y, const cu_cmplx_PRECISION *x,
-                                                             const OPERATOR_TYPE_PRECISION *clover,
+                                                             const T *clover, const float *scale,
                                                              int start, int num_sites, int n, int lda ) {
   int idx = blockIdx.x*blockDim.x + threadIdx.x;
   if ( idx >= num_sites*n ) return;
   int s = start + idx/n, i = idx%n;
-  y[s*n+i] = cuda_coarse_vectorized_row_PRECISION( clover + (size_t)s*2*n*lda, lda, x + (size_t)s*n, n, i );
+  cu_cmplx_PRECISION v = cuda_coarse_vectorized_row_PRECISION( clover + (size_t)s*2*n*lda, lda, x + (size_t)s*n, n, i );
+  PRECISION f = cuda_coarse_scale_PRECISION<T>( scale, s );
+  y[s*n+i] = make_cu_cmplx_PRECISION( f*v.x, f*v.y );
 }
 
 
 // backward couplings of the sites start..start+num_sites-1 whose forward neighbor is a ghost site:
 // out_{x+mu} += factor * Dt_mu(x) in_x (first part of coarse_pn_hopping_term_PRECISION_vectorized)
+template <typename T>
 __global__ void cuda_coarse_hopping_boundary_kernel_PRECISION( cu_cmplx_PRECISION *out, const cu_cmplx_PRECISION *in,
-                                                               const OPERATOR_TYPE_PRECISION *Dt, const int *fw,
+                                                               const T *Dt, const float *Dt_scale, const int *fw,
                                                                int start, int num_sites, int num_inner_sites,
                                                                int n, int lda, PRECISION factor ) {
   int idx = blockIdx.x*blockDim.x + threadIdx.x;
@@ -74,9 +94,10 @@ __global__ void cuda_coarse_hopping_boundary_kernel_PRECISION( cu_cmplx_PRECISIO
   size_t link_offset = (size_t)2*n*lda;
   cu_cmplx_PRECISION v = cuda_coarse_vectorized_row_PRECISION( Dt + (4*(size_t)s+mu)*link_offset, lda,
                                                                in + (size_t)s*n, n, i );
+  PRECISION f = factor*cuda_coarse_scale_PRECISION<T>( Dt_scale, 4*(size_t)s+mu );
   cu_cmplx_PRECISION *o = out + (size_t)nb*n + i;
-  o->x += factor*v.x;
-  o->y += factor*v.y;
+  o->x += f*v.x;
+  o->y += f*v.y;
 }
 
 
@@ -85,9 +106,10 @@ __global__ void cuda_coarse_hopping_boundary_kernel_PRECISION( cu_cmplx_PRECISIO
 // One block per site: the 8*n (link, row) products of the site are spread over the threads of the
 // block (8x more threads than one thread per row, which left the kernel at ~35% occupancy and ~60%
 // of the DRAM bandwidth), and the 8 partial rows are summed in shared memory in a fixed order.
+template <typename T>
 __global__ void cuda_coarse_hopping_kernel_PRECISION( cu_cmplx_PRECISION *out, const cu_cmplx_PRECISION *in,
-                                                      const OPERATOR_TYPE_PRECISION *D,
-                                                      const OPERATOR_TYPE_PRECISION *Dt,
+                                                      const T *D, const T *Dt,
+                                                      const float *D_scale, const float *Dt_scale,
                                                       const int *fw, const int *bw,
                                                       int start, int num_sites, int num_inner_sites,
                                                       int n, int lda, PRECISION factor ) {
@@ -103,11 +125,16 @@ __global__ void cuda_coarse_hopping_kernel_PRECISION( cu_cmplx_PRECISION *out, c
       // backward coupling from the inner site x-mu (the terms from ghost sites are added by
       // cuda_ghost_wait_PRECISION)
       int b = bw[5*k+1+mu];
-      if ( b < num_inner_sites )
+      if ( b < num_inner_sites ) {
         v = cuda_coarse_vectorized_row_PRECISION( Dt + (4*(size_t)b+mu)*link_offset, lda, in + (size_t)b*n, n, i );
+        PRECISION f = cuda_coarse_scale_PRECISION<T>( Dt_scale, 4*(size_t)b+mu );
+        v = make_cu_cmplx_PRECISION( f*v.x, f*v.y );
+      }
     } else {
       v = cuda_coarse_vectorized_row_PRECISION( D + (4*(size_t)s+mu)*link_offset, lda,
                                                 in + (size_t)fw[5*k+1+mu]*n, n, i );
+      PRECISION f = cuda_coarse_scale_PRECISION<T>( D_scale, 4*(size_t)s+mu );
+      v = make_cu_cmplx_PRECISION( f*v.x, f*v.y );
     }
     part[t] = v;
   }
@@ -122,6 +149,28 @@ __global__ void cuda_coarse_hopping_kernel_PRECISION( cu_cmplx_PRECISION *out, c
     o->y += factor*im;
   }
 }
+
+
+// half-precision copy of num_mat n x n matrices in the vectorized layout (one block per matrix):
+// scale[m] = largest |entry| of matrix m (1 if it is zero), dst = src/scale[m]
+__global__ void cuda_coarse_to_half_kernel_PRECISION( __half *dst, float *scale, const OPERATOR_TYPE_PRECISION *src,
+                                                      size_t mat_size ) {
+  __shared__ float red[256];
+  const OPERATOR_TYPE_PRECISION *a = src + blockIdx.x*mat_size;
+  __half *d = dst + blockIdx.x*mat_size;
+  float m = 0;
+  for ( size_t t = threadIdx.x; t < mat_size; t += blockDim.x ) m = fmaxf( m, fabsf( (float)a[t] ) );
+  red[threadIdx.x] = m;
+  __syncthreads();
+  for ( int w = blockDim.x/2; w > 0; w /= 2 ) {
+    if ( threadIdx.x < w ) red[threadIdx.x] = fmaxf( red[threadIdx.x], red[threadIdx.x+w] );
+    __syncthreads();
+  }
+  float sc = red[0] > 0 ? red[0] : 1.0f;
+  if ( threadIdx.x == 0 ) scale[blockIdx.x] = sc;
+  for ( size_t t = threadIdx.x; t < mat_size; t += blockDim.x ) d[t] = __float2half_rn( (float)a[t]/sc );
+}
+
 
 // threads per block of cuda_coarse_hopping_kernel_PRECISION: 8*n rounded up to a warp, at most 512
 static inline int cuda_coarse_hopping_block_PRECISION( int n ) {
@@ -141,6 +190,53 @@ static inline int cuda_coarse_oddeven_lda_PRECISION( level_struct *l ) {
 
 static inline unsigned int cuda_coarse_oddeven_grid_PRECISION( size_t num_threads ) {
   return (unsigned int)( (num_threads + coarse_oe_block_size - 1)/coarse_oe_block_size );
+}
+
+
+// half-precision copies of the couplings of op (-DCUDA_HALF_COARSE_OPERATORS): sizes, release
+static void cuda_coarse_half_PRECISION_free( operator_PRECISION_struct *op, level_struct *l ) {
+  size_t n = l->num_inner_lattice_sites, offset_v = (size_t)2*l->num_lattice_site_var*cuda_coarse_oddeven_lda_PRECISION( l );
+  if ( op->coarse_half_D_gpu != NULL ) {
+    CUDA_FREE( op->coarse_half_D_gpu, __half, 4*offset_v*n );
+    CUDA_FREE( op->coarse_half_Dt_gpu, __half, 4*offset_v*n );
+    CUDA_FREE( op->coarse_half_clover_gpu, __half, offset_v*n );
+    CUDA_FREE( op->coarse_half_D_scale_gpu, float, 4*n );
+    CUDA_FREE( op->coarse_half_Dt_scale_gpu, float, 4*n );
+    CUDA_FREE( op->coarse_half_clover_scale_gpu, float, n );
+  }
+  op->coarse_half_valid = 0;
+}
+
+// 1 if the couplings of op are to be read from their half-precision copies: only with
+// -DCUDA_HALF_COARSE_OPERATORS, in single precision, inside the coarse odd-even smoother
+// (g.cuda_half_coarse_smoother) during the solve phase (g.cuda_half_solve). The copies are built
+// here at the first use after an update of the float couplings (cuda_coarse_operator_PRECISION_op_to_gpu).
+static int cuda_coarse_half_PRECISION( operator_PRECISION_struct *op, level_struct *l ) {
+#ifdef CUDA_HALF_COARSE_OPERATORS
+  if ( sizeof(OPERATOR_TYPE_PRECISION) != sizeof(float) || !g.cuda_half_solve || !g.cuda_half_coarse_smoother )
+    return 0;
+  if ( op->coarse_half_valid ) return 1;
+  size_t n = l->num_inner_lattice_sites, offset_v = (size_t)2*l->num_lattice_site_var*cuda_coarse_oddeven_lda_PRECISION( l );
+  if ( op->coarse_half_D_gpu == NULL ) {
+    CUDA_MALLOC( op->coarse_half_D_gpu, __half, 4*offset_v*n );
+    CUDA_MALLOC( op->coarse_half_Dt_gpu, __half, 4*offset_v*n );
+    CUDA_MALLOC( op->coarse_half_clover_gpu, __half, offset_v*n );
+    CUDA_MALLOC( op->coarse_half_D_scale_gpu, float, 4*n );
+    CUDA_MALLOC( op->coarse_half_Dt_scale_gpu, float, 4*n );
+    CUDA_MALLOC( op->coarse_half_clover_scale_gpu, float, n );
+  }
+  cuda_coarse_to_half_kernel_PRECISION<<< 4*n, 256 >>>( (__half*) op->coarse_half_D_gpu, op->coarse_half_D_scale_gpu,
+                                                       op->D_vectorized_gpu, offset_v );
+  cuda_coarse_to_half_kernel_PRECISION<<< 4*n, 256 >>>( (__half*) op->coarse_half_Dt_gpu, op->coarse_half_Dt_scale_gpu,
+                                                       op->D_transformed_vectorized_gpu, offset_v );
+  cuda_coarse_to_half_kernel_PRECISION<<< n, 256 >>>( (__half*) op->coarse_half_clover_gpu, op->coarse_half_clover_scale_gpu,
+                                                     op->clover_vectorized_gpu, offset_v );
+  cuda_safe_call( cudaGetLastError() );
+  op->coarse_half_valid = 1;
+  return 1;
+#else
+  return 0;
+#endif
 }
 
 
@@ -235,6 +331,7 @@ extern "C" void cuda_coarse_operator_PRECISION_op_to_gpu( operator_PRECISION_str
                               4*offset_v*n*sizeof(OPERATOR_TYPE_PRECISION), cudaMemcpyHostToDevice ) );
   cuda_safe_call( cudaMemcpy( op->clover_vectorized_gpu, op->clover_vectorized, offset_v*n*sizeof(OPERATOR_TYPE_PRECISION),
                               cudaMemcpyHostToDevice ) );
+  op->coarse_half_valid = 0;   // the half-precision copies are rebuilt at their next use
 #endif
 }
 
@@ -256,6 +353,7 @@ extern "C" void cuda_coarse_operator_PRECISION_free( operator_PRECISION_struct *
   CUDA_FREE( op->coarse_out_gpu, cu_cmplx_PRECISION, l->vector_size );
   CUDA_FREE( op->buffer_gpu[0], cu_cmplx_PRECISION, l->vector_size );
   CUDA_FREE( op->buffer_gpu[1], cu_cmplx_PRECISION, l->vector_size );
+  cuda_coarse_half_PRECISION_free( op, l );
   if ( op->gmres_V_gpu != NULL ) {
     CUDA_FREE( op->gmres_V_gpu, cu_cmplx_PRECISION, (size_t)op->gmres_V_cols*l->vector_size );
     CUDA_FREE( op->gmres_h_gpu, cu_cmplx_PRECISION, op->gmres_V_cols );
@@ -303,9 +401,16 @@ extern "C" void cuda_coarse_self_couplings_PRECISION( cuda_vector_PRECISION y, c
                                                       level_struct *l ) {
   int n = l->num_lattice_site_var, num_sites = end-start;
   if ( num_sites <= 0 ) return;
-  cuda_coarse_self_couplings_kernel_PRECISION<<< cuda_coarse_oddeven_grid_PRECISION( (size_t)num_sites*n ),
-                                                 coarse_oe_block_size >>>
-    ( y, x, op->clover_vectorized_gpu, start, num_sites, n, cuda_coarse_oddeven_lda_PRECISION( l ) );
+  if ( cuda_coarse_half_PRECISION( op, l ) ) {
+    cuda_coarse_self_couplings_kernel_PRECISION<__half><<< cuda_coarse_oddeven_grid_PRECISION( (size_t)num_sites*n ),
+                                                           coarse_oe_block_size >>>
+      ( y, x, (const __half*) op->coarse_half_clover_gpu, op->coarse_half_clover_scale_gpu, start, num_sites, n,
+        cuda_coarse_oddeven_lda_PRECISION( l ) );
+  } else {
+    cuda_coarse_self_couplings_kernel_PRECISION<OPERATOR_TYPE_PRECISION><<< cuda_coarse_oddeven_grid_PRECISION( (size_t)num_sites*n ),
+                                                                            coarse_oe_block_size >>>
+      ( y, x, op->clover_vectorized_gpu, NULL, start, num_sites, n, cuda_coarse_oddeven_lda_PRECISION( l ) );
+  }
   // no synchronization: the next kernels, copies and cuBLAS calls are ordered on the same (default)
   // stream, and the ghost exchange synchronizes before handing GPU buffers to MPI
   cuda_safe_call( cudaGetLastError() );
@@ -324,6 +429,7 @@ extern "C" void cuda_coarse_pn_hopping_term_PRECISION( cuda_vector_PRECISION out
       plus_dir_param = _FULL_SYSTEM, minus_dir_param = _FULL_SYSTEM;
   PRECISION factor = ( sign == +1 ) ? -1.0 : 1.0;
   int comm = ( l->num_processes > 1 && op->c.comm );
+  int half = cuda_coarse_half_PRECISION( op, l );
 
   if ( amount == _EVEN_SITES ) {
     minus_dir_param = _ODD_SITES;
@@ -349,10 +455,15 @@ extern "C" void cuda_coarse_pn_hopping_term_PRECISION( cuda_vector_PRECISION out
       start = 0; num_sites = num_inner_sites;
     }
     if ( num_sites > 0 ) {
-      cuda_coarse_hopping_boundary_kernel_PRECISION<<< cuda_coarse_oddeven_grid_PRECISION( (size_t)num_sites*4*n ),
-                                                       coarse_oe_block_size >>>
-        ( out, in, op->D_transformed_vectorized_gpu, op->neighbor_fw_gpu, start, num_sites, num_inner_sites,
-          n, lda, factor );
+      const unsigned int grid = cuda_coarse_oddeven_grid_PRECISION( (size_t)num_sites*4*n );
+      if ( half )
+        cuda_coarse_hopping_boundary_kernel_PRECISION<__half><<< grid, coarse_oe_block_size >>>
+          ( out, in, (const __half*) op->coarse_half_Dt_gpu, op->coarse_half_Dt_scale_gpu, op->neighbor_fw_gpu,
+            start, num_sites, num_inner_sites, n, lda, factor );
+      else
+        cuda_coarse_hopping_boundary_kernel_PRECISION<OPERATOR_TYPE_PRECISION><<< grid, coarse_oe_block_size >>>
+          ( out, in, op->D_transformed_vectorized_gpu, NULL, op->neighbor_fw_gpu, start, num_sites, num_inner_sites,
+            n, lda, factor );
       cuda_safe_call( cudaGetLastError() );
     }
     // the ghost sites of out are sent right away (MPI_Isend from the GPU buffer)
@@ -372,10 +483,17 @@ extern "C" void cuda_coarse_pn_hopping_term_PRECISION( cuda_vector_PRECISION out
     start = 0; num_sites = num_inner_sites;
   }
   if ( num_sites > 0 ) {
-    cuda_coarse_hopping_kernel_PRECISION<<< num_sites, cuda_coarse_hopping_block_PRECISION( n ),
-                                            (size_t)8*n*sizeof(cu_cmplx_PRECISION) >>>
-      ( out, in, op->D_vectorized_gpu, op->D_transformed_vectorized_gpu, op->neighbor_fw_gpu, op->neighbor_bw_gpu,
-        start, num_sites, num_inner_sites, n, lda, factor );
+    const int block = cuda_coarse_hopping_block_PRECISION( n );
+    const size_t smem = (size_t)8*n*sizeof(cu_cmplx_PRECISION);
+    if ( half )
+      cuda_coarse_hopping_kernel_PRECISION<__half><<< num_sites, block, smem >>>
+        ( out, in, (const __half*) op->coarse_half_D_gpu, (const __half*) op->coarse_half_Dt_gpu,
+          op->coarse_half_D_scale_gpu, op->coarse_half_Dt_scale_gpu, op->neighbor_fw_gpu, op->neighbor_bw_gpu,
+          start, num_sites, num_inner_sites, n, lda, factor );
+    else
+      cuda_coarse_hopping_kernel_PRECISION<OPERATOR_TYPE_PRECISION><<< num_sites, block, smem >>>
+        ( out, in, op->D_vectorized_gpu, op->D_transformed_vectorized_gpu, NULL, NULL,
+          op->neighbor_fw_gpu, op->neighbor_bw_gpu, start, num_sites, num_inner_sites, n, lda, factor );
     cuda_safe_call( cudaGetLastError() );
   }
   // no synchronization: the backward couplings received from the neighbors are added to out by a
@@ -658,15 +776,85 @@ extern "C" int cuda_coarse_solve_odd_even_PRECISION( gmres_PRECISION_struct *p, 
   cuda_safe_call( cudaMemcpy( b, p->b, inner_size*sizeof(cu_cmplx_PRECISION), cudaMemcpyHostToDevice ) );
   if ( !p->initial_guess_zero )
     cuda_safe_call( cudaMemcpy( x, p->x, even_size*sizeof(cu_cmplx_PRECISION), cudaMemcpyHostToDevice ) );
+  // half-precision couplings allowed from here to the end of the smoother (-DCUDA_HALF_COARSE_OPERATORS,
+  // solve phase only); the residual computed by the caller before this function stays in single precision
+  g.cuda_half_coarse_smoother = 1;
   cuda_coarse_solve_odd_even_prepare_PRECISION( x, b, op, l );
   iter = cuda_coarse_gmres_PRECISION( p, op, l, x, b );
   cuda_coarse_solve_odd_even_finish_PRECISION( x, b, op, l );
+  g.cuda_half_coarse_smoother = 0;
   cuda_safe_call( cudaMemcpy( p->x, x, inner_size*sizeof(cu_cmplx_PRECISION), cudaMemcpyDeviceToHost ) );
   ((int*)threading->workspace)[0] = iter;
   END_MASTER(threading)
   SYNC_MASTER_TO_ALL(threading)
   return ((int*)threading->workspace)[0];
 }
+
+#ifdef CUDA_HALF_TEST
+// relative difference || a - b || / || b || of the first n entries of two GPU vectors (all ranks)
+static double cuda_coarse_half_reldiff_PRECISION( const cu_cmplx_PRECISION *a_gpu, const cu_cmplx_PRECISION *b_gpu,
+                                                  size_t n ) {
+  std::vector<cu_cmplx_PRECISION> a( n ), b( n );
+  cuda_safe_call( cudaMemcpy( a.data(), a_gpu, n*sizeof(cu_cmplx_PRECISION), cudaMemcpyDeviceToHost ) );
+  cuda_safe_call( cudaMemcpy( b.data(), b_gpu, n*sizeof(cu_cmplx_PRECISION), cudaMemcpyDeviceToHost ) );
+  double loc[2] = {0, 0}, glob[2];
+  for ( size_t i=0; i<n; i++ ) {
+    double dr = (double)a[i].x - (double)b[i].x, di = (double)a[i].y - (double)b[i].y;
+    loc[0] += dr*dr + di*di;
+    loc[1] += (double)b[i].x*b[i].x + (double)b[i].y*b[i].y;
+  }
+  MPI_Allreduce( loc, glob, 2, MPI_DOUBLE, MPI_SUM, g.comm_cart );
+  return glob[1] > 0 ? sqrt( glob[0]/glob[1] ) : sqrt( glob[0] );
+}
+
+// With -DCUDA_HALF_TEST: prints, for every coarse level with its odd-even operator on the GPU, the
+// relative difference between the half-precision and the single-precision couplings for D_oo^-1,
+// the hopping term D_eo and the Schur complement (called by the master thread before the solve)
+extern "C" void cuda_coarse_half_PRECISION_test( level_struct *l ) {
+  if ( sizeof(OPERATOR_TYPE_PRECISION) != sizeof(float) ) return;
+  const int save = g.cuda_half_solve, save_sm = g.cuda_half_coarse_smoother;
+  for ( level_struct *lc = l; lc != NULL && lc->level > 0; lc = lc->next_level ) {
+    operator_PRECISION_struct *op = &(lc->oe_op_PRECISION);
+    if ( lc->depth == 0 || !cuda_coarse_operator_on_gpu_PRECISION( op, lc ) ) continue;
+    const size_t nv = lc->vector_size, nvar = lc->num_lattice_site_var,
+                 n_even = (size_t)op->num_even_sites*nvar, n_odd = (size_t)op->num_odd_sites*nvar;
+    cu_cmplx_PRECISION *x = NULL, *y_f = NULL, *y_h = NULL;
+    cuda_safe_call( cudaMalloc( (void**) &x, nv*sizeof(cu_cmplx_PRECISION) ) );
+    cuda_safe_call( cudaMalloc( (void**) &y_f, nv*sizeof(cu_cmplx_PRECISION) ) );
+    cuda_safe_call( cudaMalloc( (void**) &y_h, nv*sizeof(cu_cmplx_PRECISION) ) );
+    {
+      std::vector<cu_cmplx_PRECISION> xh( nv );
+      srand( 4321 + g.my_rank );
+      for ( size_t i=0; i<nv; i++ )
+        xh[i] = make_cu_cmplx_PRECISION( (PRECISION)( (double)rand()/RAND_MAX - 0.5 ),
+                                         (PRECISION)( (double)rand()/RAND_MAX - 0.5 ) );
+      cuda_safe_call( cudaMemcpy( x, xh.data(), nv*sizeof(cu_cmplx_PRECISION), cudaMemcpyHostToDevice ) );
+    }
+    for ( int t=0; t<3; t++ ) {
+      const char *name[3] = { "D_oo^-1", "hopping D_eo", "Schur complement" };
+      for ( int h=0; h<2; h++ ) {
+        cu_cmplx_PRECISION *y = h ? y_h : y_f;
+        g.cuda_half_solve = h; g.cuda_half_coarse_smoother = h;
+        cuda_safe_call( cudaMemset( y, 0, nv*sizeof(cu_cmplx_PRECISION) ) );
+        if ( t == 0 )      cuda_coarse_self_couplings_PRECISION( y, x, op->num_even_sites,
+                                                                 op->num_even_sites+op->num_odd_sites, op, lc );
+        else if ( t == 1 ) cuda_coarse_pn_hopping_term_PRECISION( y, x, op, _EVEN_SITES, -1, lc );
+        else               cuda_coarse_apply_schur_complement_PRECISION( y, x, op, lc );
+        cuda_safe_call( cudaDeviceSynchronize() );
+      }
+      double d = ( t == 0 ) ? cuda_coarse_half_reldiff_PRECISION( y_h+n_even, y_f+n_even, n_odd )
+                            : cuda_coarse_half_reldiff_PRECISION( y_h, y_f, n_even );
+      printf0( "CUDA_HALF_TEST: depth %d, coarse %-18s || half - float || / || float || = %e\n",
+               lc->depth, name[t], d );
+    }
+    cuda_safe_call( cudaFree( x ) );
+    cuda_safe_call( cudaFree( y_f ) );
+    cuda_safe_call( cudaFree( y_h ) );
+  }
+  g.cuda_half_solve = save;
+  g.cuda_half_coarse_smoother = save_sm;
+}
+#endif
 
 #ifdef CUDA_PIECE_BENCHMARK
 // Benchmark of the pieces of a coarse level on the GPU (build with -DCUDA_PIECE_BENCHMARK), called by
