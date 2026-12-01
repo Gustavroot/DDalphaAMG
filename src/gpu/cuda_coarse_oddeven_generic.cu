@@ -305,8 +305,9 @@ extern "C" void cuda_coarse_self_couplings_PRECISION( cuda_vector_PRECISION y, c
   cuda_coarse_self_couplings_kernel_PRECISION<<< cuda_coarse_oddeven_grid_PRECISION( (size_t)num_sites*n ),
                                                  coarse_oe_block_size >>>
     ( y, x, op->clover_vectorized_gpu, start, num_sites, n, cuda_coarse_oddeven_lda_PRECISION( l ) );
+  // no synchronization: the next kernels, copies and cuBLAS calls are ordered on the same (default)
+  // stream, and the ghost exchange synchronizes before handing GPU buffers to MPI
   cuda_safe_call( cudaGetLastError() );
-  cuda_safe_call( cudaDeviceSynchronize() );
 }
 
 
@@ -376,7 +377,8 @@ extern "C" void cuda_coarse_pn_hopping_term_PRECISION( cuda_vector_PRECISION out
         start, num_sites, num_inner_sites, n, lda, factor );
     cuda_safe_call( cudaGetLastError() );
   }
-  cuda_safe_call( cudaDeviceSynchronize() );
+  // no synchronization: the backward couplings received from the neighbors are added to out by a
+  // kernel on the same stream (cuda_ghost_wait_PRECISION), after the hopping kernel
 
   if ( comm ) {
     // adds the backward couplings computed by the neighbors (cuda_ghost_wait_PRECISION, depth > 0)

@@ -327,7 +327,9 @@ void cuda_ghost_wait_offset_PRECISION(cuda_vector_PRECISION phi, const int mu, c
 #else
       _buffer2boundary<<<gridSize, blockSize>>>(phi, buffer, table, offset, num_boundary_sites, l->depth > 0);
 #endif
-      cuda_safe_call(cudaDeviceSynchronize());
+      // no synchronization: phi is only read by later work on the same stream (kernels, copies), and
+      // the ghost exchange synchronizes before handing GPU buffers to MPI
+      cuda_safe_call(cudaGetLastError());
     } else if (dir == -1) {
       if (length[1] > 0) {
         PROF_PRECISION_START(_OP_IDLE);
