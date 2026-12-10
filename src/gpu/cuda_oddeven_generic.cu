@@ -14,6 +14,7 @@ extern "C"{
 #include "cuda_dirac_kernels_componentwise_PRECISION.h"
 #include "cuda_complex_cxx.h"
 #include "cuda_ghost_PRECISION.h"
+#include "cuda_half_ops_PRECISION.h"
 
 #ifdef CUDA_OPT
 
@@ -4035,7 +4036,7 @@ void cuda_apply_schur_complement_PRECISION( cuda_vector_PRECISION out,
 
   // out_e = Dee * in_e
   PROF_PRECISION_START_UNTHREADED( _SC );
-  cuda_diag_ee_componentwise_PRECISION(out, in, op->clover_componentwise_gpu, op->num_even_sites, l);
+  cuda_op_diag_ee_PRECISION(out, in, op, 0, op->num_even_sites, l);
   PROF_PRECISION_STOP_UNTHREADED( _SC, 1 );
 
   // tmp0_o = tmp0_o + Doe * in_e .. but note now tmp0_o is zero right before this call
@@ -4045,8 +4046,7 @@ void cuda_apply_schur_complement_PRECISION( cuda_vector_PRECISION out,
 
   // tmp1_o = Dooinv * tmp0_o
   PROF_PRECISION_START_UNTHREADED( _SC );
-  cuda_diag_oo_inv_componentwise_PRECISION( tmp1+start_odd, tmp0+start_odd,
-                                            op->clover_componentwise_gpu+css*(start_odd/12),
+  cuda_op_diag_oo_inv_PRECISION( tmp1+start_odd, tmp0+start_odd, op, op->num_even_sites,
                                             op->num_odd_sites, l );
   PROF_PRECISION_STOP_UNTHREADED( _SC, 0 );
 
@@ -4138,51 +4138,47 @@ void cuda_hopping_term_PRECISION( cuda_vector_PRECISION eta, cuda_vector_PRECISI
   int num_oe_sites = end-start;
   constexpr size_t blockSize = diracCommonBlockSize;
   uint gridSize = minGridSizeForN( num_oe_sites, blockSize );
+  // links and prn/prp buffers in half precision (solve phase, -DCUDA_HALF_OPERATORS)?
+  const int half_ops = cuda_half_ops_PRECISION(op, l);
+  const int ghost_offset = half_ops ? CUDA_HOPPING_HALF_CHUNK : op->cuda_c.offset;
 
-  // Project in positive directions
-  cuda_prp_T_componentwise_PRECISION<<<gridSize, blockSize>>>(op->prnT_gpu+6*start, phi+12*start, num_oe_sites);
-  cuda_prp_Z_componentwise_PRECISION<<<gridSize, blockSize>>>(op->prnZ_gpu+6*start, phi+12*start, num_oe_sites);
-  cuda_prp_Y_componentwise_PRECISION<<<gridSize, blockSize>>>(op->prnY_gpu+6*start, phi+12*start, num_oe_sites);
-  cuda_prp_X_componentwise_PRECISION<<<gridSize, blockSize>>>(op->prnX_gpu+6*start, phi+12*start, num_oe_sites);
-
+  // fused hopping term: one projection kernel over the source parity, ghost exchange of the
+  // prn/prp buffers, one gather kernel over the target parity
+  cuda_hopping_args_PRECISION args;
+  args.prn[0] = op->prnT_gpu; args.prn[1] = op->prnZ_gpu; args.prn[2] = op->prnY_gpu; args.prn[3] = op->prnX_gpu;
+  args.prp[0] = op->prpT_gpu; args.prp[1] = op->prpZ_gpu; args.prp[2] = op->prpY_gpu; args.prp[3] = op->prpX_gpu;
+  args.D[0] = op->Ds_componentwise_gpu[T] + 9*start; args.D[1] = op->Ds_componentwise_gpu[Z] + 9*start;
+  args.D[2] = op->Ds_componentwise_gpu[Y] + 9*start; args.D[3] = op->Ds_componentwise_gpu[X] + 9*start;
+  for ( int mu=0; mu<4; mu++ ) {
+    args.Dh[mu] = half_ops ? ((__half2 const*) op->Ds_half_gpu[mu]) + 9*start : NULL;
+    args.Dh_scale[mu] = op->Ds_half_scale[mu];
+  }
+  if ( half_ops ) {
+    cuda_hopping_project_componentwise_half_PRECISION<<<gridSize, blockSize>>>( args, phi+12*start,
+                                                    op->neighbor_table_gpu+4*start, start, num_oe_sites );
+  } else {
+    cuda_hopping_project_componentwise_PRECISION<<<gridSize, blockSize>>>( args, phi+12*start,
+                                                    op->neighbor_table_gpu+4*start, start, num_oe_sites );
+  }
   cuda_safe_call(cudaDeviceSynchronize());
 
-  cuda_ghost_sendrecv_PRECISION(op->prnT_gpu, T, -1, &(op->cuda_c), minus_dir_param, l);
-  cuda_ghost_sendrecv_PRECISION(op->prnZ_gpu, Z, -1, &(op->cuda_c), minus_dir_param, l);
-  cuda_ghost_sendrecv_PRECISION(op->prnY_gpu, Y, -1, &(op->cuda_c), minus_dir_param, l);
-  cuda_ghost_sendrecv_PRECISION(op->prnX_gpu, X, -1, &(op->cuda_c), minus_dir_param, l);
+  cuda_ghost_sendrecv_offset_PRECISION(op->prnT_gpu, T, -1, &(op->cuda_c), minus_dir_param, l, ghost_offset);
+  cuda_ghost_sendrecv_offset_PRECISION(op->prnZ_gpu, Z, -1, &(op->cuda_c), minus_dir_param, l, ghost_offset);
+  cuda_ghost_sendrecv_offset_PRECISION(op->prnY_gpu, Y, -1, &(op->cuda_c), minus_dir_param, l, ghost_offset);
+  cuda_ghost_sendrecv_offset_PRECISION(op->prnX_gpu, X, -1, &(op->cuda_c), minus_dir_param, l, ghost_offset);
+  cuda_ghost_sendrecv_offset_PRECISION(op->prpT_gpu, T, +1, &(op->cuda_c), plus_dir_param, l, ghost_offset);
+  cuda_ghost_sendrecv_offset_PRECISION(op->prpZ_gpu, Z, +1, &(op->cuda_c), plus_dir_param, l, ghost_offset);
+  cuda_ghost_sendrecv_offset_PRECISION(op->prpY_gpu, Y, +1, &(op->cuda_c), plus_dir_param, l, ghost_offset);
+  cuda_ghost_sendrecv_offset_PRECISION(op->prpX_gpu, X, +1, &(op->cuda_c), plus_dir_param, l, ghost_offset);
 
-  cuda_safe_call(cudaDeviceSynchronize());
-
-  // project plus dir and multiply with U dagger
-  cuda_prn_T_componentwise_PRECISION<<<gridSize, blockSize>>>(op->pbuf_gpu+6*start, phi+12*start,
-                                                              num_oe_sites);
-  cuda_prn_mvmh_componentwise_PRECISION<<<2*gridSize, blockSize>>>(op->prpT_gpu, op->Ds_componentwise_gpu[T]+9*start, op->pbuf_gpu+6*start,
-                                                     op->neighbor_table_gpu+4*start, LatticeAxis::T, num_oe_sites);
-  cuda_prn_Z_componentwise_PRECISION<<<gridSize, blockSize>>>(op->pbuf_gpu+6*start, phi+12*start,
-                                                              num_oe_sites);
-  cuda_prn_mvmh_componentwise_PRECISION<<<2*gridSize, blockSize>>>(op->prpZ_gpu, op->Ds_componentwise_gpu[Z]+9*start, op->pbuf_gpu+6*start,
-                                                     op->neighbor_table_gpu+4*start, LatticeAxis::Z, num_oe_sites);
-  cuda_prn_Y_componentwise_PRECISION<<<gridSize, blockSize>>>(op->pbuf_gpu+6*start, phi+12*start,
-                                                              num_oe_sites);
-  cuda_prn_mvmh_componentwise_PRECISION<<<2*gridSize, blockSize>>>(op->prpY_gpu, op->Ds_componentwise_gpu[Y]+9*start, op->pbuf_gpu+6*start,
-                                                     op->neighbor_table_gpu+4*start, LatticeAxis::Y, num_oe_sites);
-  cuda_prn_X_componentwise_PRECISION<<<gridSize, blockSize>>>(op->pbuf_gpu+6*start, phi+12*start,
-                                                              num_oe_sites);
-  cuda_prn_mvmh_componentwise_PRECISION<<<2*gridSize, blockSize>>>(op->prpX_gpu, op->Ds_componentwise_gpu[X]+9*start, op->pbuf_gpu+6*start,
-                                                     op->neighbor_table_gpu+4*start, LatticeAxis::X, num_oe_sites);
-  cuda_safe_call(cudaDeviceSynchronize());
-
-  cuda_ghost_sendrecv_PRECISION(op->prpT_gpu, T, +1, &(op->cuda_c), plus_dir_param, l);
-  cuda_ghost_sendrecv_PRECISION(op->prpZ_gpu, Z, +1, &(op->cuda_c), plus_dir_param, l);
-  cuda_ghost_sendrecv_PRECISION(op->prpY_gpu, Y, +1, &(op->cuda_c), plus_dir_param, l);
-  cuda_ghost_sendrecv_PRECISION(op->prpX_gpu, X, +1, &(op->cuda_c), plus_dir_param, l);
-
-  cuda_ghost_wait_PRECISION(op->prnT_gpu, T, -1, &(op->cuda_c), minus_dir_param, l);
-  cuda_ghost_wait_PRECISION(op->prnZ_gpu, Z, -1, &(op->cuda_c), minus_dir_param, l);
-  cuda_ghost_wait_PRECISION(op->prnY_gpu, Y, -1, &(op->cuda_c), minus_dir_param, l);
-  cuda_ghost_wait_PRECISION(op->prnX_gpu, X, -1, &(op->cuda_c), minus_dir_param, l);
-
+  cuda_ghost_wait_offset_PRECISION(op->prnT_gpu, T, -1, &(op->cuda_c), minus_dir_param, l, ghost_offset);
+  cuda_ghost_wait_offset_PRECISION(op->prnZ_gpu, Z, -1, &(op->cuda_c), minus_dir_param, l, ghost_offset);
+  cuda_ghost_wait_offset_PRECISION(op->prnY_gpu, Y, -1, &(op->cuda_c), minus_dir_param, l, ghost_offset);
+  cuda_ghost_wait_offset_PRECISION(op->prnX_gpu, X, -1, &(op->cuda_c), minus_dir_param, l, ghost_offset);
+  cuda_ghost_wait_offset_PRECISION(op->prpT_gpu, T, +1, &(op->cuda_c), plus_dir_param, l, ghost_offset);
+  cuda_ghost_wait_offset_PRECISION(op->prpZ_gpu, Z, +1, &(op->cuda_c), plus_dir_param, l, ghost_offset);
+  cuda_ghost_wait_offset_PRECISION(op->prpY_gpu, Y, +1, &(op->cuda_c), plus_dir_param, l, ghost_offset);
+  cuda_ghost_wait_offset_PRECISION(op->prpX_gpu, X, +1, &(op->cuda_c), plus_dir_param, l, ghost_offset);
   cuda_safe_call(cudaDeviceSynchronize());
 
   if ( amount == _EVEN_SITES ) {
@@ -4192,38 +4188,19 @@ void cuda_hopping_term_PRECISION( cuda_vector_PRECISION eta, cuda_vector_PRECISI
   }
   num_oe_sites = end-start;
   gridSize = minGridSizeForN( num_oe_sites, blockSize );
-
-  cuda_pbp_su3_mvm_componentwise_PRECISION<<<2*gridSize, blockSize>>>(op->pbuf_gpu+6*start, op->Ds_componentwise_gpu[T]+9*start, op->prnT_gpu,
-                                                        op->neighbor_table_gpu+4*start, LatticeAxis::T,
-                                                        num_oe_sites);
-  cuda_pbp_su3_T_componentwise_PRECISION<<<gridSize, blockSize>>>(eta+12*start, op->pbuf_gpu+6*start, num_oe_sites);
-  cuda_pbp_su3_mvm_componentwise_PRECISION<<<2*gridSize, blockSize>>>(op->pbuf_gpu+6*start, op->Ds_componentwise_gpu[Z]+9*start, op->prnZ_gpu,
-                                                        op->neighbor_table_gpu+4*start, LatticeAxis::Z,
-                                                        num_oe_sites);
-  cuda_pbp_su3_Z_componentwise_PRECISION<<<gridSize, blockSize>>>(eta+12*start, op->pbuf_gpu+6*start, num_oe_sites);
-  cuda_pbp_su3_mvm_componentwise_PRECISION<<<2*gridSize, blockSize>>>(op->pbuf_gpu+6*start, op->Ds_componentwise_gpu[Y]+9*start, op->prnY_gpu,
-                                                        op->neighbor_table_gpu+4*start, LatticeAxis::Y,
-                                                        num_oe_sites);
-  cuda_pbp_su3_Y_componentwise_PRECISION<<<gridSize, blockSize>>>(eta+12*start, op->pbuf_gpu+6*start, num_oe_sites);
-  cuda_pbp_su3_mvm_componentwise_PRECISION<<<2*gridSize, blockSize>>>(op->pbuf_gpu+6*start, op->Ds_componentwise_gpu[X]+9*start, op->prnX_gpu,
-                                                        op->neighbor_table_gpu+4*start, LatticeAxis::X,
-                                                        num_oe_sites);
-  cuda_pbp_su3_X_componentwise_PRECISION<<<gridSize, blockSize>>>(eta+12*start, op->pbuf_gpu+6*start, num_oe_sites);
-
-  cuda_safe_call(cudaDeviceSynchronize());
-
-  cuda_ghost_wait_PRECISION(op->prpT_gpu, T, +1, &(op->cuda_c), plus_dir_param, l);
-  cuda_ghost_wait_PRECISION(op->prpZ_gpu, Z, +1, &(op->cuda_c), plus_dir_param, l);
-  cuda_ghost_wait_PRECISION(op->prpY_gpu, Y, +1, &(op->cuda_c), plus_dir_param, l);
-  cuda_ghost_wait_PRECISION(op->prpX_gpu, X, +1, &(op->cuda_c), plus_dir_param, l);
-
-  cuda_safe_call(cudaDeviceSynchronize());
-
-  cuda_pbn_su3_T_componentwise_PRECISION<<<gridSize, blockSize>>>(eta+12*start, op->prpT_gpu+6*start, num_oe_sites);
-  cuda_pbn_su3_Z_componentwise_PRECISION<<<gridSize, blockSize>>>(eta+12*start, op->prpZ_gpu+6*start, num_oe_sites);
-  cuda_pbn_su3_Y_componentwise_PRECISION<<<gridSize, blockSize>>>(eta+12*start, op->prpY_gpu+6*start, num_oe_sites);
-  cuda_pbn_su3_X_componentwise_PRECISION<<<gridSize, blockSize>>>(eta+12*start, op->prpX_gpu+6*start, num_oe_sites);
-
+  args.D[0] = op->Ds_componentwise_gpu[T] + 9*start; args.D[1] = op->Ds_componentwise_gpu[Z] + 9*start;
+  args.D[2] = op->Ds_componentwise_gpu[Y] + 9*start; args.D[3] = op->Ds_componentwise_gpu[X] + 9*start;
+  for ( int mu=0; mu<4; mu++ ) {
+    args.Dh[mu] = half_ops ? ((__half2 const*) op->Ds_half_gpu[mu]) + 9*start : NULL;
+    args.Dh_scale[mu] = op->Ds_half_scale[mu];
+  }
+  if ( half_ops ) {
+    cuda_hopping_gather_componentwise_half_PRECISION<<<gridSize, blockSize>>>( eta+12*start, args,
+                                                   op->neighbor_table_gpu+4*start, start, num_oe_sites );
+  } else {
+    cuda_hopping_gather_componentwise_PRECISION<<<gridSize, blockSize>>>( eta+12*start, args,
+                                                   op->neighbor_table_gpu+4*start, start, num_oe_sites );
+  }
   cuda_safe_call(cudaDeviceSynchronize());
 
   endProfilingRange(profilingRangeOperator);
@@ -4232,7 +4209,6 @@ void cuda_hopping_term_PRECISION( cuda_vector_PRECISION eta, cuda_vector_PRECISI
 extern "C" void cuda_oddeven_setup_PRECISION_init( operator_double_struct *in, level_struct *l ) {
   operator_PRECISION_struct *op = &(l->oe_op_PRECISION);
 
-  op->pbuf_gpu = NULL;
   op->prpT_gpu = NULL;
   op->prpX_gpu = NULL;
   op->prpY_gpu = NULL;
@@ -4269,7 +4245,6 @@ extern "C" void cuda_oddeven_setup_PRECISION_alloc( operator_double_struct *in, 
   CUDA_MALLOC( op->neighbor_table_gpu, int, 5*N[T]*N[Z]*N[Y]*N[X] );
 
   size_t pbs = projection_buffer_size(l->num_lattice_site_var, l->num_lattice_sites);
-  CUDA_MALLOC(op->pbuf_gpu, cu_cmplx_PRECISION, pbs);
   CUDA_MALLOC(op->prpT_gpu, cu_cmplx_PRECISION, pbs);
   CUDA_MALLOC(op->prpZ_gpu, cu_cmplx_PRECISION, pbs);
   CUDA_MALLOC(op->prpY_gpu, cu_cmplx_PRECISION, pbs);
@@ -4375,6 +4350,7 @@ extern "C" void cuda_oddeven_setup_PRECISION_setup( operator_double_struct *in, 
   }
 
   cuda_safe_call(cudaDeviceSynchronize());
+  cuda_half_ops_PRECISION_invalidate(op);
 }
 
 extern "C" void cuda_oddeven_setup_PRECISION_free( level_struct *l ) {
@@ -4390,7 +4366,6 @@ extern "C" void cuda_oddeven_setup_PRECISION_free( level_struct *l ) {
   CUDA_FREE( op->neighbor_table_gpu, int, 5*N[T]*N[Z]*N[Y]*N[X] );
 
   size_t pbs = projection_buffer_size(l->num_lattice_site_var, l->num_lattice_sites);
-  CUDA_FREE(op->pbuf_gpu, cu_cmplx_PRECISION, pbs);
   CUDA_FREE(op->prpT_gpu, cu_cmplx_PRECISION, pbs);
   CUDA_FREE(op->prpZ_gpu, cu_cmplx_PRECISION, pbs);
   CUDA_FREE(op->prpY_gpu, cu_cmplx_PRECISION, pbs);
@@ -4453,10 +4428,13 @@ void cuda_solve_oddeven_PRECISION( gmres_PRECISION_struct *p, operator_PRECISION
   // size of the clover term per lattice site
   unsigned int css = clover_site_size(l->num_lattice_site_var, l->depth);
 
+  // half-precision operators allowed from here to the end (-DCUDA_HALF_OPERATORS, solve phase only);
+  // the residual computed by the callers before this function stays in single precision
+  g.cuda_half_smoother = 1;
+
   // odd to even
   PROF_PRECISION_START_UNTHREADED( _SC );
-  cuda_diag_oo_inv_componentwise_PRECISION( tmp+start_odd, b+start_odd,
-                                            op->clover_componentwise_gpu+css*(start_odd/12),
+  cuda_op_diag_oo_inv_PRECISION( tmp+start_odd, b+start_odd, op, op->num_even_sites,
                                             op->num_odd_sites, l );
   PROF_PRECISION_STOP_UNTHREADED( _SC, 0 );
 
@@ -4494,8 +4472,7 @@ void cuda_solve_oddeven_PRECISION( gmres_PRECISION_struct *p, operator_PRECISION
     //bicgstab_PRECISION( p, l, threading );
   }
 
-  cuda_diag_oo_inv_componentwise_PRECISION( x+start_odd, b+start_odd,
-                                            op->clover_componentwise_gpu+css*(start_odd/12),
+  cuda_op_diag_oo_inv_PRECISION( x+start_odd, b+start_odd, op, op->num_even_sites,
                                             op->num_odd_sites, l );
 
   // even to odd
@@ -4507,12 +4484,13 @@ void cuda_solve_oddeven_PRECISION( gmres_PRECISION_struct *p, operator_PRECISION
   PROF_PRECISION_STOP_UNTHREADED( _NC, 1 );
 
   PROF_PRECISION_START_UNTHREADED( _SC );
-  cuda_diag_oo_inv_componentwise_PRECISION( b+start_odd, tmp+start_odd,
-                                            op->clover_componentwise_gpu+css*(start_odd/12),
+  cuda_op_diag_oo_inv_PRECISION( b+start_odd, tmp+start_odd, op, op->num_even_sites,
                                             op->num_odd_sites, l );
   PROF_PRECISION_STOP_UNTHREADED( _SC, 1 );
 
   cuda_vector_PRECISION_minus( x, x, b, start_odd, end_odd-start_odd, l, _CUDA_SYNC, 0, streams );
+
+  g.cuda_half_smoother = 0;
 }
 
 // this is the full Dirac operator in odd-even ordering, based on the Schur complement components
@@ -4693,9 +4671,7 @@ void cuda_apply_oe_op_PRECISION( cuda_vector_PRECISION out, cuda_vector_PRECISIO
 
   // even to even : tmp0_e = Dee * in_e
   PROF_PRECISION_START_UNTHREADED( _SC );
-  cuda_diag_ee_componentwise_PRECISION( tmp0, in,
-                                       op->clover_componentwise_gpu,
-                                       op->num_even_sites, l );
+  cuda_op_diag_ee_PRECISION( tmp0, in, op, 0, op->num_even_sites, l );
   PROF_PRECISION_STOP_UNTHREADED( _SC, 1 );
   // tmp1_e = tmp1_e + Deo * in_o .. but note how tmp1_e is zero right before this call
   PROF_PRECISION_START_UNTHREADED( _NC );
@@ -4708,9 +4684,16 @@ void cuda_apply_oe_op_PRECISION( cuda_vector_PRECISION out, cuda_vector_PRECISIO
 
   // odd to odd : tmp0_o = Doo * in_o
   PROF_PRECISION_START_UNTHREADED( _SC );
-  cuda_diag_ee_componentwise_PRECISION( tmp0+start_odd, in+start_odd,
-                                       op->clover_componentwise_gpu_oo_copy,
-                                       op->num_odd_sites, l );
+  // D_oo is kept (not inverted) only in the single-precision copy: this operator computes the
+  // residual before the smoother, outside the half-precision window
+  {
+    constexpr size_t blockSize = 128;
+    const size_t gridSize = minGridSizeForN( op->num_odd_sites, blockSize );
+    cuda_site_diag_ee_componentwise_PRECISION<<<gridSize, blockSize>>>( tmp0+start_odd, in+start_odd,
+                                                                         op->clover_componentwise_gpu_oo_copy,
+                                                                         op->num_odd_sites );
+    cuda_safe_call( cudaDeviceSynchronize() );
+  }
   PROF_PRECISION_STOP_UNTHREADED( _SC, 0 );
   // tmp1_o = tmp1_o + Doe * in_e .. but note how tmp1_o is zero right before this call
   PROF_PRECISION_START_UNTHREADED( _NC );

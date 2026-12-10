@@ -114,6 +114,7 @@ void cpu_fgmres_PRECISION_struct_init( gmres_PRECISION_struct *p ) {
   p->b_componentwise_gpu = NULL;
   p->b_gpu = NULL;
   p->V_componentwise_gpu = NULL;
+  p->Vh_gpu = NULL;
 
   p->gpu_dotprods_partial_sums = NULL;
   p->gpu_dotprods_dev_partial_sums = NULL;
@@ -430,6 +431,11 @@ void cpu_fgmres_PRECISION_struct_alloc( int m, int n, int vl, PRECISION tol, con
       p->V_componentwise_gpu[i] = NULL;
       CUDA_MALLOC( p->V_componentwise_gpu[i], cu_cmplx_PRECISION, vl );
     }
+#ifdef CUDA_HALF_OPERATORS
+    // half-precision copy of the Arnoldi basis (__half2 = 4 bytes), single precision only
+    if ( sizeof(PRECISION) == sizeof(float) )
+      CUDA_MALLOC( p->Vh_gpu, unsigned int, (size_t)(p->restart_length+1)*vl );
+#endif
   }
 #endif
 
@@ -585,6 +591,9 @@ void cpu_fgmres_PRECISION_struct_free( gmres_PRECISION_struct *p, level_struct *
       CUDA_FREE( p->V_componentwise_gpu[i], cu_cmplx_PRECISION, p->gpu_syst_size );
     }
     FREE( p->V_componentwise_gpu, cuda_vector_PRECISION, p->restart_length+1 );
+#ifdef CUDA_HALF_OPERATORS
+    if ( p->Vh_gpu != NULL ) CUDA_FREE( p->Vh_gpu, unsigned int, (size_t)(p->restart_length+1)*p->gpu_syst_size );
+#endif
   }
 #endif
 

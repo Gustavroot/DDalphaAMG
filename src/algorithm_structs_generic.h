@@ -37,6 +37,13 @@ typedef struct
      *  Indices are T, Z, Y and X.
      */
     cu_cmplx_PRECISION * Ds_componentwise_gpu[4];
+    /** Half-precision copies (__half2, one scale per array) of Ds_componentwise_gpu and
+     *  clover_componentwise_gpu, used in the solve phase with -DCUDA_HALF_OPERATORS
+     *  (see cuda_half_ops_generic.h). void* because this header is also compiled as C. */
+    void *Ds_half_gpu[4], *clover_half_gpu;
+    float Ds_half_scale[4], clover_half_scale;
+    /** 1 if the half-precision copies match the current float arrays. */
+    int half_valid;
 
     // Local vectors to apply the operator w = w + Dx on the GPU.
     cuda_vector_PRECISION
@@ -228,6 +235,9 @@ typedef struct
     cuda_vector_PRECISION b_gpu, b_componentwise_gpu, x_gpu,
                           x_componentwise_gpu, w_componentwise_gpu,
                           r_componentwise_gpu, *V_componentwise_gpu;
+    // -DCUDA_HALF_OPERATORS: Arnoldi basis of the depth-0 GPU smoother in half precision,
+    // restart_length+1 vectors of gpu_syst_size __half2 in one allocation (gpu/cuda_linalg_generic.cu)
+    void *Vh_gpu;
 #endif
     complex_PRECISION **H, *y, *gamma, *c, *s, shift;
     config_PRECISION *D, *clover;
