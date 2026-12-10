@@ -372,6 +372,19 @@ void cuda_compute_solution_PRECISION( cuda_vector_PRECISION x, cuda_vector_PRECI
   //PROF_PRECISION_STOP( _SMALL2, ((j+1)*(j+2))/2 + j+1 );
 
   // x = x + V*y
+#ifdef CUDA_HALF_OPERATORS
+  if ( cuda_half_krylov_PRECISION( p, l ) ) {
+    const float hs = cuda_half_krylov_scale_PRECISION( end-start );
+    void *Vh[CUDA_MULTI_SAXPY_MAX*4];
+    cu_cmplx_PRECISION alpha[CUDA_MULTI_SAXPY_MAX*4];
+    for ( i=0; i<=j; i++ ) {
+      Vh[i] = cuda_half_krylov_vector_PRECISION( p, i );
+      alpha[i] = make_cu_cmplx_PRECISION( creal_PRECISION(y[i]), cimag_PRECISION(y[i]) );
+    }
+    cuda_vector_PRECISION_multi_saxpy_half( x, Vh, alpha, j+1, ol ? 0 : 1, 1.0f/hs, start, end-start, l );
+    return;
+  }
+#endif
   if ( ol ) {
     for ( i=0; i<=j; i++ ) {
       cuda_vector_PRECISION_saxpy( x, x, V[i], make_cu_cmplx_PRECISION(creal_PRECISION(y[i]),cimag_PRECISION(y[i])),
@@ -401,9 +414,26 @@ int cuda_arnoldi_step_PRECISION( cuda_vector_PRECISION *V, cuda_vector_PRECISION
   cudaStream_t* const streams = &stream;
 
   cuda_apply_schur_complement_PRECISION( w, V[j], p->op, l );
+#ifdef CUDA_HALF_OPERATORS
+  const int hk = cuda_half_krylov_PRECISION( p, l );
+  const float hs = cuda_half_krylov_scale_PRECISION( end-start );
+#endif
   if ( shift ) cuda_vector_PRECISION_saxpy( w, w, V[j], make_cu_cmplx_PRECISION(creal_PRECISION(shift),cimag_PRECISION(shift)),
                                             start, end, l, _CUDA_SYNC, 0, streams );
 
+#ifdef CUDA_HALF_OPERATORS
+  if ( hk ) {
+    // inner products and Gram-Schmidt update with the half basis
+    void *Vh[CUDA_MULTI_SAXPY_MAX*4];
+    cu_cmplx_PRECISION alpha[CUDA_MULTI_SAXPY_MAX*4];
+    if ( j+1 > CUDA_MULTI_SAXPY_MAX*4 ) error0("half Arnoldi basis: restart length > %d\n", CUDA_MULTI_SAXPY_MAX*4);
+    for ( i=0; i<=j; i++ ) Vh[i] = cuda_half_krylov_vector_PRECISION( p, i );
+    cuda_global_inner_product_half_PRECISION( Vh, w, H[j], j+1, start, end, hs, p, l, threading );
+    for ( i=0; i<=j; i++ )
+      alpha[i] = make_cu_cmplx_PRECISION( -creal_PRECISION(H[j][i]), -cimag_PRECISION(H[j][i]) );
+    cuda_vector_PRECISION_multi_saxpy_half( w, Vh, alpha, j+1, 0, 1.0f/hs, start, end-start, l );
+  } else {
+#endif
   cuda_global_inner_product_PRECISION( V, w, H[j], j+1, start, end, p, l, threading );
 
   // w = w - sum_i H[j][i] V[i], with H[j][i] = V[i]^dagger w (as in arnoldi_step_PRECISION),
@@ -415,6 +445,9 @@ int cuda_arnoldi_step_PRECISION( cuda_vector_PRECISION *V, cuda_vector_PRECISION
       alpha[i] = make_cu_cmplx_PRECISION( -creal_PRECISION(H[j][i0+i]), -cimag_PRECISION(H[j][i0+i]) );
     cuda_vector_PRECISION_multi_saxpy( w, V+i0, alpha, m, start, end-start, l, _CUDA_SYNC, 0, streams );
   }
+#ifdef CUDA_HALF_OPERATORS
+  }
+#endif
 
   complex_PRECISION tmp2;
   cuda_global_inner_product_PRECISION( &w, w, &tmp2, 1, start, end, p, l, threading );
@@ -423,6 +456,11 @@ int cuda_arnoldi_step_PRECISION( cuda_vector_PRECISION *V, cuda_vector_PRECISION
 
   // V_j+1 = w / H_j+1,j
   if ( cabs_PRECISION( H[j][j+1] ) > 1e-15 ) {
+#ifdef CUDA_HALF_OPERATORS
+    if ( hk ) cuda_vector_PRECISION_scale_to_half( V[j+1], cuda_half_krylov_vector_PRECISION( p, j+1 ), w,
+                                                   1.0/creal_PRECISION(H[j][j+1]), hs, start, end-start, l );
+    else
+#endif
     cuda_vector_PRECISION_scale( V[j+1], w, make_cu_cmplx_PRECISION(1.0/creal_PRECISION(H[j][j+1]),0.0),
                                  start, end, l, _CUDA_SYNC, 0, streams);
   }
@@ -454,6 +492,12 @@ int cuda_fgmres_PRECISION( gmres_PRECISION_struct *p, level_struct *l, struct Th
   start = p->v_start;
   end = p->v_end;
 
+#ifdef CUDA_HALF_OPERATORS
+  // half-precision Arnoldi basis Vh[i] = hs V[i] (half smoother in the solve, single precision only)
+  const int hk = cuda_half_krylov_PRECISION( p, l );
+  const float hs = cuda_half_krylov_scale_PRECISION( end-start );
+#endif
+
   for( ol=0; ol<p->num_restart && finish==0; ol++ )  {
 
     if( ol == 0 && p->initial_guess_zero ) {
@@ -473,6 +517,11 @@ int cuda_fgmres_PRECISION( gmres_PRECISION_struct *p, level_struct *l, struct Th
       norm_r0 = creal(p->gamma[0]);
     }
 
+#ifdef CUDA_HALF_OPERATORS
+    if ( hk ) cuda_vector_PRECISION_scale_to_half( V[0], cuda_half_krylov_vector_PRECISION( p, 0 ), r,
+                                                   1.0/creal_PRECISION(p->gamma[0]), hs, start, end-start, l );
+    else
+#endif
     cuda_vector_PRECISION_scale( V[0], r, make_cu_cmplx_PRECISION(1.0/creal_PRECISION(p->gamma[0]),0.0),
                                  start, end, l, _CUDA_SYNC, 0, streams);
 
