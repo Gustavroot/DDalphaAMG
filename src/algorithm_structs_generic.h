@@ -246,6 +246,11 @@ typedef struct
     // restart_length+1 vectors of gpu_syst_size __half2 in one allocation (gpu/cuda_linalg_generic.cu)
     void *Vh_gpu;
 #endif
+    // -DHALF_COARSE_OPERATORS: half-precision copy (_Float16, void* because this header is also compiled as
+    // C++) of the Arnoldi basis of the CPU GMRES of the coarse levels, restart_length+1 vectors of cpu_Vh_len
+    // complex entries, allocated at the first use (see linsolve_generic.c)
+    void *cpu_Vh;
+    long int cpu_Vh_len;
     complex_PRECISION **H, *y, *gamma, *c, *s, shift;
     config_PRECISION *D, *clover;
     operator_PRECISION_struct *op;

@@ -41,6 +41,10 @@
   void bicgstab_PRECISION( gmres_PRECISION_struct *ps, level_struct *l, struct Thread *threading );
   void local_minres_PRECISION( vector_PRECISION phi, vector_PRECISION eta, vector_PRECISION latest_iter,
                                int start, schwarz_PRECISION_struct *s, level_struct *l, struct Thread *threading );
+  // -DHALF_COARSE_OPERATORS: half-precision Arnoldi basis of the CPU GMRES of the coarse levels
+  int cpu_half_basis_wanted_PRECISION( gmres_PRECISION_struct *p, level_struct *l );
+  void cpu_half_basis_alloc_PRECISION( gmres_PRECISION_struct *p, struct Thread *threading );
+  void cpu_half_basis_store_PRECISION( gmres_PRECISION_struct *p, int i, vector_PRECISION v, int start, int end );
   int arnoldi_step_PRECISION( vector_PRECISION *V, vector_PRECISION *Z, vector_PRECISION w,
                                complex_PRECISION **H, complex_PRECISION* buffer, int j, void (*prec)(),
                                complex_PRECISION shift, gmres_PRECISION_struct *p, level_struct *l, struct Thread *threading );
