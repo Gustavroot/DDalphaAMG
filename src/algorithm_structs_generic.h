@@ -84,6 +84,10 @@ typedef struct
     // l->vector_size entries), right-hand side, solution, residual and small vector
     cuda_vector_PRECISION gmres_V_gpu, gmres_b_gpu, gmres_x_gpu, gmres_r_gpu, gmres_h_gpu;
     int gmres_V_cols;
+    // -DCUDA_HALF_COARSE_OPERATORS: half-precision copy of the basis (gmres_V_cols columns of l->vector_size
+    // __half2, single precision only) and partial sums of the inner products (gmres_part_cols x 64)
+    void *gmres_Vh_gpu;
+    cuda_vector_PRECISION gmres_part_gpu;
 #endif
     // -DHALF_COARSE_OPERATORS: half-precision copies (_Float16, void* because this header is also compiled
     // as C++) of D_vectorized, D_transformed_vectorized and clover_vectorized of the odd-even operator of a

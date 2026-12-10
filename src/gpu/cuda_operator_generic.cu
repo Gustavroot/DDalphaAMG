@@ -49,6 +49,8 @@ void cuda_operator_PRECISION_init(operator_PRECISION_struct *op) {
   op->gmres_r_gpu = NULL;
   op->gmres_h_gpu = NULL;
   op->gmres_V_cols = 0;
+  op->gmres_Vh_gpu = NULL;
+  op->gmres_part_gpu = NULL;
 
   // Communication stuff
   for ( int i=0; i<8; i++ ) {

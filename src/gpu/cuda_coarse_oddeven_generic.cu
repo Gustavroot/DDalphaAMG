@@ -14,6 +14,8 @@ extern "C"{
 
 #include <cuda_fp16.h>
 #include "cuda_ghost_PRECISION.h"
+// blocks of the partial inner products of the half-precision coarse GMRES basis (-DCUDA_HALF_COARSE_OPERATORS)
+#define COARSE_HALF_DOT_BLOCKS 64
 
 #ifdef CUDA_OPT
 
@@ -424,6 +426,13 @@ extern "C" void cuda_coarse_operator_PRECISION_free( operator_PRECISION_struct *
   if ( op->gmres_V_gpu != NULL ) {
     CUDA_FREE( op->gmres_V_gpu, cu_cmplx_PRECISION, (size_t)op->gmres_V_cols*l->vector_size );
     CUDA_FREE( op->gmres_h_gpu, cu_cmplx_PRECISION, op->gmres_V_cols );
+#ifdef CUDA_HALF_COARSE_OPERATORS
+    if ( op->gmres_Vh_gpu != NULL ) {
+      CUDA_FREE( op->gmres_Vh_gpu, unsigned int, (size_t)op->gmres_V_cols*l->vector_size );
+      CUDA_FREE( op->gmres_part_gpu, cu_cmplx_PRECISION, (size_t)op->gmres_V_cols*COARSE_HALF_DOT_BLOCKS );
+      op->gmres_Vh_gpu = NULL;
+    }
+#endif
     op->gmres_V_cols = 0;
   }
   if ( op->gmres_b_gpu != NULL ) {
@@ -686,6 +695,71 @@ static inline cublasStatus_t coarse_blas_axpy( cublasHandle_t h, int n, const cu
 static cublasHandle_t coarse_cublas_PRECISION = NULL;
 
 
+#ifdef CUDA_HALF_COARSE_OPERATORS
+// ---------------------------------------------------------------------------------------------
+// Half-precision Arnoldi basis of the coarse GPU smoother (cuda_coarse_gmres_PRECISION): Vh_i = s v_i in
+// __half2, s = sqrt(global length of the even part) capped at 4096, so that the entries of the unit basis
+// vectors are O(1). Arithmetic in float. The inner products <v_i, w>, the Gram-Schmidt update and the
+// solution update read the half basis; v_{j+1} is written in float (input of the next Schur complement
+// application) and in half by the same kernel. Active in the solve together with the half couplings.
+// ---------------------------------------------------------------------------------------------
+static constexpr int coarse_half_threads = 256;
+
+// v = alpha w (float, may be in place) and vh = s alpha w (half)
+static __global__ void coarse_gmres_scale_to_half_PRECISION( cu_cmplx_PRECISION *v, __half2 *vh, const cu_cmplx_PRECISION *w,
+                                                             PRECISION alpha, float s, int n ) {
+  for ( int k = threadIdx.x + blockDim.x*blockIdx.x; k < n; k += blockDim.x*gridDim.x ) {
+    cu_cmplx_PRECISION x = w[k];
+    x.x *= alpha; x.y *= alpha;
+    v[k] = x;
+    vh[k] = __floats2half2_rn( s*(float)x.x, s*(float)x.y );
+  }
+}
+
+// partial sums of conj(vh_i) w: block (bx, i) -> part[i*gridDim.x + bx]
+static __global__ void coarse_gmres_dots_half_PRECISION( const __half2 *Vh, int ld, const cu_cmplx_PRECISION *w, int n,
+                                                         cu_cmplx_PRECISION *part ) {
+  __shared__ PRECISION cre[coarse_half_threads], cim[coarse_half_threads];
+  const __half2 *v = Vh + (size_t)blockIdx.y*ld;
+  PRECISION re = 0, im = 0;
+  for ( int k = threadIdx.x + blockDim.x*blockIdx.x; k < n; k += blockDim.x*gridDim.x ) {
+    const float2 a = __half22float2( v[k] );
+    const cu_cmplx_PRECISION b = w[k];
+    re += a.x*b.x + a.y*b.y;
+    im += a.x*b.y - a.y*b.x;
+  }
+  cre[threadIdx.x] = re; cim[threadIdx.x] = im;
+  __syncthreads();
+  for ( int t = blockDim.x/2; t > 0; t /= 2 ) {
+    if ( threadIdx.x < t ) { cre[threadIdx.x] += cre[threadIdx.x+t]; cim[threadIdx.x] += cim[threadIdx.x+t]; }
+    __syncthreads();
+  }
+  if ( threadIdx.x == 0 ) part[(size_t)blockIdx.y*gridDim.x + blockIdx.x] = make_cu_cmplx_PRECISION( cre[0], cim[0] );
+}
+
+// z = (overwrite ? 0 : z) + inv_s * sum_{i<nv} c_i vh_i, c on the device
+static __global__ void coarse_gmres_axpy_half_PRECISION( cu_cmplx_PRECISION *z, const __half2 *Vh, int ld,
+                                                         const cu_cmplx_PRECISION *c, int nv, float inv_s, int overwrite,
+                                                         int n ) {
+  for ( int k = threadIdx.x + blockDim.x*blockIdx.x; k < n; k += blockDim.x*gridDim.x ) {
+    cu_cmplx_PRECISION acc = overwrite ? make_cu_cmplx_PRECISION( 0, 0 ) : z[k];
+    for ( int i = 0; i < nv; i++ ) {
+      const float2 a = __half22float2( Vh[(size_t)i*ld + k] );
+      const cu_cmplx_PRECISION ci = c[i];
+      acc.x += inv_s*( ci.x*a.x - ci.y*a.y );
+      acc.y += inv_s*( ci.x*a.y + ci.y*a.x );
+    }
+    z[k] = acc;
+  }
+}
+
+static inline int coarse_half_grid_PRECISION( int n ) {
+  const int b = (n + coarse_half_threads - 1) / coarse_half_threads;
+  return b < 1024 ? (b < 1 ? 1 : b) : 1024;
+}
+#endif
+
+
 // GMRES on the Schur complement of the odd-even operator of a coarse level, entirely on the GPU:
 // b and x are the even sites of GPU vectors of length l->vector_size. Same algorithm as
 // fgmres_PRECISION for the depth > 0 smoother: no preconditioner, classical Gram-Schmidt (inner
@@ -713,6 +787,17 @@ static int cuda_coarse_gmres_PRECISION( gmres_PRECISION_struct *p, operator_PREC
       CUDA_FREE( op->gmres_V_gpu, cu_cmplx_PRECISION, (size_t)op->gmres_V_cols*ld );
       CUDA_FREE( op->gmres_h_gpu, cu_cmplx_PRECISION, op->gmres_V_cols );
     }
+#ifdef CUDA_HALF_COARSE_OPERATORS
+    if ( op->gmres_Vh_gpu != NULL ) {
+      CUDA_FREE( op->gmres_Vh_gpu, unsigned int, (size_t)op->gmres_V_cols*ld );
+      CUDA_FREE( op->gmres_part_gpu, cu_cmplx_PRECISION, (size_t)op->gmres_V_cols*COARSE_HALF_DOT_BLOCKS );
+      op->gmres_Vh_gpu = NULL;
+    }
+    if ( sizeof(PRECISION) == sizeof(float) ) {   // __half2 = 4 bytes
+      CUDA_MALLOC( op->gmres_Vh_gpu, unsigned int, (size_t)(m+1)*ld );
+      CUDA_MALLOC( op->gmres_part_gpu, cu_cmplx_PRECISION, (size_t)(m+1)*COARSE_HALF_DOT_BLOCKS );
+    }
+#endif
     CUDA_MALLOC( op->gmres_V_gpu, cu_cmplx_PRECISION, (size_t)(m+1)*ld );
     // (m+1) in brackets: CUDA_MALLOC multiplies the length by the size of the type without brackets
     CUDA_MALLOC( op->gmres_h_gpu, cu_cmplx_PRECISION, (m+1) );
@@ -725,6 +810,20 @@ static int cuda_coarse_gmres_PRECISION( gmres_PRECISION_struct *p, operator_PREC
   std::vector<cd> H( (size_t)m*(m+1) ), gam( m+1 ), sn( m ), cs( m ), y( m );
   std::vector<cu_cmplx_PRECISION> hloc( m+1 ), hglob( m+1 );
   auto Hc = [&]( int col, int row ) -> cd& { return H[ (size_t)col*(m+1) + row ]; };   // H[j][i] of the CPU code
+
+#ifdef CUDA_HALF_COARSE_OPERATORS
+  // half-precision basis (solve phase, with the half couplings of the coarse smoother)
+  const int hk = sizeof(PRECISION) == sizeof(float) && op->gmres_Vh_gpu != NULL
+                 && g.cuda_half_solve && g.cuda_half_coarse_smoother;
+  __half2 *Vh = (__half2*) op->gmres_Vh_gpu;
+  int np = 1;
+  MPI_Comm_size( comm, &np );
+  const double hs_d = sqrt( (double)n*np );
+  const float hs = (float)( hs_d < 4096.0 ? hs_d : 4096.0 );
+  const int hgrid = coarse_half_grid_PRECISION( n );
+  const int dgrid = hgrid < COARSE_HALF_DOT_BLOCKS ? hgrid : COARSE_HALF_DOT_BLOCKS;
+  std::vector<cu_cmplx_PRECISION> part( (size_t)(m+1)*COARSE_HALF_DOT_BLOCKS );
+#endif
 
   // global 2-norm over the even sites of all the processes of the level
   auto global_norm = [&]( const cu_cmplx_PRECISION *v ) -> double {
@@ -753,8 +852,16 @@ static int cuda_coarse_gmres_PRECISION( gmres_PRECISION_struct *p, operator_PREC
     double gamma0 = global_norm( r );
     gam[0] = gamma0;
     if ( ol == 0 ) norm_r0 = gamma0;
+#ifdef CUDA_HALF_COARSE_OPERATORS
+    if ( hk )                                                                   // v_0 = r / gamma_0, also in half
+      coarse_gmres_scale_to_half_PRECISION<<< hgrid, coarse_half_threads >>>( V, Vh, r, (PRECISION)(1.0/gamma0), hs, n );
+    else {
+#endif
     CUBLAS_CHECK_COARSE( coarse_blas_copy( h, n, r, V ) );                      // v_0 = r / gamma_0
     CUBLAS_CHECK_COARSE( coarse_blas_rscal( h, n, (PRECISION)(1.0/gamma0), V ) );
+#ifdef CUDA_HALF_COARSE_OPERATORS
+    }
+#endif
 
     for ( int il=0; il<m && finish==0; il++ ) {
       j = il; iter++;
@@ -763,8 +870,24 @@ static int cuda_coarse_gmres_PRECISION( gmres_PRECISION_struct *p, operator_PREC
       cuda_coarse_apply_schur_complement_PRECISION( w, vj, op, l );            // w = S v_j
 
       // h_i = <v_i, w>, i = 0..j, reduced over the processes
+#ifdef CUDA_HALF_COARSE_OPERATORS
+      if ( hk ) {                                                               // with the half basis
+        coarse_gmres_dots_half_PRECISION<<< dim3( dgrid, j+1 ), coarse_half_threads >>>
+          ( Vh, ld, w, n, (cu_cmplx_PRECISION*) op->gmres_part_gpu );
+        cuda_safe_call( cudaMemcpy( part.data(), op->gmres_part_gpu, (size_t)(j+1)*dgrid*sizeof(cu_cmplx_PRECISION),
+                                    cudaMemcpyDeviceToHost ) );
+        for ( int i=0; i<=j; i++ ) {
+          double re = 0, im = 0;
+          for ( int k=0; k<dgrid; k++ ) { re += part[(size_t)i*dgrid+k].x; im += part[(size_t)i*dgrid+k].y; }
+          hloc[i] = make_cu_cmplx_PRECISION( (PRECISION)(re/hs), (PRECISION)(im/hs) );
+        }
+      } else {
+#endif
       CUBLAS_CHECK_COARSE( coarse_blas_gemv( h, CUBLAS_OP_C, n, j+1, &one, V, ld, w, &zero, hd ) );
       cuda_safe_call( cudaMemcpy( hloc.data(), hd, (j+1)*sizeof(cu_cmplx_PRECISION), cudaMemcpyDeviceToHost ) );
+#ifdef CUDA_HALF_COARSE_OPERATORS
+      }
+#endif
       if ( g.num_processes > 1 )
         MPI_Allreduce( hloc.data(), hglob.data(), j+1, MPI_COMPLEX_PRECISION, MPI_SUM, comm );
       else
@@ -772,12 +895,29 @@ static int cuda_coarse_gmres_PRECISION( gmres_PRECISION_struct *p, operator_PREC
       for ( int i=0; i<=j; i++ ) Hc(j,i) = cd( hglob[i].x, hglob[i].y );
 
       // w = w - sum_i h_i v_i  (classical Gram-Schmidt, as on the CPU)
+#ifdef CUDA_HALF_COARSE_OPERATORS
+      if ( hk ) {                                                               // w = w - sum_i h_i Vh_i / s
+        std::vector<cu_cmplx_PRECISION> mh( j+1 );
+        for ( int i=0; i<=j; i++ ) mh[i] = make_cu_cmplx_PRECISION( -hglob[i].x, -hglob[i].y );
+        cuda_safe_call( cudaMemcpy( hd, mh.data(), (j+1)*sizeof(cu_cmplx_PRECISION), cudaMemcpyHostToDevice ) );
+        coarse_gmres_axpy_half_PRECISION<<< hgrid, coarse_half_threads >>>( w, Vh, ld, hd, j+1, 1.0f/hs, 0, n );
+      } else {
+#endif
       cuda_safe_call( cudaMemcpy( hd, hglob.data(), (j+1)*sizeof(cu_cmplx_PRECISION), cudaMemcpyHostToDevice ) );
       CUBLAS_CHECK_COARSE( coarse_blas_gemv( h, CUBLAS_OP_N, n, j+1, &mone, V, ld, hd, &one, w ) );
+#ifdef CUDA_HALF_COARSE_OPERATORS
+      }
+#endif
 
       // h_{j+1} = ||w||, v_{j+1} = w / h_{j+1}
       double hn = global_norm( w );
       Hc(j,j+1) = hn;
+#ifdef CUDA_HALF_COARSE_OPERATORS
+      if ( hk && hn > 1e-15 )                                                   // v_{j+1} in float and in half
+        coarse_gmres_scale_to_half_PRECISION<<< hgrid, coarse_half_threads >>>
+          ( w, Vh + (size_t)(j+1)*ld, w, (PRECISION)(1.0/hn), hs, n );
+      else
+#endif
       if ( hn > 1e-15 ) CUBLAS_CHECK_COARSE( coarse_blas_rscal( h, n, (PRECISION)(1.0/hn), w ) );
 
       if ( std::abs( Hc(j,j+1) ) > p->tol/10 ) {
@@ -813,6 +953,11 @@ static int cuda_coarse_gmres_PRECISION( gmres_PRECISION_struct *p, operator_PREC
     for ( int i=0; i<=j; i++ ) hglob[i] = make_cu_cmplx_PRECISION( (PRECISION)y[i].real(), (PRECISION)y[i].imag() );
     cuda_safe_call( cudaMemcpy( hd, hglob.data(), (j+1)*sizeof(cu_cmplx_PRECISION), cudaMemcpyHostToDevice ) );
     int add = ( res == _NO_RES ) ? ol : 1;
+#ifdef CUDA_HALF_COARSE_OPERATORS
+    if ( hk )                                                                   // x (+)= sum_i y_i Vh_i / s
+      coarse_gmres_axpy_half_PRECISION<<< hgrid, coarse_half_threads >>>( x, Vh, ld, hd, j+1, 1.0f/hs, !add, n );
+    else
+#endif
     CUBLAS_CHECK_COARSE( coarse_blas_gemv( h, CUBLAS_OP_N, n, j+1, &one, V, ld, hd, add ? &one : &zero, x ) );
   }
   cuda_safe_call( cudaDeviceSynchronize() );
