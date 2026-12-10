@@ -105,6 +105,10 @@ int wilson_driver( vector_double solution, vector_double source, level_struct *l
 }
 
 
+#ifdef HALF_COARSE_TEST
+void coarse_half_test_float( level_struct *l, struct Thread *threading ); // coarse_oddeven_generic.c
+#endif
+
 #if defined(CUDA_OPT) && defined(CUDA_HALF_TEST)
 void cuda_half_ops_float_test( level_struct *l ); // gpu/cuda_half_ops_generic.cu
 #endif
@@ -132,7 +136,26 @@ void solve( vector_double solution, vector_double source, level_struct *l, struc
     END_MASTER(threading)
     SYNC_MASTER_TO_ALL(threading)
 #endif
+#ifdef HALF_COARSE_OPERATORS
+    // the coarse odd-even smoothers on the CPU may use half-precision couplings during the solve only
+#ifdef HALF_COARSE_TEST
+    for ( level_struct *lc = l->next_level; lc != NULL && lc->level > 0; lc = lc->next_level )
+      coarse_half_test_float( lc, threading );
+#endif
+    SYNC_MASTER_TO_ALL(threading)
+    START_MASTER(threading)
+    g.coarse_half_solve = 1;
+    END_MASTER(threading)
+    SYNC_MASTER_TO_ALL(threading)
+#endif
     wilson_driver( solution, source, l, threading );
+#ifdef HALF_COARSE_OPERATORS
+    SYNC_MASTER_TO_ALL(threading)
+    START_MASTER(threading)
+    g.coarse_half_solve = 0;
+    END_MASTER(threading)
+    SYNC_MASTER_TO_ALL(threading)
+#endif
 #ifdef CUDA_OPT
     SYNC_MASTER_TO_ALL(threading)
     START_MASTER(threading)
