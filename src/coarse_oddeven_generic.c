@@ -26,6 +26,173 @@
 #endif
 
 
+// -----------------------------------------------------------------------------------------------------------
+// Half precision in the odd-even smoother of the coarse levels on the CPU (-DHALF_COARSE_OPERATORS).
+//
+// During the solve phase (g.coarse_half_solve), inside coarse_solve_odd_even_PRECISION of a level that is not
+// the coarsest, the couplings D_vectorized, D_transformed_vectorized and clover_vectorized of the odd-even
+// operator are read from half-precision copies: same vectorized layout, _Float16 instead of float, with one
+// scale per n x n matrix (value = scale * stored value, scale = largest |entry| of the matrix). The vectors and
+// all the arithmetic stay in single precision. The copies are built at the first use after the couplings have
+// been set (coarse_oddeven_setup_PRECISION, coarse_oddeven_re_setup_PRECISION). Everything else (setup,
+// K-cycle, residuals, coarsest level) uses the float couplings.
+// -----------------------------------------------------------------------------------------------------------
+#ifdef HALF_COARSE_OPERATORS
+#if !defined(__FLT16_MAX__)
+#error "-DHALF_COARSE_OPERATORS needs a compiler with the _Float16 type"
+#endif
+
+static inline int coarse_half_lda_PRECISION( level_struct *l ) {
+  return SIMD_LENGTH_PRECISION*((l->num_lattice_site_var+SIMD_LENGTH_PRECISION-1)/SIMD_LENGTH_PRECISION);
+}
+
+// half-precision copy of num_mat matrices of size msize (vectorized layout), one scale per matrix
+static void coarse_half_convert_PRECISION( _Float16 *h, float *scale, const OPERATOR_TYPE_PRECISION *f,
+                                           size_t num_mat, size_t msize ) {
+  for ( size_t m=0; m<num_mat; m++ ) {
+    const OPERATOR_TYPE_PRECISION *fm = f + m*msize;
+    float amax = 0;
+    for ( size_t k=0; k<msize; k++ ) {
+      float a = fabsf( (float)fm[k] );
+      if ( a > amax ) amax = a;
+    }
+    float s = ( amax > 0 ) ? amax : 1, inv = 1/s;
+    scale[m] = s;
+    for ( size_t k=0; k<msize; k++ ) h[m*msize+k] = (_Float16)( (float)fm[k]*inv );
+  }
+}
+
+static void coarse_half_free_PRECISION( operator_PRECISION_struct *op, level_struct *l ) {
+  size_t n = l->num_inner_lattice_sites, msize = (size_t)2*l->num_lattice_site_var*coarse_half_lda_PRECISION( l );
+  if ( op->cpu_half_D != NULL ) {
+    FREE( op->cpu_half_D, _Float16, 4*msize*n );
+    FREE( op->cpu_half_Dt, _Float16, 4*msize*n );
+    FREE( op->cpu_half_clover, _Float16, msize*n );
+    FREE( op->cpu_half_D_scale, float, 4*n );
+    FREE( op->cpu_half_Dt_scale, float, 4*n );
+    FREE( op->cpu_half_clover_scale, float, n );
+  }
+  op->cpu_half_valid = 0;
+}
+
+// start of the odd-even smoother of a coarse level: switch to the half-precision couplings (building them if
+// needed) when allowed; all threads call it
+static void coarse_half_begin_PRECISION( operator_PRECISION_struct *op, level_struct *l, struct Thread *threading ) {
+  START_LOCKED_MASTER(threading)
+  op->cpu_half_active = 0;
+  if ( g.coarse_half_solve && l->level > 0 && op == &(l->oe_op_PRECISION) &&
+       sizeof(PRECISION) == sizeof(float) && sizeof(OPERATOR_TYPE_PRECISION) == sizeof(float) ) {
+    if ( !op->cpu_half_valid ) {
+      size_t n = l->num_inner_lattice_sites, msize = (size_t)2*l->num_lattice_site_var*coarse_half_lda_PRECISION( l );
+      if ( op->cpu_half_D == NULL ) {
+        MALLOC( op->cpu_half_D, _Float16, 4*msize*n );
+        MALLOC( op->cpu_half_Dt, _Float16, 4*msize*n );
+        MALLOC( op->cpu_half_clover, _Float16, msize*n );
+        MALLOC( op->cpu_half_D_scale, float, 4*n );
+        MALLOC( op->cpu_half_Dt_scale, float, 4*n );
+        MALLOC( op->cpu_half_clover_scale, float, n );
+      }
+      coarse_half_convert_PRECISION( (_Float16*) op->cpu_half_D, op->cpu_half_D_scale, op->D_vectorized, 4*n, msize );
+      coarse_half_convert_PRECISION( (_Float16*) op->cpu_half_Dt, op->cpu_half_Dt_scale, op->D_transformed_vectorized, 4*n, msize );
+      coarse_half_convert_PRECISION( (_Float16*) op->cpu_half_clover, op->cpu_half_clover_scale, op->clover_vectorized, n, msize );
+      op->cpu_half_valid = 1;
+    }
+    op->cpu_half_active = 1;
+  }
+  END_LOCKED_MASTER(threading)
+}
+
+static void coarse_half_end_PRECISION( operator_PRECISION_struct *op, struct Thread *threading ) {
+  START_LOCKED_MASTER(threading)
+  op->cpu_half_active = 0;
+  END_LOCKED_MASTER(threading)
+}
+
+// C = C + sign * (scale * A) B, A n x n in the vectorized layout (leading dimension lda) stored in half
+// precision; B and C complex vectors of length n; arithmetic in single precision
+static inline void coarse_half_mv_PRECISION( const int n, const _Float16 *A, const int lda, const float scale,
+                                             const float sign, const float *B, float *C ) {
+  float c_re[n], c_im[n];
+  for ( int i=0; i<n; i++ ) {
+    c_re[i] = C[2*i]; c_im[i] = C[2*i+1];
+  }
+  for ( int j=0; j<n; j++ ) {
+    const float b_re = sign*scale*B[2*j], b_im = sign*scale*B[2*j+1];
+    const _Float16 *a_re = A + (size_t)2*j*lda, *a_im = a_re + lda;
+    #pragma omp simd
+    for ( int i=0; i<n; i++ ) {
+      const float ar = (float)a_re[i], ai = (float)a_im[i];
+      c_re[i] += ar*b_re - ai*b_im;
+      c_im[i] += ar*b_im + ai*b_re;
+    }
+  }
+  for ( int i=0; i<n; i++ ) {
+    C[2*i] = c_re[i]; C[2*i+1] = c_im[i];
+  }
+}
+#endif
+
+#ifdef VECTORIZE_COARSE_OPERATOR_PRECISION
+// eta -= D phi (coarse_hopp) or eta += D phi (coarse_n_hopp) with D a link of op given by its float pointer,
+// from the half-precision copy when the smoother of this level is running in half precision
+static inline void coarse_hopp_op_PRECISION( vector_PRECISION eta, vector_PRECISION phi, OPERATOR_TYPE_PRECISION *D,
+                                             operator_PRECISION_struct *op, level_struct *l ) {
+#ifdef HALF_COARSE_OPERATORS
+  if ( op->cpu_half_active ) {
+    int lda = coarse_half_lda_PRECISION( l );
+    size_t msize = (size_t)2*l->num_lattice_site_var*lda, off;
+    const _Float16 *h; const float *s;
+    if ( D >= op->D_vectorized && D < op->D_vectorized + 4*msize*l->num_inner_lattice_sites ) {
+      off = D - op->D_vectorized; h = (const _Float16*) op->cpu_half_D; s = op->cpu_half_D_scale;
+    } else {
+      off = D - op->D_transformed_vectorized; h = (const _Float16*) op->cpu_half_Dt; s = op->cpu_half_Dt_scale;
+    }
+    coarse_half_mv_PRECISION( l->num_lattice_site_var, h+off, lda, s[off/msize], -1, (float*) phi, (float*) eta );
+    return;
+  }
+#endif
+  coarse_hopp_PRECISION_vectorized( eta, phi, D, l );
+}
+
+static inline void coarse_n_hopp_op_PRECISION( vector_PRECISION eta, vector_PRECISION phi, OPERATOR_TYPE_PRECISION *D,
+                                               operator_PRECISION_struct *op, level_struct *l ) {
+#ifdef HALF_COARSE_OPERATORS
+  if ( op->cpu_half_active ) {
+    int lda = coarse_half_lda_PRECISION( l );
+    size_t msize = (size_t)2*l->num_lattice_site_var*lda, off;
+    const _Float16 *h; const float *s;
+    if ( D >= op->D_vectorized && D < op->D_vectorized + 4*msize*l->num_inner_lattice_sites ) {
+      off = D - op->D_vectorized; h = (const _Float16*) op->cpu_half_D; s = op->cpu_half_D_scale;
+    } else {
+      off = D - op->D_transformed_vectorized; h = (const _Float16*) op->cpu_half_Dt; s = op->cpu_half_Dt_scale;
+    }
+    coarse_half_mv_PRECISION( l->num_lattice_site_var, h+off, lda, s[off/msize], +1, (float*) phi, (float*) eta );
+    return;
+  }
+#endif
+  coarse_n_hopp_PRECISION_vectorized( eta, phi, D, l );
+}
+
+// self couplings of the sites start..end-1 (eta = A phi), from the half-precision copy when active
+static inline void coarse_self_couplings_op_PRECISION( vector_PRECISION eta, vector_PRECISION phi,
+                                                       operator_PRECISION_struct *op, int start, int end, level_struct *l ) {
+#ifdef HALF_COARSE_OPERATORS
+  if ( op->cpu_half_active ) {
+    int n = l->num_lattice_site_var, lda = coarse_half_lda_PRECISION( l );
+    size_t msize = (size_t)2*n*lda;
+    for ( int i=start; i<end; i++ ) {
+      for ( int j=0; j<n; j++ ) eta[i*n+j] = 0.0;
+      coarse_half_mv_PRECISION( n, (const _Float16*) op->cpu_half_clover + i*msize, lda, op->cpu_half_clover_scale[i], +1,
+                                (float*) (phi+i*n), (float*) (eta+i*n) );
+    }
+    return;
+  }
+#endif
+  coarse_self_couplings_PRECISION_vectorized( eta, phi, op->clover_vectorized, start, end, l );
+}
+#endif
+
+
 #ifdef TM_COARSEST
 void add_tm_shift_PRECISION( const int N, PRECISION *A, int lda ) {
   // add twisted mass shift directly into the imaginary part
@@ -156,7 +323,7 @@ void coarse_diag_ee_PRECISION( vector_PRECISION y, vector_PRECISION x, operator_
   int offset = l->num_lattice_site_var;
   coarse_self_couplings_PRECISION( y+start*offset, x+start*offset, op->clover+start*(offset*offset+offset)/2, (end-start)*offset, l );
 #else
-  coarse_self_couplings_PRECISION_vectorized( y, x, op->clover_vectorized, start, end, l );
+  coarse_self_couplings_op_PRECISION( y, x, op, start, end, l );
 #endif
 }
 
@@ -218,7 +385,7 @@ void coarse_diag_oo_inv_PRECISION( vector_PRECISION y, vector_PRECISION x, opera
     sc += oss;
   }
 #else
-  coarse_self_couplings_PRECISION_vectorized( y, x, op->clover_vectorized, start, end, l );
+  coarse_self_couplings_op_PRECISION( y, x, op, start, end, l );
 #endif
 }
 
@@ -392,6 +559,9 @@ void coarse_oddeven_setup_PRECISION( operator_PRECISION_struct *in, int reorder,
 
   MALLOC( op->D, complex_PRECISION, 4*nc_size*n );
   MALLOC( op->clover, complex_PRECISION, lu_dec_size*n );
+  op->cpu_half_D = NULL; op->cpu_half_Dt = NULL; op->cpu_half_clover = NULL;
+  op->cpu_half_D_scale = NULL; op->cpu_half_Dt_scale = NULL; op->cpu_half_clover_scale = NULL;
+  op->cpu_half_valid = 0; op->cpu_half_active = 0;
 #ifdef CUDA_OPT
   CUDA_MALLOC( op->clover_gpu, cu_cmplx_PRECISION, lu_dec_size*n );
 #endif
@@ -458,6 +628,8 @@ void coarse_oddeven_setup_PRECISION( operator_PRECISION_struct *in, int reorder,
 
 void coarse_oddeven_re_setup_PRECISION( operator_PRECISION_struct *in, int reorder, level_struct *l, struct Thread *threading ) {
   coarse_oddeven_setup_PRECISION_set_couplings( in, reorder, l, threading );
+  // new float couplings: the half-precision copies (-DHALF_COARSE_OPERATORS) are rebuilt at their next use
+  l->oe_op_PRECISION.cpu_half_valid = 0;
 }
 
 
@@ -466,6 +638,9 @@ void coarse_oddeven_free_PRECISION( level_struct *l ) {
   int mu, nu, nc_size = SQUARE(l->num_lattice_site_var),
       *ll = l->local_lattice, n = l->num_inner_lattice_sites, bs;
   
+#ifdef HALF_COARSE_OPERATORS
+  coarse_half_free_PRECISION( &(l->oe_op_PRECISION), l );
+#endif
   ghost_free_PRECISION( &(l->oe_op_PRECISION.c), l );
   FREE( l->oe_op_PRECISION.D, complex_PRECISION, 4*nc_size*n );
 #ifdef VECTORIZE_COARSE_OPERATOR_PRECISION
@@ -844,7 +1019,7 @@ void coarse_hopping_term_PRECISION_vectorized( vector_PRECISION out, vector_PREC
     D_vectorized = op->D_transformed_vectorized + 4*vectorized_link_offset*op->neighbor_table[index] + 0*vectorized_link_offset;
     index++;
     out_pt = out + num_site_var*op->neighbor_table[index+T];
-    coarse_hopp_PRECISION_vectorized( out_pt, in_pt, D_vectorized, l );
+    coarse_hopp_op_PRECISION( out_pt, in_pt, D_vectorized, op, l );
   }
   SYNC_CORES(threading)
   for ( i=core_start; i<core_end; i++ ) {
@@ -853,7 +1028,7 @@ void coarse_hopping_term_PRECISION_vectorized( vector_PRECISION out, vector_PREC
     D_vectorized = op->D_transformed_vectorized + 4*vectorized_link_offset*op->neighbor_table[index] + 1*vectorized_link_offset;
     index++;
     out_pt = out + num_site_var*op->neighbor_table[index+Z];
-    coarse_hopp_PRECISION_vectorized( out_pt, in_pt, D_vectorized, l );
+    coarse_hopp_op_PRECISION( out_pt, in_pt, D_vectorized, op, l );
   }
   SYNC_CORES(threading)
   for ( i=core_start; i<core_end; i++ ) {
@@ -862,7 +1037,7 @@ void coarse_hopping_term_PRECISION_vectorized( vector_PRECISION out, vector_PREC
     D_vectorized = op->D_transformed_vectorized + 4*vectorized_link_offset*op->neighbor_table[index] + 2*vectorized_link_offset;
     index++;
     out_pt = out + num_site_var*op->neighbor_table[index+Y];
-    coarse_hopp_PRECISION_vectorized( out_pt, in_pt, D_vectorized, l );
+    coarse_hopp_op_PRECISION( out_pt, in_pt, D_vectorized, op, l );
   }
   SYNC_CORES(threading)
   for ( i=core_start; i<core_end; i++ ) {
@@ -871,7 +1046,7 @@ void coarse_hopping_term_PRECISION_vectorized( vector_PRECISION out, vector_PREC
     D_vectorized = op->D_transformed_vectorized + 4*vectorized_link_offset*op->neighbor_table[index] + 3*vectorized_link_offset;
     index++;
     out_pt = out + num_site_var*op->neighbor_table[index+X];
-    coarse_hopp_PRECISION_vectorized( out_pt, in_pt, D_vectorized, l );
+    coarse_hopp_op_PRECISION( out_pt, in_pt, D_vectorized, op, l );
   }
 
   START_LOCKED_MASTER(threading)
@@ -901,19 +1076,19 @@ void coarse_hopping_term_PRECISION_vectorized( vector_PRECISION out, vector_PREC
     D_vectorized = op->D_vectorized + 4*vectorized_link_offset*op->neighbor_table[index];
     index++;
     in_pt = in + num_site_var*op->neighbor_table[index+T];
-    coarse_hopp_PRECISION_vectorized( out_pt, in_pt, D_vectorized, l );
+    coarse_hopp_op_PRECISION( out_pt, in_pt, D_vectorized, op, l );
 
     D_vectorized += vectorized_link_offset;
     in_pt = in + num_site_var*op->neighbor_table[index+Z];
-    coarse_hopp_PRECISION_vectorized( out_pt, in_pt, D_vectorized, l );
+    coarse_hopp_op_PRECISION( out_pt, in_pt, D_vectorized, op, l );
 
     in_pt = in + num_site_var*op->neighbor_table[index+Y];
     D_vectorized += vectorized_link_offset;
-    coarse_hopp_PRECISION_vectorized( out_pt, in_pt, D_vectorized, l );
+    coarse_hopp_op_PRECISION( out_pt, in_pt, D_vectorized, op, l );
 
     in_pt = in + num_site_var*op->neighbor_table[index+X];
     D_vectorized += vectorized_link_offset;
-    coarse_hopp_PRECISION_vectorized( out_pt, in_pt, D_vectorized, l );
+    coarse_hopp_op_PRECISION( out_pt, in_pt, D_vectorized, op, l );
   }
 
   START_LOCKED_MASTER(threading)
@@ -950,11 +1125,12 @@ void coarse_pn_hopping_term_PRECISION_vectorized( vector_PRECISION out, vector_P
   int core_start;
   int core_end;
 
-  void (*coarse_hopp)(vector_PRECISION eta, vector_PRECISION phi, OPERATOR_TYPE_PRECISION *D, level_struct *l);
+  void (*coarse_hopp)(vector_PRECISION eta, vector_PRECISION phi, OPERATOR_TYPE_PRECISION *D,
+                      operator_PRECISION_struct *op, level_struct *l);
   if(sign == +1)
-    coarse_hopp = coarse_hopp_PRECISION_vectorized;
+    coarse_hopp = coarse_hopp_op_PRECISION;
   else
-    coarse_hopp = coarse_n_hopp_PRECISION_vectorized;
+    coarse_hopp = coarse_n_hopp_op_PRECISION;
 
 
   if ( l->num_processes > 1 && op->c.comm ) {
@@ -990,7 +1166,7 @@ void coarse_pn_hopping_term_PRECISION_vectorized( vector_PRECISION out, vector_P
         out_pt = out + num_site_var*neighbor_fw[5*i+1+mu];
         in_pt = in + num_site_var*neighbor_fw[5*i];
         D_vectorized = op->D_transformed_vectorized + 4*link_offset*neighbor_fw[5*i] + mu*link_offset;
-        coarse_hopp( out_pt, in_pt, D_vectorized, l );
+        coarse_hopp( out_pt, in_pt, D_vectorized, op, l );
       }
     }
     START_LOCKED_MASTER(threading)
@@ -1027,14 +1203,14 @@ void coarse_pn_hopping_term_PRECISION_vectorized( vector_PRECISION out, vector_P
         continue;
       D_vectorized = op->D_transformed_vectorized + 4*link_offset*neighbor_bw[5*i+1+mu] + mu*link_offset;
       in_pt = in + num_site_var*neighbor_bw[5*i+1+mu];
-      coarse_hopp( out_pt, in_pt, D_vectorized, l );
+      coarse_hopp( out_pt, in_pt, D_vectorized, op, l );
     }
 
     // compute U_mu couplings
     for(int mu=0; mu<4; mu++) {
       D_vectorized = op->D_vectorized + 4*link_offset*neighbor_fw[5*i] + mu*link_offset;
       in_pt = in + num_site_var*neighbor_fw[5*i+1+mu];
-      coarse_hopp( out_pt, in_pt, D_vectorized, l );
+      coarse_hopp( out_pt, in_pt, D_vectorized, op, l );
     }
   }
 
@@ -1112,7 +1288,7 @@ void coarse_n_hopping_term_PRECISION_vectorized( vector_PRECISION out, vector_PR
     D_vectorized = op->D_transformed_vectorized + 4*vectorized_link_offset*op->neighbor_table[index] + 0*vectorized_link_offset;
     index++;
     out_pt = out + num_site_var*op->neighbor_table[index+T];
-    coarse_n_hopp_PRECISION_vectorized( out_pt, in_pt, D_vectorized, l );
+    coarse_n_hopp_op_PRECISION( out_pt, in_pt, D_vectorized, op, l );
   }
   SYNC_CORES(threading)
   for ( i=core_start; i<core_end; i++ ) {
@@ -1121,7 +1297,7 @@ void coarse_n_hopping_term_PRECISION_vectorized( vector_PRECISION out, vector_PR
     D_vectorized = op->D_transformed_vectorized + 4*vectorized_link_offset*op->neighbor_table[index] + 1*vectorized_link_offset;
     index++;
     out_pt = out + num_site_var*op->neighbor_table[index+Z];
-    coarse_n_hopp_PRECISION_vectorized( out_pt, in_pt, D_vectorized, l );
+    coarse_n_hopp_op_PRECISION( out_pt, in_pt, D_vectorized, op, l );
   }
   SYNC_CORES(threading)
   for ( i=core_start; i<core_end; i++ ) {
@@ -1130,7 +1306,7 @@ void coarse_n_hopping_term_PRECISION_vectorized( vector_PRECISION out, vector_PR
     D_vectorized = op->D_transformed_vectorized + 4*vectorized_link_offset*op->neighbor_table[index] + 2*vectorized_link_offset;
     index++;
     out_pt = out + num_site_var*op->neighbor_table[index+Y];
-    coarse_n_hopp_PRECISION_vectorized( out_pt, in_pt, D_vectorized, l );
+    coarse_n_hopp_op_PRECISION( out_pt, in_pt, D_vectorized, op, l );
   }
   SYNC_CORES(threading)
   for ( i=core_start; i<core_end; i++ ) {
@@ -1139,7 +1315,7 @@ void coarse_n_hopping_term_PRECISION_vectorized( vector_PRECISION out, vector_PR
     D_vectorized = op->D_transformed_vectorized + 4*vectorized_link_offset*op->neighbor_table[index] + 3*vectorized_link_offset;
     index++;
     out_pt = out + num_site_var*op->neighbor_table[index+X];
-    coarse_n_hopp_PRECISION_vectorized( out_pt, in_pt, D_vectorized, l );
+    coarse_n_hopp_op_PRECISION( out_pt, in_pt, D_vectorized, op, l );
   }
 
   START_LOCKED_MASTER(threading)
@@ -1169,19 +1345,19 @@ void coarse_n_hopping_term_PRECISION_vectorized( vector_PRECISION out, vector_PR
     D_vectorized = op->D_vectorized + 4*vectorized_link_offset*op->neighbor_table[index];
     index++;
     in_pt = in + num_site_var*op->neighbor_table[index+T];
-    coarse_n_hopp_PRECISION_vectorized( out_pt, in_pt, D_vectorized, l );
+    coarse_n_hopp_op_PRECISION( out_pt, in_pt, D_vectorized, op, l );
 
     D_vectorized += vectorized_link_offset;
     in_pt = in + num_site_var*op->neighbor_table[index+Z];
-    coarse_n_hopp_PRECISION_vectorized( out_pt, in_pt, D_vectorized, l );
+    coarse_n_hopp_op_PRECISION( out_pt, in_pt, D_vectorized, op, l );
 
     D_vectorized += vectorized_link_offset;
     in_pt = in + num_site_var*op->neighbor_table[index+Y];
-    coarse_n_hopp_PRECISION_vectorized( out_pt, in_pt, D_vectorized, l );
+    coarse_n_hopp_op_PRECISION( out_pt, in_pt, D_vectorized, op, l );
 
     D_vectorized += vectorized_link_offset;
     in_pt = in + num_site_var*op->neighbor_table[index+X];
-    coarse_n_hopp_PRECISION_vectorized( out_pt, in_pt, D_vectorized, l );
+    coarse_n_hopp_op_PRECISION( out_pt, in_pt, D_vectorized, op, l );
   }
 
   START_LOCKED_MASTER(threading)
@@ -1203,6 +1379,11 @@ void coarse_solve_odd_even_PRECISION( gmres_PRECISION_struct *p, operator_PRECIS
   int fgmres_iters=0;
 
   SYNC_CORES(threading)
+#ifdef HALF_COARSE_OPERATORS
+  // half-precision couplings from here to the end of the smoother (solve phase, not on the coarsest level);
+  // the residual computed by the caller before this function stays in single precision
+  coarse_half_begin_PRECISION( op, l, threading );
+#endif
   PROF_PRECISION_START( _SC, threading );
   coarse_diag_oo_inv_PRECISION( p->x, p->b, op, l, threading );
   PROF_PRECISION_STOP( _SC, 0, threading );
@@ -1311,6 +1492,9 @@ void coarse_solve_odd_even_PRECISION( gmres_PRECISION_struct *p, operator_PRECIS
   PROF_PRECISION_START( _SC, threading );
   coarse_diag_oo_inv_PRECISION( p->x, p->b, op, l, threading );
   PROF_PRECISION_STOP( _SC, 1, threading );
+#ifdef HALF_COARSE_OPERATORS
+  coarse_half_end_PRECISION( op, threading );
+#endif
   SYNC_CORES(threading)
 }
 
@@ -1490,3 +1674,50 @@ void coarse_odd_even_PRECISION_test( vector_PRECISION out, vector_PRECISION in, 
     PUBLIC_FREE( buf1, complex_PRECISION, 2*l->vector_size );
   }
 }
+
+
+#ifdef HALF_COARSE_TEST
+// unit test of -DHALF_COARSE_OPERATORS at the first solve: Schur complement of the odd-even operator of level l
+// (not the coarsest) with the half-precision couplings against the float ones, on a random vector (even sites)
+void coarse_half_test_PRECISION( level_struct *l, struct Thread *threading ) {
+#if defined(HALF_COARSE_OPERATORS) && defined(VECTORIZE_COARSE_OPERATOR_PRECISION)
+  static int done[8] = {0};
+  operator_PRECISION_struct *op = &(l->oe_op_PRECISION);
+  static vector_PRECISION in = NULL, out_f = NULL, out_h = NULL;
+  int ne = op->num_even_sites*l->num_lattice_site_var, save;
+  if ( l->depth >= 8 || done[l->depth] || l->level == 0 || sizeof(PRECISION) != sizeof(float) ) return;
+
+  START_LOCKED_MASTER(threading)
+  MALLOC( in, complex_PRECISION, l->vector_size );
+  MALLOC( out_f, complex_PRECISION, l->vector_size );
+  MALLOC( out_h, complex_PRECISION, l->vector_size );
+  vector_PRECISION_define_random( in, 0, l->inner_vector_size, l );
+  END_LOCKED_MASTER(threading)
+
+  coarse_apply_schur_complement_PRECISION( out_f, in, op, l, threading );
+  START_LOCKED_MASTER(threading)
+  save = g.coarse_half_solve; g.coarse_half_solve = 1;
+  END_LOCKED_MASTER(threading)
+  coarse_half_begin_PRECISION( op, l, threading );
+  coarse_apply_schur_complement_PRECISION( out_h, in, op, l, threading );
+  coarse_half_end_PRECISION( op, threading );
+
+  START_LOCKED_MASTER(threading)
+  g.coarse_half_solve = save;
+  double loc[2] = {0, 0}, glb[2];
+  for ( int i=0; i<ne; i++ ) {
+    loc[0] += (double) cabs( out_h[i]-out_f[i] )*cabs( out_h[i]-out_f[i] );
+    loc[1] += (double) cabs( out_f[i] )*cabs( out_f[i] );
+  }
+  MPI_Allreduce( loc, glb, 2, MPI_DOUBLE, MPI_SUM, g.comm_cart );
+  double rel = sqrt( glb[0]/glb[1] );
+  printf0("depth: %d, unit test of the half-precision couplings of the coarse odd-even smoother (CPU): "
+          "relative difference to float = %e %s\n", l->depth, rel, rel < 1e-2 ? "PASS" : "FAIL");
+  FREE( in, complex_PRECISION, l->vector_size );
+  FREE( out_f, complex_PRECISION, l->vector_size );
+  FREE( out_h, complex_PRECISION, l->vector_size );
+  done[l->depth] = 1;
+  END_LOCKED_MASTER(threading)
+#endif
+}
+#endif

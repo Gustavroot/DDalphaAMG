@@ -63,6 +63,9 @@ typedef struct global_struct
     // solve phase (cuda_half_solve, set in solve()), so the setup is unchanged
     int cuda_half_solve, cuda_half_smoother;
 #endif
+    // with -DHALF_COARSE_OPERATORS the odd-even smoother of the coarse levels on the CPU reads half-precision
+    // copies of its couplings, during the solve phase only (set in solve(), see coarse_oddeven_generic.c)
+    int coarse_half_solve;
 
     // index functions for external usage
     int (*conf_index_fct)(), (*vector_index_fct)();

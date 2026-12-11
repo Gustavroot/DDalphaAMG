@@ -71,6 +71,13 @@ typedef struct
     /** \see neighbor_table */
     int * neighbor_table_gpu;
 #endif
+    // -DHALF_COARSE_OPERATORS: half-precision copies (_Float16, void* because this header is also compiled
+    // as C++) of D_vectorized, D_transformed_vectorized and clover_vectorized of the odd-even operator of a
+    // coarse level, with one scale per n x n matrix; valid = they match the float couplings, active = the
+    // odd-even smoother of this level is running in the solve phase (see coarse_oddeven_generic.c)
+    void *cpu_half_D, *cpu_half_Dt, *cpu_half_clover;
+    float *cpu_half_D_scale, *cpu_half_Dt_scale, *cpu_half_clover_scale;
+    int cpu_half_valid, cpu_half_active;
     int oe_offset, self_coupling, num_even_sites, num_odd_sites,
         *index_table,
         /**
@@ -239,6 +246,11 @@ typedef struct
     // restart_length+1 vectors of gpu_syst_size __half2 in one allocation (gpu/cuda_linalg_generic.cu)
     void *Vh_gpu;
 #endif
+    // -DHALF_COARSE_OPERATORS: half-precision copy (_Float16, void* because this header is also compiled as
+    // C++) of the Arnoldi basis of the CPU GMRES of the coarse levels, restart_length+1 vectors of cpu_Vh_len
+    // complex entries, allocated at the first use (see linsolve_generic.c)
+    void *cpu_Vh;
+    long int cpu_Vh_len;
     complex_PRECISION **H, *y, *gamma, *c, *s, shift;
     config_PRECISION *D, *clover;
     operator_PRECISION_struct *op;
