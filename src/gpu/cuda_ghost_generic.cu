@@ -122,9 +122,12 @@ void cuda_ghost_sendrecv_init_PRECISION(const int type, cuda_comm_PRECISION_stru
 // offset: number of cu_cmplx_PRECISION per site in phi (c->offset for the usual buffers; e.g. 4 for
 // the half-precision prn/prp chunks of the fused hopping term). All positions in phi (c->comm_start)
 // are multiples of c->offset sites and are rescaled to the given offset.
-void cuda_ghost_sendrecv_offset_PRECISION(cuda_vector_PRECISION phi, const int mu, const int dir,
+// mode 0: whole exchange; for dir = -1 the exchange can be split in two (several directions packed
+// with one synchronization): mode 1 only launches the packing kernel, mode 2 only posts the MPI calls
+// (the caller has synchronized the device after the packing kernels)
+static void ghost_sendrecv_mode_PRECISION(cuda_vector_PRECISION phi, const int mu, const int dir,
                                           cuda_comm_PRECISION_struct *c, const int amount,
-                                          level_struct *l, const int offset) {
+                                          level_struct *l, const int offset, const int mode) {
   // does not allow sending in both directions at the same time
   if (l->global_splitting[mu] > 1) {
     int *table = NULL, mu_dir = 2 * mu - MIN(dir, 0), length[2] = {0, 0},
@@ -153,8 +156,10 @@ void cuda_ghost_sendrecv_offset_PRECISION(cuda_vector_PRECISION phi, const int m
       table_start = c->num_even_boundary_sites[mu_dir];
     }
 
-    ASSERT(c->in_use[mu_dir] == 0);
-    c->in_use[mu_dir] = 1;
+    if (mode != 1) {
+      ASSERT(c->in_use[mu_dir] == 0);
+      c->in_use[mu_dir] = 1;
+    }
 
     if (MAX(length[0], length[1]) > c->max_length[mu]) {
       printf("CAUTION: my_rank: %d, not enough comm buffer\n", g.my_rank);
@@ -211,12 +216,19 @@ void cuda_ghost_sendrecv_offset_PRECISION(cuda_vector_PRECISION phi, const int m
       table = c->boundary_table_gpu[2 * mu + 1] + table_start;
       constexpr size_t blockSize = 128;
       const size_t gridSize = minGridSizeForN(num_boundary_sites * offset, blockSize);
+      if (mode != 2) {
 #ifdef GPU2GPU_COMMS_VIA_CPUS
-      _boundary2buffer<<<gridSize, blockSize>>>(phi, c->buffer_gpu[mu_dir], table, offset, num_boundary_sites);
+        _boundary2buffer<<<gridSize, blockSize>>>(phi, c->buffer_gpu[mu_dir], table, offset, num_boundary_sites);
 #else
-      _boundary2buffer<<<gridSize, blockSize>>>(phi, buffer, table, offset, num_boundary_sites);
+        _boundary2buffer<<<gridSize, blockSize>>>(phi, buffer, table, offset, num_boundary_sites);
 #endif
-      cuda_safe_call(cudaDeviceSynchronize());
+      }
+      if (mode == 0)
+        cuda_safe_call(cudaDeviceSynchronize());
+      if (mode == 1) {
+        cuda_safe_call(cudaGetLastError());
+        return;
+      }
 
       phi_pt = phi + comm_start;
 
@@ -248,6 +260,24 @@ void cuda_ghost_sendrecv_offset_PRECISION(cuda_vector_PRECISION phi, const int m
     } else
       ASSERT(dir == 1 || dir == -1);
   }
+}
+
+void cuda_ghost_sendrecv_offset_PRECISION(cuda_vector_PRECISION phi, const int mu, const int dir,
+                                          cuda_comm_PRECISION_struct *c, const int amount,
+                                          level_struct *l, const int offset) {
+  ghost_sendrecv_mode_PRECISION(phi, mu, dir, c, amount, l, offset, 0);
+}
+
+// dir = -1 in two steps: cuda_ghost_pack_PRECISION for every direction, one synchronization of the
+// device, then cuda_ghost_sendrecv_packed_PRECISION for every direction
+void cuda_ghost_pack_PRECISION(cuda_vector_PRECISION phi, const int mu, cuda_comm_PRECISION_struct *c,
+                               const int amount, level_struct *l) {
+  ghost_sendrecv_mode_PRECISION(phi, mu, -1, c, amount, l, c->offset, 1);
+}
+
+void cuda_ghost_sendrecv_packed_PRECISION(cuda_vector_PRECISION phi, const int mu, cuda_comm_PRECISION_struct *c,
+                                          const int amount, level_struct *l) {
+  ghost_sendrecv_mode_PRECISION(phi, mu, -1, c, amount, l, c->offset, 2);
 }
 
 void cuda_ghost_wait_offset_PRECISION(cuda_vector_PRECISION phi, const int mu, const int dir,

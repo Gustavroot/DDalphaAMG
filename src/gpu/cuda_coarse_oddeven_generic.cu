@@ -516,11 +516,12 @@ extern "C" void cuda_coarse_pn_hopping_term_PRECISION( cuda_vector_PRECISION out
   }
 
   if ( comm ) {
-    // ghost sites of out = 0
-    cuda_safe_call( cudaMemset( out + l->inner_vector_size, 0,
-                                (l->vector_size-l->inner_vector_size)*sizeof(cu_cmplx_PRECISION) ) );
+    // ghost sites of out = 0 (ordered on the default stream before the boundary kernel)
+    cuda_safe_call( cudaMemsetAsync( out + l->inner_vector_size, 0,
+                                     (l->vector_size-l->inner_vector_size)*sizeof(cu_cmplx_PRECISION) ) );
+    // boundary sites of in packed for the four directions; sent after the synchronization below
     for ( int mu=0; mu<4; mu++ )
-      cuda_ghost_sendrecv_PRECISION( in, mu, -1, &(op->cuda_c), minus_dir_param, l );
+      cuda_ghost_pack_PRECISION( in, mu, &(op->cuda_c), minus_dir_param, l );
 
     // backward couplings into the forward ghost sites of out, from the sites of the other parity
     if ( amount == _EVEN_SITES ) {
@@ -542,9 +543,12 @@ extern "C" void cuda_coarse_pn_hopping_term_PRECISION( cuda_vector_PRECISION out
             n, lda, factor );
       cuda_safe_call( cudaGetLastError() );
     }
-    // the ghost sites of out are sent right away (MPI_Isend from the GPU buffer)
+    // one synchronization for the packed boundary sites of in and the ghost sites of out, which are
+    // then sent right away (MPI_Isend from the GPU buffers)
     cuda_safe_call( cudaDeviceSynchronize() );
 
+    for ( int mu=0; mu<4; mu++ )
+      cuda_ghost_sendrecv_packed_PRECISION( in, mu, &(op->cuda_c), minus_dir_param, l );
     for ( int mu=0; mu<4; mu++ )
       cuda_ghost_sendrecv_PRECISION( out, mu, +1, &(op->cuda_c), plus_dir_param, l );
     for ( int mu=0; mu<4; mu++ )
@@ -591,7 +595,7 @@ extern "C" void cuda_coarse_apply_schur_complement_PRECISION( cuda_vector_PRECIS
   // out_e = D_ee in_e
   cuda_coarse_self_couplings_PRECISION( out, in, 0, n_even, op, l );
   // tmp0_o = - D_oe in_e
-  cuda_safe_call( cudaMemset( tmp0 + (size_t)n_even*n, 0, (size_t)n_odd*n*sizeof(cu_cmplx_PRECISION) ) );
+  cuda_safe_call( cudaMemsetAsync( tmp0 + (size_t)n_even*n, 0, (size_t)n_odd*n*sizeof(cu_cmplx_PRECISION) ) );
   cuda_coarse_pn_hopping_term_PRECISION( tmp0, in, op, _ODD_SITES, +1, l );
   // tmp1_o = D_oo^{-1} tmp0_o
   cuda_coarse_self_couplings_PRECISION( tmp1, tmp0, n_even, n_even+n_odd, op, l );
