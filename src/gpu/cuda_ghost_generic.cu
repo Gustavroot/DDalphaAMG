@@ -36,6 +36,27 @@ __global__ void _buffer2boundary(cu_cmplx_PRECISION *phi, cu_cmplx_PRECISION con
   phi[idx_data] = add ? cu_cadd_PRECISION(phi[idx_data], buffer[idx]) : buffer[idx];
 }
 
+// _boundary2buffer for up to four directions in one launch (cuda_ghost_pack_dirs_PRECISION): the entries
+// of direction d are the indices end[d-1]..end[d]-1 (end[-1] = 0), a direction without communication has
+// end[d] = end[d-1]
+struct ghost_pack_dirs_PRECISION {
+  int const *table[4];
+  cu_cmplx_PRECISION *buffer[4];
+  size_t end[4];
+};
+
+__global__ void _boundary2buffer_dirs_PRECISION(cu_cmplx_PRECISION const *phi, ghost_pack_dirs_PRECISION a,
+                                                size_t offset) {
+  const size_t idx = threadIdx.x + blockDim.x * blockIdx.x;
+  if (idx >= a.end[3]) {
+    return;
+  }
+  int d = 0;
+  while (idx >= a.end[d]) d++;
+  const size_t k = idx - (d > 0 ? a.end[d - 1] : 0);
+  a.buffer[d][k] = phi[a.table[d][k / offset] * offset + k % offset];
+}
+
 void cuda_ghost_alloc_PRECISION(int buffer_size, cuda_comm_PRECISION_struct *c, level_struct *l) {
   int mu, nu, factor = 1;
 
@@ -273,6 +294,49 @@ void cuda_ghost_sendrecv_offset_PRECISION(cuda_vector_PRECISION phi, const int m
 void cuda_ghost_pack_PRECISION(cuda_vector_PRECISION phi, const int mu, cuda_comm_PRECISION_struct *c,
                                const int amount, level_struct *l) {
   ghost_sendrecv_mode_PRECISION(phi, mu, -1, c, amount, l, c->offset, 1);
+}
+
+// as cuda_ghost_pack_PRECISION for mu = 0..3, with one kernel: same buffers and same entries (pure copies)
+void cuda_ghost_pack_dirs_PRECISION(cuda_vector_PRECISION phi, cuda_comm_PRECISION_struct *c, const int amount,
+                                    level_struct *l) {
+  ghost_pack_dirs_PRECISION a;
+  const int offset = c->offset;
+  size_t total = 0;
+
+  for (int mu = 0; mu < 4; mu++) {
+    a.table[mu] = NULL;
+    a.buffer[mu] = NULL;
+    if (l->global_splitting[mu] > 1) {
+      int mu_dir = 2 * mu + 1, length[2] = {0, 0}, table_start = 0;
+      if (amount == _FULL_SYSTEM) {
+        length[0] = c->num_boundary_sites[2 * mu] * offset;
+        length[1] = c->num_boundary_sites[2 * mu + 1] * offset;
+      } else if (amount == _EVEN_SITES) {
+        length[0] = c->num_even_boundary_sites[2 * mu] * offset;
+        length[1] = c->num_even_boundary_sites[2 * mu + 1] * offset;
+      } else if (amount == _ODD_SITES) {
+        length[0] = c->num_odd_boundary_sites[2 * mu] * offset;
+        length[1] = c->num_odd_boundary_sites[2 * mu + 1] * offset;
+        table_start = c->num_even_boundary_sites[mu_dir];
+      }
+      if (MAX(length[0], length[1]) > c->max_length[mu]) {
+        // the buffers have to be reallocated: one direction at a time (nothing launched yet)
+        for (int nu = 0; nu < 4; nu++) cuda_ghost_pack_PRECISION(phi, nu, c, amount, l);
+        return;
+      }
+      a.table[mu] = c->boundary_table_gpu[2 * mu + 1] + table_start;
+      a.buffer[mu] = c->buffer_gpu[mu_dir];
+      total += (size_t)length[1];
+    }
+    a.end[mu] = total;
+  }
+
+  if (total > 0) {
+    constexpr size_t blockSize = 128;
+    const size_t gridSize = minGridSizeForN(total, blockSize);
+    _boundary2buffer_dirs_PRECISION<<<gridSize, blockSize>>>(phi, a, offset);
+  }
+  cuda_safe_call(cudaGetLastError());
 }
 
 void cuda_ghost_sendrecv_packed_PRECISION(cuda_vector_PRECISION phi, const int mu, cuda_comm_PRECISION_struct *c,

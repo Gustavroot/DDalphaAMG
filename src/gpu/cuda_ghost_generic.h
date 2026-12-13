@@ -16,6 +16,9 @@ void cuda_ghost_pack_PRECISION(cuda_vector_PRECISION phi, int mu, cuda_comm_PREC
                                int amount, level_struct *l);
 void cuda_ghost_sendrecv_packed_PRECISION(cuda_vector_PRECISION phi, int mu, cuda_comm_PRECISION_struct *c,
                                           int amount, level_struct *l);
+// cuda_ghost_pack_PRECISION for the four directions with one kernel
+void cuda_ghost_pack_dirs_PRECISION(cuda_vector_PRECISION phi, cuda_comm_PRECISION_struct *c, int amount,
+                                    level_struct *l);
 void cuda_ghost_sendrecv_offset_PRECISION(cuda_vector_PRECISION phi, int mu, int dir,
                                           cuda_comm_PRECISION_struct *c, int amount, level_struct *l,
                                           int offset);

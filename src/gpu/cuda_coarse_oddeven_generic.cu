@@ -51,12 +51,34 @@ cuda_coarse_scale_PRECISION( const float *scale, size_t m ) { return 1; }
 template <> __device__ __forceinline__ PRECISION
 cuda_coarse_scale_PRECISION<__half>( const float *scale, size_t m ) { return scale[m]; }
 
-// i-th row of A*x, A in the vectorized layout (without the scale of A)
+// columns loaded together by cuda_coarse_vectorized_row_PRECISION
+static constexpr int coarse_row_batch = 8;
+
+// i-th row of A*x, A in the vectorized layout (without the scale of A). The self-coupling and
+// boundary kernels run few threads (one per row), so a column loop that waits for each load is
+// limited by the memory latency: the entries of coarse_row_batch columns are loaded first and then
+// accumulated, in the same order (j = 0..n-1) and with the same operations as one column at a time.
 template <typename T>
 __device__ static __forceinline__ cu_cmplx_PRECISION
 cuda_coarse_vectorized_row_PRECISION( const T *A, int lda, const cu_cmplx_PRECISION *x, int n, int i ) {
   PRECISION re = 0, im = 0;
-  for ( int j=0; j<n; j++ ) {
+  int j = 0;
+  for ( ; j+coarse_row_batch <= n; j += coarse_row_batch ) {
+    PRECISION a_re[coarse_row_batch], a_im[coarse_row_batch];
+    cu_cmplx_PRECISION xj[coarse_row_batch];
+    #pragma unroll
+    for ( int q=0; q<coarse_row_batch; q++ ) {
+      a_re[q] = cuda_coarse_load_PRECISION( A + 2*(j+q)*lda+i );
+      a_im[q] = cuda_coarse_load_PRECISION( A + (2*(j+q)+1)*lda+i );
+      xj[q] = x[j+q];
+    }
+    #pragma unroll
+    for ( int q=0; q<coarse_row_batch; q++ ) {
+      re += a_re[q]*xj[q].x - a_im[q]*xj[q].y;
+      im += a_re[q]*xj[q].y + a_im[q]*xj[q].x;
+    }
+  }
+  for ( ; j<n; j++ ) {
     PRECISION a_re = cuda_coarse_load_PRECISION( A + 2*j*lda+i ), a_im = cuda_coarse_load_PRECISION( A + (2*j+1)*lda+i );
     cu_cmplx_PRECISION xj = x[j];
     re += a_re*xj.x - a_im*xj.y;
@@ -519,9 +541,8 @@ extern "C" void cuda_coarse_pn_hopping_term_PRECISION( cuda_vector_PRECISION out
     // ghost sites of out = 0 (ordered on the default stream before the boundary kernel)
     cuda_safe_call( cudaMemsetAsync( out + l->inner_vector_size, 0,
                                      (l->vector_size-l->inner_vector_size)*sizeof(cu_cmplx_PRECISION) ) );
-    // boundary sites of in packed for the four directions; sent after the synchronization below
-    for ( int mu=0; mu<4; mu++ )
-      cuda_ghost_pack_PRECISION( in, mu, &(op->cuda_c), minus_dir_param, l );
+    // boundary sites of in packed for the four directions (one kernel); sent after the synchronization below
+    cuda_ghost_pack_dirs_PRECISION( in, &(op->cuda_c), minus_dir_param, l );
 
     // backward couplings into the forward ghost sites of out, from the sites of the other parity
     if ( amount == _EVEN_SITES ) {
