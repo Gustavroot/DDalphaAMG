@@ -33,12 +33,114 @@ static const int threadsPerBlockDP = 256;
 #endif
 
 
+#ifdef HALF_COARSE_OPERATORS
+// ---------------------------------------------------------------------------------------------
+// Half-precision Arnoldi basis of the CPU GMRES of the coarse levels (-DHALF_COARSE_OPERATORS), solve phase
+// only, single precision only: the odd-even smoother of the intermediate levels while its half couplings
+// are active (oe_op.cpu_half_active) and the coarsest-level solver (g.coarse_half_solve). Vh_i = s V_i in
+// _Float16, s = sqrt(global vector length) capped at 4096, so that the entries of the unit basis vectors are
+// O(1) (and at most 4096, far below the half range, if a vector is localized). V stays in single precision
+// (input of the operator, GCRO-DR deflation): the inner products <V_i, w>, the Gram-Schmidt update and
+// x = x + V y (when V, not Z, is used) read the half copy; the arithmetic stays in single precision.
+// ---------------------------------------------------------------------------------------------
+int cpu_half_basis_wanted_PRECISION( gmres_PRECISION_struct *p, level_struct *l ) {
+  if ( sizeof(PRECISION) != sizeof(float) || l->depth == 0 ) return 0;
+  return ( l->level > 0 ) ? l->oe_op_PRECISION.cpu_half_active : g.coarse_half_solve;
+}
+
+static int cpu_half_basis_PRECISION( gmres_PRECISION_struct *p, level_struct *l ) {
+  return p->cpu_Vh != NULL && cpu_half_basis_wanted_PRECISION( p, l );
+}
+
+static PRECISION cpu_half_basis_scale_PRECISION( gmres_PRECISION_struct *p ) {
+  const double s = sqrt( (double)(p->v_end - p->v_start)*g.num_processes );
+  return (PRECISION)( s < 4096.0 ? s : 4096.0 );
+}
+
+static _Float16 *cpu_half_basis_vector_PRECISION( gmres_PRECISION_struct *p, int i ) {
+  return ((_Float16*) p->cpu_Vh) + 2*(size_t)i*p->cpu_Vh_len;
+}
+
+// allocation at the first use (all threads)
+void cpu_half_basis_alloc_PRECISION( gmres_PRECISION_struct *p, struct Thread *threading ) {
+  if ( p->cpu_Vh != NULL ) return;
+  START_LOCKED_MASTER(threading)
+  p->cpu_Vh_len = p->v_end;
+  MALLOC( p->cpu_Vh, unsigned int, (size_t)(p->restart_length+1)*p->cpu_Vh_len );   // 2 x _Float16 per entry
+  END_LOCKED_MASTER(threading)
+}
+
+// Vh_i = s V_i on [start, end) (the range of the calling thread)
+void cpu_half_basis_store_PRECISION( gmres_PRECISION_struct *p, int i, vector_PRECISION v, int start, int end ) {
+  const PRECISION s = cpu_half_basis_scale_PRECISION( p );
+  _Float16 *vh = cpu_half_basis_vector_PRECISION( p, i );
+  for ( int k=start; k<end; k++ ) {
+    vh[2*k]   = (_Float16)( s*creal_PRECISION( v[k] ) );
+    vh[2*k+1] = (_Float16)( s*cimag_PRECISION( v[k] ) );
+  }
+}
+
+// z = (keep ? z : 0) + sign sum_{i<n} alpha_i V_i on [start, end), V_i from the half copy
+static void cpu_half_basis_axpy_PRECISION( vector_PRECISION z, gmres_PRECISION_struct *p, complex_PRECISION *alpha,
+                                           int n, PRECISION sign, int keep, int start, int end ) {
+  const PRECISION f = sign/cpu_half_basis_scale_PRECISION( p );
+  for ( int k=start; k<end; k++ ) {
+    PRECISION re = keep ? creal_PRECISION( z[k] ) : 0, im = keep ? cimag_PRECISION( z[k] ) : 0;
+    for ( int i=0; i<n; i++ ) {
+      const _Float16 *vh = cpu_half_basis_vector_PRECISION( p, i );
+      const PRECISION a = f*(PRECISION) vh[2*k], b = f*(PRECISION) vh[2*k+1];
+      const PRECISION ar = creal_PRECISION( alpha[i] ), ai = cimag_PRECISION( alpha[i] );
+      re += ar*a - ai*b;
+      im += ar*b + ai*a;
+    }
+    z[k] = re + I*im;
+  }
+}
+
+// results[c] = <V_c, psi>, c = 0..count-1, local part (as process_multi_inner_product_PRECISION)
+static void cpu_half_multi_inner_product_PRECISION( int count, complex_PRECISION *results, gmres_PRECISION_struct *p,
+                                                    vector_PRECISION psi, int start, int end, level_struct *l,
+                                                    struct Thread *threading ) {
+  const PRECISION inv_s = 1.0/cpu_half_basis_scale_PRECISION( p );
+  int thread_start, thread_end;
+  for ( int c=0; c<count; c++ ) results[c] = 0.0;
+  SYNC_CORES(threading)
+  compute_core_start_end_custom( start, end, &thread_start, &thread_end, l, threading, 2 );
+  for ( int c=0; c<count; c++ ) {
+    const _Float16 *vh = cpu_half_basis_vector_PRECISION( p, c );
+    PRECISION re = 0, im = 0;
+    for ( int i=thread_start; i<thread_end; i++ ) {
+      const PRECISION a = (PRECISION) vh[2*i], b = (PRECISION) vh[2*i+1];
+      const PRECISION x = creal_PRECISION( psi[i] ), y = cimag_PRECISION( psi[i] );
+      re += a*x + b*y;
+      im += a*y - b*x;
+    }
+    results[c] = inv_s*re + I*inv_s*im;
+  }
+  START_NO_HYPERTHREADS(threading)
+  ((complex_PRECISION **)threading->workspace)[threading->core] = results;
+  END_NO_HYPERTHREADS(threading)
+  SYNC_CORES(threading)
+  START_MASTER(threading)
+  for ( int c=0; c<count; c++ )
+    for ( int i=1; i<threading->n_core; i++ )
+      ((complex_PRECISION **)threading->workspace)[0][c] += ((complex_PRECISION **)threading->workspace)[i][c];
+  END_MASTER(threading)
+  SYNC_MASTER_TO_ALL(threading)
+  for ( int c=0; c<count; c++ )
+    results[c] = ((complex_PRECISION **)threading->workspace)[0][c];
+}
+#endif
+
+
 void cpu_fgmres_PRECISION_struct_init( gmres_PRECISION_struct *p ) {
 
 /*********************************************************************************
 * Initializes all declared pointers with NULL.                              
 *********************************************************************************/
 
+  p->cpu_Vh = NULL;
+  p->cpu_Vh_len = 0;
   p->Z = NULL;
   p->V = NULL;
   p->H = NULL;
@@ -500,6 +602,12 @@ void cpu_fgmres_PRECISION_struct_free( gmres_PRECISION_struct *p, level_struct *
   FREE( p->H[0], complex_PRECISION, p->total_storage );
   FREE( p->H, complex_PRECISION*, p->restart_length );
   FREE( p->V, complex_PRECISION*, p->restart_length+1 );
+#ifdef HALF_COARSE_OPERATORS
+  if ( p->cpu_Vh != NULL ) {
+    FREE( p->cpu_Vh, unsigned int, (size_t)(p->restart_length+1)*p->cpu_Vh_len );
+    p->cpu_Vh = NULL;
+  }
+#endif
   
   if ( p->Z != NULL )
     FREE( p->Z, complex_PRECISION*, k );
@@ -703,6 +811,12 @@ int fgmres_PRECISION( gmres_PRECISION_struct *p, level_struct *l, struct Thread 
     }
     
     vector_PRECISION_real_scale( p->V[0], p->r, 1/p->gamma[0], start, end, l ); // v_0 = r / gamma_0
+#ifdef HALF_COARSE_OPERATORS
+    if ( cpu_half_basis_wanted_PRECISION( p, l ) ) {        // half copy of v_0
+      cpu_half_basis_alloc_PRECISION( p, threading );
+      cpu_half_basis_store_PRECISION( p, 0, p->V[0], start, end );
+    }
+#endif
 #if defined(SINGLE_ALLREDUCE_ARNOLDI) && defined(PIPELINED_ARNOLDI)
     if ( l->level == 0 && l->depth > 0 ) {
       arnoldi_step_PRECISION( p->V, p->Z, p->w, p->H, p->y, 0, p->preconditioner, p->shift, p, l, threading );
@@ -1314,6 +1428,10 @@ int arnoldi_step_PRECISION( vector_PRECISION *V, vector_PRECISION *Z, vector_PRE
   // compute start and end indices for core
   // this puts zero for all other hyperthreads, so we can call functions below with all hyperthreads
   compute_core_start_end(p->v_start, p->v_end, &start, &end, l, threading);
+#ifdef HALF_COARSE_OPERATORS
+  // half-precision copy of the basis (inner products and Gram-Schmidt update)
+  const int hb = ( V == p->V ) && cpu_half_basis_PRECISION( p, l );
+#endif
   
   if ( prec != NULL ) {
     if ( p->kind == _LEFT ) {
@@ -1363,6 +1481,13 @@ int arnoldi_step_PRECISION( vector_PRECISION *V, vector_PRECISION *Z, vector_PRE
     for( i=0;i<(j+1);i++ ){ VCk[k+i] = V[i]; }
     VCk[k+j+1] = w; 
 
+#ifdef HALF_COARSE_OPERATORS
+    if ( hb ) {   // <C_i, w> and <w, w> in single precision, <V_i, w> from the half copy
+      process_multi_inner_product_PRECISION( k, tmpx, VCk, w, p->v_start, p->v_end, l, threading );
+      cpu_half_multi_inner_product_PRECISION( j+1, tmpx+k, p, w, p->v_start, p->v_end, l, threading );
+      process_multi_inner_product_PRECISION( 1, tmpx+k+j+1, VCk+k+j+1, w, p->v_start, p->v_end, l, threading );
+    } else
+#endif
     process_multi_inner_product_PRECISION( k+j+2, tmpx, VCk, w, p->v_start, p->v_end, l, threading );
     START_MASTER(threading)
     // buffer is of length m, and k<m
@@ -1399,6 +1524,10 @@ int arnoldi_step_PRECISION( vector_PRECISION *V, vector_PRECISION *Z, vector_PRE
     SYNC_MASTER_TO_ALL(threading);
     SYNC_CORES(threading)
 
+#ifdef HALF_COARSE_OPERATORS
+    if ( hb ) cpu_half_basis_axpy_PRECISION( w, p, H[j], j+1, -1.0, 1, start, end );
+    else
+#endif
     for( i=0; i<=j; i++ )
       vector_PRECISION_saxpy( w, w, V[i], -H[j][i], start, end, l );
 #ifdef REORTH
@@ -1434,6 +1563,12 @@ int arnoldi_step_PRECISION( vector_PRECISION *V, vector_PRECISION *Z, vector_PRE
       V_buff[j+1] = w;
     }
 
+#ifdef HALF_COARSE_OPERATORS
+    if ( hb ) {   // <V_i, w> from the half copy (and <w, w> in single precision on the coarsest level)
+      cpu_half_multi_inner_product_PRECISION( j+1, tmp, p, w, p->v_start, p->v_end, l, threading );
+      if ( l->level==0 ) process_multi_inner_product_PRECISION( 1, tmp+j+1, V_buff+j+1, w, p->v_start, p->v_end, l, threading );
+    } else
+#endif
     if ( l->level==0 ) process_multi_inner_product_PRECISION( j+2, tmp, V_buff, w, p->v_start, p->v_end, l, threading );
     else process_multi_inner_product_PRECISION( j+1, tmp, V, w, p->v_start, p->v_end, l, threading );
     START_MASTER(threading)
@@ -1464,6 +1599,10 @@ int arnoldi_step_PRECISION( vector_PRECISION *V, vector_PRECISION *Z, vector_PRE
     SYNC_MASTER_TO_ALL(threading);
     SYNC_CORES(threading)
 
+#ifdef HALF_COARSE_OPERATORS
+    if ( hb ) cpu_half_basis_axpy_PRECISION( w, p, H[j], j+1, -1.0, 1, start, end );
+    else
+#endif
     for( i=0; i<=j; i++ )
       vector_PRECISION_saxpy( w, w, V[i], -H[j][i], start, end, l );
 #ifdef REORTH
@@ -1501,6 +1640,12 @@ int arnoldi_step_PRECISION( vector_PRECISION *V, vector_PRECISION *Z, vector_PRE
     V_buff[j+1] = w;
   }
 
+#ifdef HALF_COARSE_OPERATORS
+  if ( hb ) {   // <V_i, w> from the half copy (and <w, w> in single precision on the coarsest level)
+    cpu_half_multi_inner_product_PRECISION( j+1, tmp, p, w, p->v_start, p->v_end, l, threading );
+    if ( l->level==0 ) process_multi_inner_product_PRECISION( 1, tmp+j+1, V_buff+j+1, w, p->v_start, p->v_end, l, threading );
+  } else
+#endif
   if ( l->level==0 ) process_multi_inner_product_PRECISION( j+2, tmp, V_buff, w, p->v_start, p->v_end, l, threading );
   else process_multi_inner_product_PRECISION( j+1, tmp, V, w, p->v_start, p->v_end, l, threading );
   START_MASTER(threading)
@@ -1531,6 +1676,10 @@ int arnoldi_step_PRECISION( vector_PRECISION *V, vector_PRECISION *Z, vector_PRE
   SYNC_MASTER_TO_ALL(threading);
   SYNC_CORES(threading)
 
+#ifdef HALF_COARSE_OPERATORS
+  if ( hb ) cpu_half_basis_axpy_PRECISION( w, p, H[j], j+1, -1.0, 1, start, end );
+  else
+#endif
   for( i=0; i<=j; i++ )
     vector_PRECISION_saxpy( w, w, V[i], -H[j][i], start, end, l );
 #ifdef REORTH
@@ -1622,6 +1771,10 @@ int arnoldi_step_PRECISION( vector_PRECISION *V, vector_PRECISION *Z, vector_PRE
   // V_j+1 = w / H_j+1,j
   if ( cabs_PRECISION( H[j][j+1] ) > 1e-15 )
     vector_PRECISION_real_scale( V[j+1], w, 1/H[j][j+1], start, end, l );
+#ifdef HALF_COARSE_OPERATORS
+  if ( hb && cabs_PRECISION( H[j][j+1] ) > 1e-15 )   // half copy of v_{j+1}
+    cpu_half_basis_store_PRECISION( p, j+1, V[j+1], start, end );
+#endif
 
   START_MASTER(threading)
 
@@ -1752,6 +1905,13 @@ void compute_solution_PRECISION( vector_PRECISION x, vector_PRECISION *V, comple
   SYNC_MASTER_TO_ALL(threading)
   
   // x = x + V*y
+#ifdef HALF_COARSE_OPERATORS
+  if ( V == p->V && cpu_half_basis_PRECISION( p, l ) ) {   // from the half copy of the basis
+    cpu_half_basis_axpy_PRECISION( x, p, y, j+1, 1.0, ol, start, end );
+    endProfilingRange(profilingRangeSolution);
+    return;
+  }
+#endif
   if ( ol ) {
     for ( i=0; i<=j; i++ )
       vector_PRECISION_saxpy( x, x, V[i], y[i], start, end, l );

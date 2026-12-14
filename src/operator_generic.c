@@ -47,6 +47,12 @@ void cpu_operator_PRECISION_init( operator_PRECISION_struct *op ) {
   op->D_transformed_vectorized = NULL;
   op->clover_vectorized = NULL;
 #endif
+#ifdef HALF_COARSE_OPERATORS
+  // every operator (not only the coarse odd-even one) is checked for an active half-precision copy
+  op->cpu_half_D = NULL; op->cpu_half_Dt = NULL; op->cpu_half_clover = NULL;
+  op->cpu_half_D_scale = NULL; op->cpu_half_Dt_scale = NULL; op->cpu_half_clover_scale = NULL;
+  op->cpu_half_valid = 0; op->cpu_half_active = 0;
+#endif
 }
 
 
