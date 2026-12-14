@@ -36,10 +36,26 @@
 // all the arithmetic stay in single precision. The copies are built at the first use after the couplings have
 // been set (coarse_oddeven_setup_PRECISION, coarse_oddeven_re_setup_PRECISION). Everything else (setup,
 // K-cycle, residuals, coarsest level) uses the float couplings.
+//
+// With -DHALF_COARSE_ARITHMETIC as well (optional, off by default) the matrix-vector products of the smoother
+// also use half-precision arithmetic: the input vector is scaled by its largest |entry| and converted to half
+// precision, the products are accumulated in half precision (NEON FMLA on 8 half-precision lanes) and the result
+// is added to the output vector in single precision. This needs aarch64 with the half-precision vector
+// arithmetic of Armv8.2-A (e.g. -mcpu=neoverse-v2); elsewhere the flag is ignored with a warning and the
+// arithmetic stays in single precision. It changes the result of each product (relative error ~1e-3), and the
+// gain over single-precision arithmetic is small when the couplings come from main memory and larger when they
+// fit in cache (small coarse lattices per process).
 // -----------------------------------------------------------------------------------------------------------
 #ifdef HALF_COARSE_OPERATORS
 #if !defined(__FLT16_MAX__)
 #error "-DHALF_COARSE_OPERATORS needs a compiler with the _Float16 type"
+#endif
+#if defined(HALF_COARSE_ARITHMETIC) && !( defined(__aarch64__) && defined(__ARM_FEATURE_FP16_VECTOR_ARITHMETIC) )
+#warning "-DHALF_COARSE_ARITHMETIC needs aarch64 with half-precision vector arithmetic (e.g. -mcpu=neoverse-v2): ignored"
+#undef HALF_COARSE_ARITHMETIC
+#endif
+#ifdef HALF_COARSE_ARITHMETIC
+#include <arm_neon.h>
 #endif
 
 static inline int coarse_half_lda_PRECISION( level_struct *l ) {
@@ -108,6 +124,53 @@ static void coarse_half_end_PRECISION( operator_PRECISION_struct *op, struct Thr
   END_LOCKED_MASTER(threading)
 }
 
+#ifdef HALF_COARSE_ARITHMETIC
+// C (interleaved re/im, rows i0..i0+3) += f * (cr, ci)
+static inline void coarse_half_mv_store4_PRECISION( float *C, int i0, float32x4_t cr, float32x4_t ci, float f ) {
+  float32x4x2_t c = vld2q_f32( C + 2*i0 );
+  c.val[0] = vfmaq_n_f32( c.val[0], cr, f );
+  c.val[1] = vfmaq_n_f32( c.val[1], ci, f );
+  vst2q_f32( C + 2*i0, c );
+}
+
+// C = C + sign * (scale * A) B in half-precision arithmetic (-DHALF_COARSE_ARITHMETIC): B scaled to [-1,1]
+// and converted to half precision, products accumulated in half precision on blocks of 16 rows; the rows
+// beyond the last block (n not a multiple of 16) in single precision with the same half-precision B
+static inline void coarse_half_mv_PRECISION( const int n, const _Float16 *A, const int lda, const float scale,
+                                             const float sign, const float *B, float *C ) {
+  const float16_t *Ah = (const float16_t*) A;
+  float bmax = 0;
+  for ( int j=0; j<2*n; j++ ) { float a = fabsf( B[j] ); if ( a > bmax ) bmax = a; }
+  if ( bmax == 0 ) return;
+  const float binv = 1/bmax, f = sign*scale*bmax;
+  float16_t bh[2*n];
+  for ( int j=0; j<2*n; j++ ) bh[j] = (float16_t)( B[j]*binv );
+  int i0 = 0;
+  for ( ; i0+16<=n; i0+=16 ) {
+    float16x8_t s0=vdupq_n_f16(0), s1=s0, t0=s0, t1=s0;      // re (rows 0-7, 8-15), im (rows 0-7, 8-15)
+    for ( int j=0; j<n; j++ ) {
+      const float16_t *a_re = Ah + (size_t)2*j*lda + i0, *a_im = a_re + lda;
+      const float16_t br = bh[2*j], bi = bh[2*j+1];
+      float16x8_t hr0 = vld1q_f16( a_re ), hr1 = vld1q_f16( a_re+8 ), hi0 = vld1q_f16( a_im ), hi1 = vld1q_f16( a_im+8 );
+      s0 = vfmaq_n_f16( s0, hr0, br ); s0 = vfmsq_n_f16( s0, hi0, bi ); t0 = vfmaq_n_f16( t0, hr0, bi ); t0 = vfmaq_n_f16( t0, hi0, br );
+      s1 = vfmaq_n_f16( s1, hr1, br ); s1 = vfmsq_n_f16( s1, hi1, bi ); t1 = vfmaq_n_f16( t1, hr1, bi ); t1 = vfmaq_n_f16( t1, hi1, br );
+    }
+    coarse_half_mv_store4_PRECISION( C, i0,    vcvt_f32_f16( vget_low_f16( s0 ) ), vcvt_f32_f16( vget_low_f16( t0 ) ), f );
+    coarse_half_mv_store4_PRECISION( C, i0+4,  vcvt_high_f32_f16( s0 ),            vcvt_high_f32_f16( t0 ),            f );
+    coarse_half_mv_store4_PRECISION( C, i0+8,  vcvt_f32_f16( vget_low_f16( s1 ) ), vcvt_f32_f16( vget_low_f16( t1 ) ), f );
+    coarse_half_mv_store4_PRECISION( C, i0+12, vcvt_high_f32_f16( s1 ),            vcvt_high_f32_f16( t1 ),            f );
+  }
+  for ( ; i0<n; i0++ ) {
+    float r=0, m=0;
+    for ( int j=0; j<n; j++ ) {
+      float ar = (float)A[(size_t)2*j*lda+i0], ai = (float)A[(size_t)(2*j+1)*lda+i0];
+      float br = (float)bh[2*j], bi = (float)bh[2*j+1];
+      r += ar*br - ai*bi; m += ar*bi + ai*br;
+    }
+    C[2*i0] += f*r; C[2*i0+1] += f*m;
+  }
+}
+#else
 // C = C + sign * (scale * A) B, A n x n in the vectorized layout (leading dimension lda) stored in half
 // precision; B and C complex vectors of length n; arithmetic in single precision
 static inline void coarse_half_mv_PRECISION( const int n, const _Float16 *A, const int lda, const float scale,
@@ -130,6 +193,7 @@ static inline void coarse_half_mv_PRECISION( const int n, const _Float16 *A, con
     C[2*i] = c_re[i]; C[2*i+1] = c_im[i];
   }
 }
+#endif
 #endif
 
 #ifdef VECTORIZE_COARSE_OPERATOR_PRECISION
