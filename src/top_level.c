@@ -137,9 +137,10 @@ void solve( vector_double solution, vector_double source, level_struct *l, struc
     SYNC_MASTER_TO_ALL(threading)
 #endif
 #ifdef HALF_COARSE_OPERATORS
-    // the coarse odd-even smoothers on the CPU may use half-precision couplings during the solve only
+    // the coarse odd-even smoothers and the coarsest-level solver on the CPU may use half-precision couplings
+    // during the solve only
 #ifdef HALF_COARSE_TEST
-    for ( level_struct *lc = l->next_level; lc != NULL && lc->level > 0; lc = lc->next_level )
+    for ( level_struct *lc = l->next_level; lc != NULL; lc = lc->next_level )
       coarse_half_test_float( lc, threading );
 #endif
     SYNC_MASTER_TO_ALL(threading)

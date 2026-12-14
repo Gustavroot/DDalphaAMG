@@ -27,15 +27,18 @@
 
 
 // -----------------------------------------------------------------------------------------------------------
-// Half precision in the odd-even smoother of the coarse levels on the CPU (-DHALF_COARSE_OPERATORS).
+// Half precision in the odd-even smoother of the coarse levels and in the coarsest-level solver on the CPU
+// (-DHALF_COARSE_OPERATORS).
 //
-// During the solve phase (g.coarse_half_solve), inside coarse_solve_odd_even_PRECISION of a level that is not
-// the coarsest, the couplings D_vectorized, D_transformed_vectorized and clover_vectorized of the odd-even
-// operator are read from half-precision copies: same vectorized layout, _Float16 instead of float, with one
+// During the solve phase (g.coarse_half_solve), inside coarse_solve_odd_even_PRECISION of every coarse level
+// (the odd-even smoother of the intermediate levels and the odd-even coarsest-level solver), the couplings
+// D_vectorized, D_transformed_vectorized and clover_vectorized of the odd-even operator are read from
+// half-precision copies: same vectorized layout, _Float16 instead of float, with one
 // scale per n x n matrix (value = scale * stored value, scale = largest |entry| of the matrix). The vectors and
 // all the arithmetic stay in single precision. The copies are built at the first use after the couplings have
-// been set (coarse_oddeven_setup_PRECISION, coarse_oddeven_re_setup_PRECISION). Everything else (setup,
-// K-cycle, residuals, coarsest level) uses the float couplings.
+// been set (coarse_oddeven_setup_PRECISION, coarse_oddeven_re_setup_PRECISION). Everything else (setup, with
+// the construction of the GCRO-DR recycling space of the coarsest level, its rebuilds after a stagnation,
+// K-cycle, residuals of the intermediate levels) uses the float couplings.
 //
 // With -DHALF_COARSE_ARITHMETIC as well (optional, off by default) the matrix-vector products of the smoother
 // also use half-precision arithmetic: the input vector is scaled by its largest |entry| and converted to half
@@ -96,7 +99,7 @@ static void coarse_half_free_PRECISION( operator_PRECISION_struct *op, level_str
 static void coarse_half_begin_PRECISION( operator_PRECISION_struct *op, level_struct *l, struct Thread *threading ) {
   START_LOCKED_MASTER(threading)
   op->cpu_half_active = 0;
-  if ( g.coarse_half_solve && l->level > 0 && op == &(l->oe_op_PRECISION) &&
+  if ( g.coarse_half_solve && op == &(l->oe_op_PRECISION) &&
        sizeof(PRECISION) == sizeof(float) && sizeof(OPERATOR_TYPE_PRECISION) == sizeof(float) ) {
     if ( !op->cpu_half_valid ) {
       size_t n = l->num_inner_lattice_sites, msize = (size_t)2*l->num_lattice_site_var*coarse_half_lda_PRECISION( l );
@@ -1444,7 +1447,7 @@ void coarse_solve_odd_even_PRECISION( gmres_PRECISION_struct *p, operator_PRECIS
 
   SYNC_CORES(threading)
 #ifdef HALF_COARSE_OPERATORS
-  // half-precision couplings from here to the end of the smoother (solve phase, not on the coarsest level);
+  // half-precision couplings from here to the end of the smoother or coarsest-level solve (solve phase only);
   // the residual computed by the caller before this function stays in single precision
   coarse_half_begin_PRECISION( op, l, threading );
 #endif
@@ -1741,15 +1744,15 @@ void coarse_odd_even_PRECISION_test( vector_PRECISION out, vector_PRECISION in, 
 
 
 #ifdef HALF_COARSE_TEST
-// unit test of -DHALF_COARSE_OPERATORS at the first solve: Schur complement of the odd-even operator of level l
-// (not the coarsest) with the half-precision couplings against the float ones, on a random vector (even sites)
+// unit test of -DHALF_COARSE_OPERATORS at the first solve: Schur complement of the odd-even operator of the coarse
+// level l with the half-precision couplings against the float ones, on a random vector (even sites)
 void coarse_half_test_PRECISION( level_struct *l, struct Thread *threading ) {
 #if defined(HALF_COARSE_OPERATORS) && defined(VECTORIZE_COARSE_OPERATOR_PRECISION)
   static int done[8] = {0};
   operator_PRECISION_struct *op = &(l->oe_op_PRECISION);
   static vector_PRECISION in = NULL, out_f = NULL, out_h = NULL;
   int ne = op->num_even_sites*l->num_lattice_site_var, save;
-  if ( l->depth >= 8 || done[l->depth] || l->level == 0 || sizeof(PRECISION) != sizeof(float) ) return;
+  if ( l->depth >= 8 || done[l->depth] || l->idle || sizeof(PRECISION) != sizeof(float) ) return;
 
   START_LOCKED_MASTER(threading)
   MALLOC( in, complex_PRECISION, l->vector_size );
@@ -1773,9 +1776,9 @@ void coarse_half_test_PRECISION( level_struct *l, struct Thread *threading ) {
     loc[0] += (double) cabs( out_h[i]-out_f[i] )*cabs( out_h[i]-out_f[i] );
     loc[1] += (double) cabs( out_f[i] )*cabs( out_f[i] );
   }
-  MPI_Allreduce( loc, glb, 2, MPI_DOUBLE, MPI_SUM, g.comm_cart );
+  MPI_Allreduce( loc, glb, 2, MPI_DOUBLE, MPI_SUM, (l->depth==0)?g.comm_cart:l->gs_PRECISION.level_comm );
   double rel = sqrt( glb[0]/glb[1] );
-  printf0("depth: %d, unit test of the half-precision couplings of the coarse odd-even smoother (CPU): "
+  printf0("depth: %d, unit test of the half-precision couplings of the coarse odd-even operator (CPU): "
           "relative difference to float = %e %s\n", l->depth, rel, rel < 1e-2 ? "PASS" : "FAIL");
   FREE( in, complex_PRECISION, l->vector_size );
   FREE( out_f, complex_PRECISION, l->vector_size );
