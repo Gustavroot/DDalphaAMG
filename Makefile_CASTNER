@@ -49,6 +49,8 @@ endif
 #COMMON_COMPILE_FLAGS += -DGCR_SMOOTHER
 # Richardson as a smoother
 #COMMON_COMPILE_FLAGS += -DRICHARDSON_SMOOTHER
+# with CUDA: only the finest level on the GPU, the coarse levels (method 4) stay on the CPU
+#COMMON_COMPILE_FLAGS += -DCUDA_FINEST_ONLY
 
 # include twisted mass term at the coarsest level
 COMMON_COMPILE_FLAGS += -DTM_COARSEST

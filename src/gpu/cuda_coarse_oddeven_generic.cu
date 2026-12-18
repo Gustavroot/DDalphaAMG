@@ -149,6 +149,11 @@ extern "C" void cuda_coarse_operator_PRECISION_alloc( operator_PRECISION_struct 
   // GMRES smoother, while the CPU code uses Richardson at all depths (use_richardson, vcycle)
   return;
 #endif
+#ifdef CUDA_FINEST_ONLY
+  // -DCUDA_FINEST_ONLY: only the finest level on the GPU, the coarse levels stay on the CPU
+  // (no GPU copy of their operators, so cuda_coarse_*_on_gpu_PRECISION return 0)
+  return;
+#endif
 
   int n = l->num_inner_lattice_sites, lda = cuda_coarse_oddeven_lda_PRECISION( l );
   size_t offset_v = (size_t)2*l->num_lattice_site_var*lda;
