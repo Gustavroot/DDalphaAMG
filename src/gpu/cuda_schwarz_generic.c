@@ -3,15 +3,18 @@
 #ifdef CUDA_OPT
 #include "cuda_ghost_PRECISION.h"
 
+// The GPU Schwarz (SAP) smoother is only used with method 2 (see smoother_PRECISION in vcycle_generic.c):
+// for the other methods its GPU data (block operators, clover copies, buffers: about 3 kB per lattice
+// site in single precision) is neither allocated nor set up.
 void smoother_PRECISION_def_CUDA( level_struct *l ) {
-  if ( g.method >= 0 )
+  if ( g.method == 2 )
     schwarz_PRECISION_def_CUDA( &(l->s_PRECISION), &(g.op_double), l );
 }
 
 
 void smoother_PRECISION_free_CUDA( level_struct *l ) {
   
-  if( l->depth==0 && g.odd_even ){
+  if( l->depth==0 && g.odd_even && g.method == 2 ){
     schwarz_PRECISION_free_CUDA( &(l->s_PRECISION), l );
   }
 }
