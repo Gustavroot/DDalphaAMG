@@ -116,6 +116,7 @@ void flgcrodr_PRECISION_struct_alloc( int m, int n, long int vl, PRECISION tol, 
     MALLOC( p->gcrodr_PRECISION.lsp_x, complex_PRECISION, g_ln+1 );
     MALLOC( p->gcrodr_PRECISION.lsp_diag_G, complex_PRECISION, p->gcrodr_PRECISION.k );
     MALLOC( p->gcrodr_PRECISION.lsp_H, complex_PRECISION*, p->restart_length );
+    p->gcrodr_PRECISION.lsp_H[0] = NULL;
     MALLOC( p->gcrodr_PRECISION.lsp_H[0], complex_PRECISION, (p->restart_length+1)*p->restart_length );
     for ( i=1;i<m;i++ ) {
       p->gcrodr_PRECISION.lsp_H[i] = p->gcrodr_PRECISION.lsp_H[0] + i*(p->restart_length+1);
