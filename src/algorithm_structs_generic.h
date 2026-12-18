@@ -266,6 +266,10 @@ typedef struct
     PRECISION tol;
     int num_restart, restart_length, timing, print, kind,
         initial_guess_zero, layout, v_start, v_end, total_storage;
+    // w, V, Z and r of the outer FGMRES when allocated on first CPU use (see fgmres_PRECISION_basis_alloc)
+    vector_PRECISION basis;
+    long int basis_vl;
+    int basis_k;
     void (*preconditioner)();
     void (*eval_operator)(vector_PRECISION eta, vector_PRECISION phi, operator_PRECISION_struct *op,
                           struct level_struct *l, struct Thread *threading);
