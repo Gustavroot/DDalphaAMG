@@ -11,25 +11,23 @@ extern "C" {
 #include "global_struct.h"
 
 void cuda_dirac_setup(config_double hopp, config_double clover, level_struct* l) {
-  cudaStream_t stream = CU_STREAM_PER_THREAD;
-  cudaStream_t* const streams = &stream;
   const size_t css = clover_site_size(l->num_lattice_site_var, l->depth);
-  // Float clover and Dirac data does not seem to get filled
-  // (possibly because on lower levels, there are different methods handling that)
-  cuda_vector_double_copy(g.op_double.clover_gpu, g.op_double.clover, 0,
-                          l->num_inner_lattice_sites * css, l, _H2D, _CUDA_SYNC, 0, streams);
+  // Only g.op_double has a GPU copy (see cuda_operator_PRECISION_alloc). The host data (lexicographic
+  // layout) is copied into a temporary buffer and reordered into the componentwise layout of the kernels.
+  const size_t n = l->num_inner_lattice_sites;
+  cu_cmplx_double *staging = NULL;
+  cuda_safe_call(cudaMalloc((void**)&staging, (css > 36 ? css : 36) * n * sizeof(cu_cmplx_double)));
+  cuda_safe_call(cudaMemcpy(staging, g.op_double.clover, css * n * sizeof(cu_cmplx_double), cudaMemcpyHostToDevice));
   constexpr uint blockSize = 128;
-  uint gridSize = minGridSizeForN(l->num_inner_lattice_sites, blockSize);
-  reorderArrayByComponent<<<gridSize, 128>>>(g.op_double.clover_componentwise_gpu,
-                                              g.op_double.clover_gpu, css,
-                                              l->num_inner_lattice_sites);
-  cuda_vector_double_copy(g.op_double.D_gpu, g.op_double.D, 0, 4 * 9 * l->num_inner_lattice_sites,
-                          l, _H2D, _CUDA_SYNC, 0, streams);
-  gridSize = minGridSizeForN(9 * l->num_inner_lattice_sites, blockSize);
+  uint gridSize = minGridSizeForN(n, blockSize);
+  reorderArrayByComponent<<<gridSize, 128>>>(g.op_double.clover_componentwise_gpu, staging, css, n);
+  cuda_safe_call(cudaDeviceSynchronize());
+  cuda_safe_call(cudaMemcpy(staging, g.op_double.D, 36 * n * sizeof(cu_cmplx_double), cudaMemcpyHostToDevice));
+  gridSize = minGridSizeForN(9 * n, blockSize);
   for (int mu = 0; mu < 4; mu++) {
     reorderArrayWithGapsByComponent<<<gridSize, blockSize>>>(g.op_double.Ds_componentwise_gpu[mu],
-                                                              g.op_double.D_gpu + (9 * mu), 9,
-                                                              3 * 9, l->num_inner_lattice_sites);
+                                                              staging + (9 * mu), 9, 3 * 9, n);
   };
   cuda_safe_call(cudaDeviceSynchronize());
+  cuda_safe_call(cudaFree(staging));
 }

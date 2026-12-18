@@ -47,15 +47,11 @@ typedef struct
 
     // Local vectors to apply the operator w = w + Dx on the GPU.
     cuda_vector_PRECISION
-        /** x in D x = w for the iterative solution. */
-        x_gpu,
         /** x in D x = w for the iterative solution.
          * 
          *  Vector is used for a copy of x in componentwise ordering.
          */
         x_componentwise_gpu,
-        /** w in D x = w for the iterative solution. */
-        w_gpu,
         /** w in D x = w for the iterative solution.
          * 
          *  Vector is used for a copy of w in componentwise ordering.
