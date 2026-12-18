@@ -20,6 +20,9 @@
  */
 
 #include "main.h"
+
+// seed of the per-thread random generators of vector_*_define_random (set after srand)
+unsigned long long dd_rng_seed = 0;
 #include "proxies/dirac_proxy_double.h"
 #include "proxies/dirac_proxy_float.h"
 #include "proxies/interpolation_proxy_double.h"
@@ -1112,6 +1115,7 @@ void read_solver_parameters( FILE *in, level_struct *l ) {
     srand( time( 0 ) + 1000*g.my_rank );
   } else 
     srand( 1000*g.my_rank );
+  dd_rng_seed = (unsigned long long) rand();
 }
 
 void set_solver_parameters( struct dd_alpha_amg_parameters *amg_params, level_struct *l ) {
