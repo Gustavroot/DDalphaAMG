@@ -375,6 +375,13 @@ typedef struct
     int defer_phi_copy;
     vector_PRECISION phi_host_stale;
 #endif
+#ifdef HALF_TEST_VECTORS
+    // -DHALF_TEST_VECTORS: between setups the test vectors (and the interpolation vectors, when they are
+    // allocated) are kept only in half precision (_Float16, value = scale * stored value, one scale per
+    // chunk of TV_HALF_CHUNK complex entries); test_vector[0] (interpolation[0]) is NULL meanwhile
+    void *tv_half, *ip_half;
+    float *tv_half_scale, *ip_half_scale;
+#endif
 } interpolation_PRECISION_struct;
 
 #endif // ALGORITHM_STRUCTS_PRECISION_H

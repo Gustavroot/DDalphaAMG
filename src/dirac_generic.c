@@ -482,6 +482,9 @@ void operator_updates_PRECISION( level_struct *l ) {
     
     if ( l->level > 0 ) {
 #ifndef INTERPOLATION_SETUP_LAYOUT_OPTIMIZED_PRECISION
+#ifdef HALF_TEST_VECTORS
+      test_vectors_PRECISION_to_float( l, no_threading );
+#endif
       coarse_operator_PRECISION_setup( l->is_PRECISION.interpolation, l );
 #else
       coarse_operator_PRECISION_setup_vectorized( l->is_PRECISION.op, l, no_threading );

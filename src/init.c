@@ -358,10 +358,27 @@ void method_re_setup( level_struct *l, struct Thread *threading ) {
 }
 
 
+#ifdef HALF_TEST_VECTORS
+// test vectors of every level with an interpolation to half precision (to_half = 1) or back (0)
+static void test_vectors_convert( int to_half, level_struct *l, struct Thread *threading ) {
+  if ( !( g.method > 0 && g.interpolation && g.num_levels > 1 ) ) return;
+  for ( level_struct *lv = l; lv != NULL && lv->level > 0; lv = lv->next_level ) {
+    if ( g.mixed_precision ) {
+      if ( to_half ) test_vectors_float_to_half( lv, threading ); else test_vectors_float_to_float( lv, threading );
+    } else {
+      if ( to_half ) test_vectors_double_to_half( lv, threading ); else test_vectors_double_to_float( lv, threading );
+    }
+  }
+}
+#endif
+
 void method_update( int setup_iter, level_struct *l, struct Thread *threading ) {
-  
+
+#ifdef HALF_TEST_VECTORS
+  test_vectors_convert( 0, l, threading );
+#endif
   if ( g.method > 0 && g.interpolation && g.num_levels > 1 && setup_iter > 0 ) {
-    
+
     double t0=0, t1=0, shift = creal(l->dirac_shift);
     
     START_LOCKED_MASTER(threading)
@@ -405,7 +422,16 @@ void method_update( int setup_iter, level_struct *l, struct Thread *threading ) 
     
     
   }
+#ifdef HALF_TEST_VECTORS
+  // the solver does not need the test vectors: half precision until the next setup
+  test_vectors_convert( 1, l, threading );
+  START_MASTER(threading)
+  if ( g.print > 0 ) printf0("test vectors stored in half precision until the next setup (memory in use: %.2lf GB per process)\n",
+                              g.cur_storage/1024.0 );
+  END_MASTER(threading)
+#endif
 }
+
 
 
 void method_init( int *argc, char ***argv, level_struct *l ) {
