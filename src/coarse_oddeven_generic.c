@@ -20,9 +20,14 @@
  */
 
 #include "main.h"
+#include "profiling.h"
 #include "proxies/data_layout_proxy_PRECISION.h"
 #ifdef RICHARDSON_SMOOTHER
 #include "proxies/linsolve_proxy_PRECISION.h"
+#endif
+
+#ifdef CUDA_OPT
+static void coarse_oddeven_gpu_test_PRECISION( level_struct *l );
 #endif
 
 
@@ -691,12 +696,26 @@ void coarse_oddeven_setup_PRECISION( operator_PRECISION_struct *in, int reorder,
     l->p_PRECISION.v_end = op->num_even_sites*l->num_lattice_site_var;
   else
     l->sp_PRECISION.v_end = op->num_even_sites*l->num_lattice_site_var;
+
+#ifdef CUDA_OPT
+  // copy of the operator on the GPU (only coarse levels other than the coarsest, vectorized layout)
+  cuda_coarse_oddeven_PRECISION_alloc( l );
+  if ( cuda_coarse_oddeven_on_gpu_PRECISION( l ) )
+    coarse_oddeven_gpu_test_PRECISION( l );
+#endif
 }
 
 void coarse_oddeven_re_setup_PRECISION( operator_PRECISION_struct *in, int reorder, level_struct *l, struct Thread *threading ) {
   coarse_oddeven_setup_PRECISION_set_couplings( in, reorder, l, threading );
   // new float couplings: the half-precision copies (-DHALF_COARSE_OPERATORS) are rebuilt at their next use
   l->oe_op_PRECISION.cpu_half_valid = 0;
+#ifdef CUDA_OPT
+  SYNC_CORES(threading)
+  START_MASTER(threading)
+  cuda_coarse_oddeven_PRECISION_op_to_gpu( l );
+  END_MASTER(threading)
+  SYNC_MASTER_TO_ALL(threading)
+#endif
 }
 
 
@@ -705,6 +724,9 @@ void coarse_oddeven_free_PRECISION( level_struct *l ) {
   int mu, nu, nc_size = SQUARE(l->num_lattice_site_var),
       *ll = l->local_lattice, n = l->num_inner_lattice_sites, bs;
   
+#ifdef CUDA_OPT
+  cuda_coarse_oddeven_PRECISION_free( l );
+#endif
 #ifdef HALF_COARSE_OPERATORS
   coarse_half_free_PRECISION( &(l->oe_op_PRECISION), l );
 #endif
@@ -1444,8 +1466,17 @@ void coarse_n_hopping_term_PRECISION_vectorized( vector_PRECISION out, vector_PR
 void coarse_solve_odd_even_PRECISION( gmres_PRECISION_struct *p, operator_PRECISION_struct *op, level_struct *l, struct Thread *threading ) {
 
   int fgmres_iters=0;
+  NVTX_MASTER_PUSH( threading, "d%d odd-even GMRES", l->depth );
 
   SYNC_CORES(threading)
+#ifdef CUDA_OPT
+  // operator on the GPU: the whole solve with the vectors on the GPU
+  if ( op == &(l->oe_op_PRECISION) && cuda_coarse_oddeven_on_gpu_PRECISION( l ) ) {
+    fgmres_iters = cuda_coarse_solve_odd_even_PRECISION( p, op, l, threading );
+    NVTX_MASTER_POP( threading );
+    return;
+  }
+#endif
 #ifdef HALF_COARSE_OPERATORS
   // half-precision couplings from here to the end of the smoother or coarsest-level solve (solve phase only);
   // the residual computed by the caller before this function stays in single precision
@@ -1563,23 +1594,28 @@ void coarse_solve_odd_even_PRECISION( gmres_PRECISION_struct *p, operator_PRECIS
   coarse_half_end_PRECISION( op, threading );
 #endif
   SYNC_CORES(threading)
+  NVTX_MASTER_POP( threading );
 }
 
 
 void coarse_apply_schur_complement_PRECISION( vector_PRECISION out, vector_PRECISION in, operator_PRECISION_struct *op, level_struct *l, struct Thread *threading ) {
 
-  // RE-ENABLE !
-  //printf0("WITHIN SCHUR !!, depth=%d \n", l->depth);
+#ifdef CUDA_OPT
+  if ( op == &(l->oe_op_PRECISION) && cuda_coarse_oddeven_on_gpu_PRECISION( l ) ) {
+    NVTX_MASTER_PUSH( threading, "d%d Schur complement (GPU)", l->depth );
+    PROF_PRECISION_START( _NC, threading );
+    cuda_coarse_apply_schur_complement_PRECISION_vectorwrapper( out, in, op, l, threading );
+    PROF_PRECISION_STOP( _NC, 1, threading );
+    NVTX_MASTER_POP( threading );
+    return;
+  }
+#endif
+  coarse_apply_schur_complement_PRECISION_cpu( out, in, op, l, threading );
+}
 
-  // this function is supposed to be called from the coarsest-level only
-  //if (l->level != 0) error0("coarse_apply_schur_complement_PRECISION(...) is supposed to be called from the coarsest-level. Is odd-even being applied to FGMRES in intermediate levels?");
 
-  // RE-ENABLE CUDA_OPT !!
+void coarse_apply_schur_complement_PRECISION_cpu( vector_PRECISION out, vector_PRECISION in, operator_PRECISION_struct *op, level_struct *l, struct Thread *threading ) {
 
-//#ifdef CUDA_OPT
-//  // TODO : add profiling here (see non-GPU code below)
-//  coarse_apply_schur_complement_PRECISION_CUDA( (cuda_vector_PRECISION)out, (cuda_vector_PRECISION)in, op, l, threading );
-//#else
   // start and end indices for vector functions depending on thread
   int start;
   int end;
@@ -1609,8 +1645,41 @@ void coarse_apply_schur_complement_PRECISION( vector_PRECISION out, vector_PRECI
   coarse_n_hopping_term_PRECISION( out, tmp[1], op, _EVEN_SITES, l, threading );
   PROF_PRECISION_STOP( _NHOPPING, 1, threading );
   PROF_PRECISION_STOP( _NC, 1, threading );
-//#endif
 }
+
+
+#ifdef CUDA_OPT
+// unit test at setup: Schur complement of the odd-even operator on the GPU against the CPU code,
+// on a random vector (even sites, the odd sites of out are not written by either)
+static void coarse_oddeven_gpu_test_PRECISION( level_struct *l ) {
+
+  operator_PRECISION_struct *op = &(l->oe_op_PRECISION);
+  int even_size = op->num_even_sites*l->num_lattice_site_var;
+  vector_PRECISION x = NULL, y_cpu = NULL, y_gpu = NULL;
+  PRECISION diff, norm, tol = 1e-5;
+
+  MALLOC( x, complex_PRECISION, l->vector_size );
+  MALLOC( y_cpu, complex_PRECISION, l->vector_size );
+  MALLOC( y_gpu, complex_PRECISION, l->vector_size );
+  vector_PRECISION_define( x, 0, 0, l->vector_size, l );
+  vector_PRECISION_define( y_cpu, 0, 0, l->vector_size, l );
+  vector_PRECISION_define( y_gpu, 0, 0, l->vector_size, l );
+  vector_PRECISION_define_random( x, 0, even_size, l );
+
+  coarse_apply_schur_complement_PRECISION_cpu( y_cpu, x, op, l, no_threading );
+  cuda_coarse_apply_schur_complement_PRECISION_vectorwrapper( y_gpu, x, op, l, no_threading );
+
+  norm = global_norm_PRECISION( y_cpu, 0, even_size, l, no_threading );
+  vector_PRECISION_minus( y_gpu, y_gpu, y_cpu, 0, even_size, l );
+  diff = global_norm_PRECISION( y_gpu, 0, even_size, l, no_threading );
+  printf0("depth: %d, unit test of the odd-even Schur complement on the GPU: relative difference to the CPU = %e %s\n",
+          l->depth, diff/norm, ( diff/norm < tol ) ? "PASS" : "FAIL" );
+
+  FREE( x, complex_PRECISION, l->vector_size );
+  FREE( y_cpu, complex_PRECISION, l->vector_size );
+  FREE( y_gpu, complex_PRECISION, l->vector_size );
+}
+#endif
 
 
 void g5D_coarse_solve_odd_even_PRECISION( gmres_PRECISION_struct *p, operator_PRECISION_struct *op, level_struct *l, struct Thread *threading ) {
@@ -1761,12 +1830,12 @@ void coarse_half_test_PRECISION( level_struct *l, struct Thread *threading ) {
   vector_PRECISION_define_random( in, 0, l->inner_vector_size, l );
   END_LOCKED_MASTER(threading)
 
-  coarse_apply_schur_complement_PRECISION( out_f, in, op, l, threading );
+  coarse_apply_schur_complement_PRECISION_cpu( out_f, in, op, l, threading );
   START_LOCKED_MASTER(threading)
   save = g.coarse_half_solve; g.coarse_half_solve = 1;
   END_LOCKED_MASTER(threading)
   coarse_half_begin_PRECISION( op, l, threading );
-  coarse_apply_schur_complement_PRECISION( out_h, in, op, l, threading );
+  coarse_apply_schur_complement_PRECISION_cpu( out_h, in, op, l, threading );
   coarse_half_end_PRECISION( op, threading );
 
   START_LOCKED_MASTER(threading)
