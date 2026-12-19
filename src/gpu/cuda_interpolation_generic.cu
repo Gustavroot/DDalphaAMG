@@ -857,7 +857,7 @@ extern "C" void cuda_interpolate3_PRECISION_vectorwrapper( vector_PRECISION phi,
 #ifdef CUDA_INTERP_BENCHMARK
 
 /**
- * qsort comparison of two floats (ascending).
+ * qsort comparison of two doubles (ascending).
  *
  * @param a first value
  * @param b second value

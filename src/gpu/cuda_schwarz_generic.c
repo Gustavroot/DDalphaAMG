@@ -158,8 +158,9 @@ void schwarz_PRECISION_init_CUDA( schwarz_PRECISION_struct *s, level_struct *l )
 
 
 /**
- * Allocates the GPU part of a Schwarz structure: block operator, clover terms and their inverses, block
- * tables, work vectors, streams and the copy of the structure on the GPU.
+ * Allocates the GPU part of a Schwarz structure: one CUDA stream per OpenMP thread, the copy of the
+ * structure on the GPU, work vectors, buffers of the minimal-residual block solver and the lists of the
+ * blocks of each color (with and without boundary communication).
  *
  * @param s Schwarz structure
  * @param l level
@@ -424,8 +425,9 @@ void schwarz_PRECISION_free_CUDA( schwarz_PRECISION_struct *s, level_struct *l )
 
 
 /**
- * Copies the operator of the blocks (links and clover term, from the double-precision fine-level operator),
- * the block tables and the colors of the blocks to the GPU, and inverts the odd-odd clover blocks.
+ * Sets up the GPU Schwarz smoother: lists of the blocks of each color (inside and at the boundary of the
+ * process), block structures, boundary tables and lengths, and the clover term of the blocks
+ * (oe_clover_vectorized of the operator, with the odd-odd blocks inverted) on the GPU.
  *
  * @param s Schwarz structure
  * @param op_in double-precision fine-level operator
