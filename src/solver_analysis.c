@@ -19,9 +19,21 @@
  * 
  */
 
+/**
+ * @file
+ * Test routines of the operators and the profiling of the solver.
+ */
+
 #include "main.h"
 
 
+/**
+ * Runs the test routines of the operators of the method (Schwarz operator, block operators, odd-even, ...)
+ * when g.test is set.
+ *
+ * @param l level
+ * @param threading thread information
+ */
 void test_routine( level_struct *l, struct Thread *threading ) {
   
   if ( g.method > 0 ) {
@@ -53,6 +65,11 @@ void test_routine( level_struct *l, struct Thread *threading ) {
 }
 
 
+/**
+ * Resets the profiling counters of a level (and the global timers of the solve on the finest level).
+ *
+ * @param l level
+ */
 void prof_init( level_struct *l ) {
   if ( l->depth == 0 ) { g.coarse_time=0; g.coarse_iter_count=0; }
   // coarsest-level times of the solve (printed as a fraction of the solve time)
@@ -71,6 +88,13 @@ void prof_init( level_struct *l ) {
 }
 
 
+/**
+ * Prints the profiling table of a level (time and count of each timer, flop estimate) and of the coarser
+ * levels; returns the flop count.
+ *
+ * @param l level
+ * @return number of floating-point operations estimated from the counters
+ */
 double prof_print( level_struct *l ) {
   double flop = 0;
 #ifdef PROFILING

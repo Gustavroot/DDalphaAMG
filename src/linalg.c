@@ -19,9 +19,27 @@
  * 
  */
 
+/**
+ * @file
+ * Mixed-precision linear algebra: inner products and norms of float vectors accumulated in double.
+ */
+
 #include "main.h"
 
 #ifndef OPTIMIZED_LINALG_float
+/**
+ * Local (process) inner products results[c] = phi[c]^dagger psi, c < count, of float vectors accumulated in
+ * double, over the entries start..end-1 (threads summed, no MPI reduction).
+ *
+ * @param count number of vectors
+ * @param results output: the inner products
+ * @param phi vectors (float)
+ * @param psi vector (float)
+ * @param start first index
+ * @param end index after the last
+ * @param l level
+ * @param threading thread information
+ */
 void process_multi_inner_product_MP( int count, complex_double *results, vector_float *phi,
                                      vector_float psi, int start, int end, level_struct *l,
                                      struct Thread *threading ) {
@@ -62,6 +80,16 @@ void process_multi_inner_product_MP( int count, complex_double *results, vector_
 }
 #endif
 
+/**
+ * Global 2-norm of a float vector accumulated in double, over the entries start..end-1 and all processes.
+ *
+ * @param x vector (float)
+ * @param start first index
+ * @param end index after the last
+ * @param l level
+ * @param threading thread information
+ * @return the norm, on all threads
+ */
 double global_norm_MP( vector_float x, int start, int end, level_struct *l, struct Thread *threading ) {
   
   PROF_float_START( _GIP, threading );

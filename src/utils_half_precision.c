@@ -19,6 +19,12 @@
  * 
  */
 
+/**
+ * @file
+ * Conversion between IEEE single and half precision on the CPU (bit manipulation, no hardware support
+ * needed).
+ */
+
 #ifdef HALF_PREC_STORAGE
  
 #include "main.h"
@@ -74,6 +80,14 @@
 //
 //-----------------------------------------------------------------------------
 
+/**
+ * Converts numel IEEE single-precision values to half precision (with rounding of the
+ * mantissa).
+ *
+ * @param target output array
+ * @param source input array
+ * @param numel number of values
+ */
 void singles2halfp( void* target, void* source, int numel )
 {
     uint16_t *hp = (uint16_t *) target; // Type pun output as an unsigned 16-bit int
@@ -168,6 +182,13 @@ void singles2halfp( void* target, void* source, int numel )
 //
 //-----------------------------------------------------------------------------
 
+/**
+ * Converts numel IEEE half-precision values to single precision.
+ *
+ * @param target output array
+ * @param source input array
+ * @param numel number of values
+ */
 void halfp2singles(void* target, void* source, int numel)
 {
     uint16_t *hp = (uint16_t *) source; // Type pun input as an unsigned 16-bit int

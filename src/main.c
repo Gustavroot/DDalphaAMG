@@ -30,6 +30,13 @@ Hdf5_fileinfo h5info;
 #endif
 struct common_thread_data *commonthreaddata;
 
+/**
+ * Entry point: MPI and thread initialization, reading of the input, setup of the method, solve driver and
+ * finalization.
+ *
+ * @param argc number of command-line arguments
+ * @param argv command-line arguments
+ */
 int main( int argc, char **argv ) {
 
   RangeHandleType profilingRangeMain = startProfilingRange("main");

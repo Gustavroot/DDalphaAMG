@@ -19,12 +19,29 @@
  * 
  */
 
+/**
+ * @file
+ * Preconditioner of the outer solver: the multigrid V-cycle in single or double precision (or the identity
+ * for method 0).
+ */
+
 #include "main.h"
 #include "preconditioner.h"
 #include "profiling.h"
 #include "proxies/oddeven_proxy_float.h"
 #include "proxies/oddeven_proxy_double.h"
 
+/**
+ * Applies the preconditioner of the outer FGMRES: identity (method 0), or the V-cycle in single precision
+ * (mixed precision: translation to the Schwarz ordering in float and back) or in double precision.
+ *
+ * @param phi solution / output vector
+ * @param Dphi D phi (output, may be NULL)
+ * @param eta right-hand side
+ * @param res _RES (initial guess phi given) or _NO_RES (zero initial guess)
+ * @param l level
+ * @param threading thread information
+ */
 void preconditioner( vector_double phi, vector_double Dphi, vector_double eta,
                       const int res, level_struct *l, struct Thread *threading ) {
   RangeHandleType profilingRangePrec = startProfilingRange("Preconditioner");

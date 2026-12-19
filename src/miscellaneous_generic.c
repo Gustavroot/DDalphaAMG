@@ -1,6 +1,16 @@
+/**
+ * @file
+ * Precision-specific version of the coarsest-level resets.
+ */
 #include "main.h"
 
 
+/**
+ * As coarsest_level_resets, for the coarsest level in PRECISION.
+ *
+ * @param l level
+ * @param threading thread information
+ */
 void coarsest_level_resets_PRECISION( level_struct* l, struct Thread* threading ) {
 
   START_MASTER(threading)

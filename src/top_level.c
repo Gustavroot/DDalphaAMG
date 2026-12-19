@@ -19,9 +19,23 @@
  * 
  */
 
+/**
+ * @file
+ * Top-level driver of the solver: right-hand side, solve (with the solve-phase switches of the
+ * half-precision options) and the solution check.
+ */
+
 #include "main.h"
 #include "proxies/linsolve_proxy.h"
 
+/**
+ * Defines the right-hand side of the solve according to g.rhs: 0 ones, 1 first unit vector, 2 random, 3 zero
+ * (4: as set by the caller).
+ *
+ * @param rhs right-hand side (output)
+ * @param l level
+ * @param threading thread information
+ */
 void rhs_define( vector_double rhs, level_struct *l, struct Thread *threading ) {
   
   // no hyperthreading here
@@ -62,6 +76,16 @@ void rhs_define( vector_double rhs, level_struct *l, struct Thread *threading ) 
 }
 
 
+/**
+ * Solves D solution = source with the outer FGMRES (mixed precision if g.mixed_precision == 2) and prints
+ * the relative residual of the solution; with -DWILSON_BENCHMARK it times repeated applications of the
+ * Wilson-Dirac operator instead.
+ *
+ * @param solution solution vector
+ * @param source source (right-hand side) vector
+ * @param l level
+ * @param threading thread information
+ */
 int wilson_driver( vector_double solution, vector_double source, level_struct *l, struct Thread *threading ) {
   
   int iter = 0, start = threading->start_index[l->depth], end = threading->end_index[l->depth];
@@ -114,6 +138,16 @@ void cuda_half_ops_float_test( level_struct *l ); // gpu/cuda_half_ops_generic.c
 void cuda_coarse_half_float_test( level_struct *l ); // gpu/cuda_coarse_oddeven_generic.cu
 #endif
 
+/**
+ * One solve: optional variable-table scan, the solve-phase switches of the half-precision options
+ * (g.cuda_half_solve, g.coarse_half_solve, with their unit tests when requested), the solver, and the reset
+ * of the switches.
+ *
+ * @param solution solution vector
+ * @param source source (right-hand side) vector
+ * @param l level
+ * @param threading thread information
+ */
 void solve( vector_double solution, vector_double source, level_struct *l, struct Thread *threading ) {
   
   vector_double rhs = g.mixed_precision==2?g.p_MP.double_section.b:g.p.b;
@@ -170,6 +204,13 @@ void solve( vector_double solution, vector_double source, level_struct *l, struc
 }
 
 
+/**
+ * Allocates solution and source, defines the right-hand side, runs solve, optionally writes the solution,
+ * and frees the vectors.
+ *
+ * @param l level
+ * @param threading thread information
+ */
 void solve_driver( level_struct *l, struct Thread *threading ) {
   
   vector_double solution = NULL, source = NULL;

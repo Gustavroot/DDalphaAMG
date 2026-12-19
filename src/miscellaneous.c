@@ -1,7 +1,20 @@
+/**
+ * @file
+ * Miscellaneous helpers: saving fields to files and the parameters of the coarsest-level improvements
+ * (GCRO-DR, polynomial preconditioner) for setup and solve.
+ */
 #include "main.h"
 
 #ifdef CUDA_OPT
 
+/**
+ * Writes a vector to a text file, one line "[i]-th entry = re+iim" per entry (datatype "float" or "double" complex).
+ *
+ * @param phi vector
+ * @param length number of complex entries
+ * @param datatype "float" or "double"
+ * @param filename output file
+ */
 void field_saver( void* phi, int length, char* datatype, char* filename ){
   int i;
   FILE *f;
@@ -30,6 +43,14 @@ void field_saver( void* phi, int length, char* datatype, char* filename ){
 #endif
 
 
+/**
+ * Resets the coarsest-level state after a change of the operator: the coarsest-level timer, and the
+ * polynomial preconditioner (Leja points to be recomputed) and the GCRO-DR recycling space (to be rebuilt)
+ * of the coarsest level.
+ *
+ * @param l level
+ * @param threading thread information
+ */
 void coarsest_level_resets( level_struct* l, struct Thread* threading ) {
 
   START_MASTER(threading)
@@ -257,6 +278,13 @@ void coarsest_level_resets( level_struct* l, struct Thread* threading ) {
 }
 
 
+/**
+ * Sets the parameters of the coarsest-level improvements for the setup phase: GCRO-DR recycling dimension
+ * g.gcrodr_k_setup and polynomial degree g.polyprec_d_setup.
+ *
+ * @param l level
+ * @param threading thread information
+ */
 void set_some_coarsest_level_improvs_params_for_setup( level_struct* l, struct Thread* threading ) {
 
 #if defined(POLYPREC) || defined(GCRODR)
@@ -293,6 +321,13 @@ void set_some_coarsest_level_improvs_params_for_setup( level_struct* l, struct T
 }
 
 
+/**
+ * Sets the parameters of the coarsest-level improvements for the solve phase: GCRO-DR recycling dimension
+ * g.gcrodr_k_solve and polynomial degree g.polyprec_d_solve.
+ *
+ * @param l level
+ * @param threading thread information
+ */
 void set_some_coarsest_level_improvs_params_for_solve( level_struct* l, struct Thread* threading ) {
 
 #if defined(POLYPREC) || defined(GCRODR)

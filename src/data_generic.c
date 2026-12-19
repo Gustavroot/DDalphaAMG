@@ -19,6 +19,11 @@
  * 
  */
 
+/**
+ * @file
+ * Definition of vectors: constant, random (per-thread splitmix64 generator), and related helpers.
+ */
+
 #include "main.h"
 #include <stdint.h>
 
@@ -30,6 +35,12 @@ extern unsigned long long dd_rng_seed;
 static __thread uint64_t rng_state_PRECISION;
 static __thread int rng_ready_PRECISION = 0;
 
+/**
+ * One step of the splitmix64 generator: advances the state and returns 64 random bits.
+ *
+ * @param state generator state, updated
+ * @return 64 random bits
+ */
 static inline uint64_t splitmix64_PRECISION( uint64_t *state ) {
   uint64_t z = ( *state += 0x9E3779B97F4A7C15ULL );
   z = ( z ^ (z >> 30) ) * 0xBF58476D1CE4E5B9ULL;
@@ -37,6 +48,11 @@ static inline uint64_t splitmix64_PRECISION( uint64_t *state ) {
   return z ^ (z >> 31);
 }
 
+/**
+ * Uniform random number in [0,1) from the splitmix64 stream of the calling OpenMP thread (seeded from
+ * dd_rng_seed and the thread number at the first call).
+ * @return the random number
+ */
 static inline double random_uniform_PRECISION( void ) {  // uniform in [0,1)
   if ( !rng_ready_PRECISION ) {
     rng_state_PRECISION = (uint64_t)dd_rng_seed ^ ( 0xD1B54A32D192ED03ULL * (uint64_t)(omp_get_thread_num()+1) );
@@ -45,7 +61,15 @@ static inline double random_uniform_PRECISION( void ) {  // uniform in [0,1)
   return (double)( splitmix64_PRECISION( &rng_state_PRECISION ) >> 11 ) * ( 1.0 / 9007199254740992.0 );
 }
 
-// vector storage for PRECISION precision
+/**
+ * (vector storage for PRECISION precision) phi[i] = value for i = start..end-1.
+ *
+ * @param phi vector
+ * @param value value
+ * @param start first index
+ * @param end index after the last
+ * @param l level
+ */
 void vector_PRECISION_define( vector_PRECISION phi, complex_PRECISION value, int start, int end, level_struct *l ) {
   
   int thread = omp_get_thread_num();
@@ -63,6 +87,14 @@ void vector_PRECISION_define( vector_PRECISION phi, complex_PRECISION value, int
 }
 
 
+/**
+ * phi[i] = random complex number with real and imaginary parts uniform in [-0.5, 0.5), i = start..end-1.
+ *
+ * @param phi vector
+ * @param start first index
+ * @param end index after the last
+ * @param l level
+ */
 void vector_PRECISION_define_random( vector_PRECISION phi, int start, int end, level_struct *l ) {
   
   int thread = omp_get_thread_num();

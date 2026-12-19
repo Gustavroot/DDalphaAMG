@@ -19,8 +19,19 @@
  * 
  */
 
+/**
+ * @file
+ * Local lattice sizes and the even-odd orderings and boundary tables of the finest level.
+ */
+
 #include "main.h"
 
+/**
+ * Computes the numbers of inner and total (with ghost) sites and the vector sizes of a level from its local
+ * lattice.
+ *
+ * @param l level
+ */
 void data_layout_init( level_struct *l ) {
   
   int i, j;
@@ -40,6 +51,14 @@ void data_layout_init( level_struct *l ) {
 }
 
 
+/**
+ * Even-odd translation table: for each site of the extended local lattice (with ghost sites) its index in
+ * the even-odd ordering (even sites first), taking into account the parity of the process origin.
+ *
+ * @param eot even-odd translation table (output)
+ * @param N extended local lattice size per direction (local size + 1)
+ * @param l level
+ */
 void define_eot( int *eot, int *N, level_struct *l ) {
   
   int i, mu, t, z, y, x, ls[4], le[4], oe_offset=0;
@@ -100,6 +119,18 @@ void define_eot( int *eot, int *N, level_struct *l ) {
 }
 
 
+/**
+ * Boundary tables of the even-odd ordering: for each direction the sites touching the boundary, even sites
+ * first, and their numbers.
+ *
+ * @param bt boundary tables (output)
+ * @param eot even-odd translation table (output)
+ * @param n_ebs number of even boundary sites per direction (output)
+ * @param n_obs number of odd boundary sites per direction (output)
+ * @param n_bs number of boundary sites per direction (output)
+ * @param N extended local lattice size per direction (local size + 1)
+ * @param l level
+ */
 void define_eo_bt( int **bt, int *eot, int *n_ebs, int *n_obs, int *n_bs, int *N, level_struct *l ) {
   
   int i, t, z, y, x, mu, nu, le[4], bs, oe_offset=0, *bt_mu;

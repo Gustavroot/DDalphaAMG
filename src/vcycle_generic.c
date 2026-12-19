@@ -19,6 +19,11 @@
  * 
  */
 
+/**
+ * @file
+ * Smoother and V-cycle (K-cycle) of the multigrid preconditioner.
+ */
+
 #include "main.h"
 #include "profiling.h"
 #include "proxies/interpolation_proxy_PRECISION.h"
@@ -30,6 +35,20 @@
 #include "proxies/dirac_proxy_PRECISION.h"
 #include "proxies/oddeven_proxy_PRECISION.h"
 
+/**
+ * Smoother of a level according to g.method: Schwarz (SAP, methods 1-3, on the GPU for method 2 at depth 0),
+ * odd-even GMRES (method 4, on the GPU at depth 0 and on the coarse levels on the GPU), BiCGStab (method 5)
+ * or Richardson; n cycles.
+ *
+ * @param phi solution / output vector
+ * @param Dphi D phi (output, may be NULL)
+ * @param eta right-hand side
+ * @param n number of smoothing cycles
+ * @param res _RES (initial guess phi given) or _NO_RES (zero initial guess)
+ * @param shift shift of the operator
+ * @param l level
+ * @param threading thread information
+ */
 void smoother_PRECISION( vector_PRECISION phi, vector_PRECISION Dphi, vector_PRECISION eta,
                          int n, const int res, complex_PRECISION shift, level_struct *l, struct Thread *threading ) {
 
@@ -216,6 +235,18 @@ void smoother_PRECISION( vector_PRECISION phi, vector_PRECISION Dphi, vector_PRE
 }
 
 
+/**
+ * Multigrid cycle from level l: restriction of the residual, coarse-level solve (K-cycle with FGMRES, or the
+ * coarsest-level solver), interpolation of the correction, post-smoothing; repeated l->n_cy times. On the
+ * GPU the depth-0 smoother may keep phi and eta on the device (smoother_resident_PRECISION_check).
+ *
+ * @param phi solution / output vector
+ * @param Dphi D phi (output, may be NULL)
+ * @param eta right-hand side
+ * @param res _RES (initial guess phi given) or _NO_RES (zero initial guess)
+ * @param l level
+ * @param threading thread information
+ */
 void vcycle_PRECISION( vector_PRECISION phi, vector_PRECISION Dphi, vector_PRECISION eta,
                        int res, level_struct *l, struct Thread *threading ) {
 

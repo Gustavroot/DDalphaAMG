@@ -19,8 +19,18 @@
  * 
  */
 
+/**
+ * @file
+ * Aggregation of a level: index tables of the aggregates and of their boundaries, used by the interpolation.
+ */
+
 #include "main.h"
 
+/**
+ * Initializes an interpolation structure (pointers to NULL).
+ *
+ * @param is interpolation structure
+ */
 void interpolation_PRECISION_struct_init( interpolation_PRECISION_struct *is ) {
 
   is->agg_index[T] = NULL;
@@ -40,6 +50,13 @@ is->eigenvalues = NULL;
 }
 
 
+/**
+ * Computes the numbers of aggregates and allocates the index tables of the aggregates, their boundary sites
+ * and the neighbors of these.
+ *
+ * @param is interpolation structure
+ * @param l level
+ */
 void coarsening_index_table_PRECISION_alloc( interpolation_PRECISION_struct *is, level_struct *l ) {
   
   int i, j, mu, t, z, y, x, a0, b0, c0, d0, agg_split[4], agg_size[4], *count[4];
@@ -96,6 +113,12 @@ void coarsening_index_table_PRECISION_alloc( interpolation_PRECISION_struct *is,
 }
 
 
+/**
+ * Frees the index tables of the aggregates.
+ *
+ * @param is interpolation structure
+ * @param l level
+ */
 void coarsening_index_table_PRECISION_free( interpolation_PRECISION_struct *is, level_struct *l ) {
   
   int mu;
@@ -115,6 +138,13 @@ void coarsening_index_table_PRECISION_free( interpolation_PRECISION_struct *is, 
 }
 
 
+/**
+ * Fills the index tables of the aggregates from the Schwarz block layout of the level.
+ *
+ * @param is interpolation structure
+ * @param s Schwarz structure
+ * @param l level
+ */
 void coarsening_index_table_PRECISION_define( interpolation_PRECISION_struct *is, schwarz_PRECISION_struct *s,
                                               level_struct *l ) {
   

@@ -19,8 +19,18 @@
  * 
  */
 
+/**
+ * @file
+ * Cartesian MPI communicator and the neighbor ranks.
+ */
+
 #include "main.h"
  
+/**
+ * Ranks of the eight neighbors of this process (forward and backward in the four directions), periodic.
+ *
+ * @param l level
+ */
 void neighbor_define( level_struct *l ) {
   
   int mu, neighbor_coords[4];
@@ -39,11 +49,20 @@ void neighbor_define( level_struct *l ) {
 }
 
 
+/**
+ * Sets g.my_rank from MPI_COMM_WORLD (before the Cartesian communicator exists).
+ */
 void predefine_rank( void ) {
   MPI_Comm_rank( MPI_COMM_WORLD, &(g.my_rank) );
 }
 
 
+/**
+ * Creates the Cartesian communicator of the process grid (MPI_Cart_create with reordering allowed) and the
+ * coordinates and neighbor ranks of this process.
+ *
+ * @param l level
+ */
 void cart_define( level_struct *l ) {
   
   int mu, num_processes;
@@ -135,6 +154,11 @@ void cart_define( level_struct *l ) {
 }
 
 
+/**
+ * Frees the Cartesian communicator.
+ *
+ * @param l level
+ */
 void cart_free( level_struct *l ) {
   MPI_Group_free( &(g.global_comm_group) );
   MPI_Comm_free( &(g.comm_cart) );  

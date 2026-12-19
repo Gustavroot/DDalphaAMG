@@ -19,6 +19,12 @@
  * 
  */
 
+/**
+ * @file
+ * Block-Jacobi preconditioner of the coarsest level (inverted self couplings), possibly combined with the
+ * local polynomial preconditioner.
+ */
+
 #include "main.h"
 
 //#ifdef BLOCK_JACOBI
@@ -28,6 +34,15 @@
   //			                exclusively per-process operations
 
 #ifdef BJ_DIR_SOLVS
+  /**
+   * out = B in, with B the block-diagonal operator of the inverted self couplings of the even sites (block
+   * Jacobi).
+   *
+   * @param out output vector
+   * @param in input vector
+   * @param l level
+   * @param threading thread information
+   */
   void bj_direct_op_apply_PRECISION( vector_PRECISION out, vector_PRECISION in, level_struct *l, struct Thread *threading ){
 
     int start, end;
@@ -49,6 +64,16 @@
   }
 #endif
 
+  /**
+   * Applies the block-Jacobi preconditioner (with its local polynomial preconditioner when usable); nothing
+   * if out == in.
+   *
+   * @param out output vector
+   * @param in input vector
+   * @param p solver structure
+   * @param l level
+   * @param threading thread information
+   */
   void block_jacobi_apply_PRECISION( vector_PRECISION out, vector_PRECISION in, gmres_PRECISION_struct *p, level_struct *l, struct Thread *threading ){
     if ( out==in ) { return; }
 

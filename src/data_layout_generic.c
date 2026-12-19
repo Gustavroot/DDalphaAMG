@@ -1,7 +1,21 @@
+/**
+ * @file
+ * Neighbor, boundary and translation tables of an operator (CPU).
+ */
 #include "data_layout_PRECISION.h"
 #include "data_layout.h"
 #include "main.h"
 
+/**
+ * Defines the neighbor table (for the application of the entire operator), the negative inner boundary table
+ * (for communication) and the translation table (to the lexicographic site ordering) of an operator; CPU
+ * part of define_nt_bt_tt_PRECISION.
+ *
+ * @param op operator
+ * @param bt boundary tables (output)
+ * @param dt dimension table
+ * @param l level
+ */
 void define_nt_bt_tt_PRECISION_cpu(operator_PRECISION_struct *op, int **bt, int *dt, level_struct *l ) {
   int *nt = op->neighbor_table,
       *backward_nt = op->backward_neighbor_table,
