@@ -1,3 +1,7 @@
+/**
+ * @file
+ * Complex constants 1, -1, 0 in double and single precision.
+ */
 #include "global_constants.h"
 
 const complex_double _COMPLEX_double_ONE = (complex_double)1.0;

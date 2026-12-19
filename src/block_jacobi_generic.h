@@ -19,6 +19,11 @@
  * 
  */
 
+/**
+ * @file
+ * Block-Jacobi preconditioner of the coarsest level (declarations).
+ */
+
 #ifndef BLOCK_JACOBI_PRECISION_HEADER
   #define BLOCK_JACOBI_PRECISION_HEADER
 

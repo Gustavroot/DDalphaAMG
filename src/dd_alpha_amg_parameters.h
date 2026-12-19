@@ -19,6 +19,11 @@
  * 
  */
 
+/**
+ * @file
+ * Parameters of the library interface (levels, lattices, iterations, tolerances, setup update policy).
+ */
+
 #ifndef DDaplhaAMG_PARAMETERS_H
 #define DDaplhaAMG_PARAMETERS_H
 

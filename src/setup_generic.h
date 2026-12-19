@@ -19,6 +19,11 @@
  * 
  */
 
+/**
+ * @file
+ * Multigrid setup (declarations).
+ */
+
 #ifndef SETUP_PRECISION_HEADER
   #define SETUP_PRECISION_HEADER
 

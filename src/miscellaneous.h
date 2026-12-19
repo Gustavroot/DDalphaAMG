@@ -1,3 +1,7 @@
+/**
+ * @file
+ * Miscellaneous helpers (declarations): CUDA error checks, field output.
+ */
 #ifndef MISCELLANEOUS_HEADER
 #define MISCELLANEOUS_HEADER
 

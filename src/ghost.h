@@ -19,6 +19,11 @@
  * 
  */
 
+/**
+ * @file
+ * Process grid and neighbor ranks (declarations).
+ */
+
 #ifndef GHOST_HEADER
   #define GHOST_HEADER
 

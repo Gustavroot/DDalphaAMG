@@ -19,6 +19,11 @@
  * 
  */
 
+/**
+ * @file
+ * Vectorized linear algebra on the aggregates (declarations).
+ */
+
 #ifndef SSE_LINALG_PRECISION_HEADER
   #define SSE_LINALG_PRECISION_HEADER
   #ifdef SSE

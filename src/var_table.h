@@ -19,6 +19,11 @@
  * 
  */
 
+/**
+ * @file
+ * Variable table for parameter scans (evaluation mode).
+ */
+
 #ifndef VAR_TABLE_HEADER
 #define VAR_TABLE_HEADER
 

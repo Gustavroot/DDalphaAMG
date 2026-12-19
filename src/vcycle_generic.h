@@ -19,6 +19,11 @@
  * 
  */
 
+/**
+ * @file
+ * Multigrid cycle (declarations).
+ */
+
 #ifndef VCYCLE_PRECISION_HEADER
   #define VCYCLE_PRECISION_HEADER
   

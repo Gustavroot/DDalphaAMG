@@ -19,6 +19,11 @@
  * 
  */
 
+/**
+ * @file
+ * Coarse operator (declarations) and the inline matrix-vector kernels of the coarse couplings.
+ */
+
 #ifndef COARSE_OPERATOR_PRECISION_HEADER
   #define COARSE_OPERATOR_PRECISION_HEADER
 

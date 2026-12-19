@@ -19,6 +19,11 @@
  * 
  */
 
+/**
+ * @file
+ * Gathering and distribution of the coarse levels on fewer processes (declarations).
+ */
+
 #ifndef GATHERING_PRECISION_HEADER
   #define GATHERING_PRECISION_HEADER
   

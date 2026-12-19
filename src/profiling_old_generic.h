@@ -1,3 +1,7 @@
+/**
+ * @file
+ * CPU timers of the profiling (PROF_PRECISION_START / STOP), with NVTX ranges under -DPROF_NVTX.
+ */
 #ifndef PROFILING_OLD_PRECISION_H
 #define PROFILING_OLD_PRECISION_H
 

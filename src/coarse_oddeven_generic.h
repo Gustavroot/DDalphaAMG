@@ -19,6 +19,11 @@
  * 
  */
 
+/**
+ * @file
+ * Odd-even preconditioning of the coarse levels (declarations).
+ */
+
 #ifndef COARSE_ODDEVEN_PRECISION_HEADER
   #define COARSE_ODDEVEN_PRECISION_HEADER
 

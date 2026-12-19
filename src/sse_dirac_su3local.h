@@ -19,6 +19,11 @@
  * 
  */
 
+/**
+ * @file
+ * Body of the SSE hopping kernels of the Schwarz blocks (included with MU, UPD, MINUSDIR, BOUNDARY defined).
+ */
+
 #ifdef BOUNDARY  
   for ( int i=start; i<end; i+=2 ) {
 #else

@@ -19,6 +19,11 @@
  * 
  */
 
+/**
+ * @file
+ * Main header: system and library includes, precision-generic headers and global definitions.
+ */
+
 #ifdef CUDA_OPT
   #include <cuda.h>
   #include <cuda_runtime.h>

@@ -19,6 +19,11 @@
  * 
  */
 
+/**
+ * @file
+ * Vectorized layout of the links of the Schwarz smoother.
+ */
+
 #ifndef SSE_SCHWARZ_PRECISION_H
 #define SSE_SCHWARZ_PRECISION_H
 #ifdef SSE

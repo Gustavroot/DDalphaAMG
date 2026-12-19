@@ -19,6 +19,11 @@
  * 
  */
 
+/**
+ * @file
+ * Test routine and profiling of the solver (declarations).
+ */
+
 #ifndef SOLVER_ANALYSIS_HEADER
   #define SOLVER_ANALYSIS_HEADER
 

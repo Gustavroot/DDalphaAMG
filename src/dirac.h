@@ -19,6 +19,11 @@
  * 
  */
 
+/**
+ * @file
+ * Wilson-clover Dirac operator on the finest level (declarations) and the gauge-link storage type.
+ */
+
 #ifndef DIRAC_HEADER
   #define DIRAC_HEADER
 

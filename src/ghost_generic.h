@@ -19,6 +19,11 @@
  * 
  */
 
+/**
+ * @file
+ * Ghost-cell communication of vectors (declarations).
+ */
+
 #ifndef GHOST_PRECISION_HEADER
   #define GHOST_PRECISION_HEADER
     

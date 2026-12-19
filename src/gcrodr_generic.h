@@ -19,6 +19,11 @@
  * 
  */
 
+/**
+ * @file
+ * Flexible GCRO-DR solver of the coarsest level (declarations).
+ */
+
 #ifndef GCRODR_PRECISION_HEADER
   #define GCRODR_PRECISION_HEADER
 

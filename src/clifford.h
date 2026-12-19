@@ -18,6 +18,12 @@
  * along with the DDalphaAMG solver library. If not, see http://www.gnu.org/licenses/.
  * 
  */
+
+/**
+ * @file
+ * Gamma matrices in the chosen basis (BASIS0..BASIS4) and the macros of the spin projections used by the
+ * Wilson operator.
+ */
  
 #ifndef CLIFFORD_HEADER
 #define CLIFFORD_HEADER

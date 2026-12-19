@@ -19,6 +19,11 @@
  * 
  */
 
+/**
+ * @file
+ * Mixed-precision Krylov solvers (declarations).
+ */
+
 #ifndef LINSOLVE_HEADER
   #define LINSOLVE_HEADER
 

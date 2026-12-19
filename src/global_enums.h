@@ -1,3 +1,7 @@
+/**
+ * @file
+ * Global enumerations: directions, problem types, parity, I/O modes, timers, etc.
+ */
 #ifndef CONSTANTS_H
 #define CONSTANTS_H
 

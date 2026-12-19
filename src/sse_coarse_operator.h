@@ -19,6 +19,11 @@
  * 
  */
 
+/**
+ * @file
+ * SSE kernels of the setup and application of the coarse operator.
+ */
+
 #ifndef COARSE_OPERATOR_SSE_H
 #define COARSE_OPERATOR_SSE_H
 #ifdef SSE

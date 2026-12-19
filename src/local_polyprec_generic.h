@@ -19,6 +19,11 @@
  * 
  */
 
+/**
+ * @file
+ * Process-local FGMRES and polynomial preconditioner of the coarsest level (declarations).
+ */
+
 #ifndef LOCAL_POLYPREC_PRECISION_HEADER
   #define LOCAL_POLYPREC_PRECISION_HEADER
 

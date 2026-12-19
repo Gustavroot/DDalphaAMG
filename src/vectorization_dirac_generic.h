@@ -19,6 +19,11 @@
  * 
  */
 
+/**
+ * @file
+ * Vectorized kernels of the Wilson operator for the setup of the coarse operator.
+ */
+
 #ifndef VECTORIZATION_DIRAC_PRECISION_HEADER
   #define VECTORIZATION_DIRAC_PRECISION_HEADER
 

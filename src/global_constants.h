@@ -1,3 +1,7 @@
+/**
+ * @file
+ * Complex constants 1, -1, 0 in double and single precision (declarations).
+ */
 #ifndef GLOBAL_CONSTANTS_H
 #define GLOBAL_CONSTANTS_H
 

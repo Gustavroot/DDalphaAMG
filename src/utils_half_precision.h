@@ -19,6 +19,11 @@
  * 
  */
 
+/**
+ * @file
+ * Conversions between single and half precision (declarations).
+ */
+
 #ifndef UTILS_HALF_PRECISION
   #define UTILS_HALF_PRECISION
 

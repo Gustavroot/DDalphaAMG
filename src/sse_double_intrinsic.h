@@ -19,6 +19,11 @@
  * 
  */
 
+/**
+ * @file
+ * SSE fused multiply-add helpers and reductions for doubles.
+ */
+
 #ifndef DOUBLE_INTRINSIC_SSE_H
 #define DOUBLE_INTRINSIC_SSE_H
 

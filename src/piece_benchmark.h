@@ -1,3 +1,7 @@
+/**
+ * @file
+ * Benchmark of the pieces ported to the GPU (declaration).
+ */
 #ifndef PIECE_BENCHMARK_HEADER
 #define PIECE_BENCHMARK_HEADER
 

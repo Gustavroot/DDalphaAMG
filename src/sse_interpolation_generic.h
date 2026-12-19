@@ -19,6 +19,11 @@
  * 
  */
 
+/**
+ * @file
+ * Vectorized interpolation and restriction (declarations).
+ */
+
 #ifndef SSE_INTERPOLATION_PRECISION_HEADER
   #define SSE_INTERPOLATION_PRECISION_HEADER  
   

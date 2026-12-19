@@ -19,6 +19,12 @@
  * 
  */
 
+/**
+ * @file
+ * Selection of the vectorized BLAS-like kernels (SSE or AVX512) used by the coarse operator: cgemv, cgenmv,
+ * cgem_inverse.
+ */
+
 #ifndef BLAS_VECTORIZED_H
 #define BLAS_VECTORIZED_H
 

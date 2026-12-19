@@ -19,6 +19,11 @@
  * 
  */
 
+/**
+ * @file
+ * Vector initialization (declarations).
+ */
+
 #ifndef DATA_PRECISION_HEADER
   #define DATA_PRECISION_HEADER
   

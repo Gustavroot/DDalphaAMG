@@ -1,3 +1,7 @@
+/**
+ * @file
+ * Global definitions: string lengths, machine epsilons, loop-unrolling macros (FOR2..FOR42) and helpers.
+ */
 #ifndef GLOBAL_DEFS_H
 #define GLOBAL_DEFS_H
 

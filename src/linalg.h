@@ -19,6 +19,11 @@
  * 
  */
 
+/**
+ * @file
+ * Linear algebra that mixes precisions (declarations).
+ */
+
 #ifndef LINALG_HEADER
   #define LINALG_HEADER
 

@@ -19,6 +19,11 @@
  * 
  */
 
+/**
+ * @file
+ * SSE kernels of the Wilson-clover operator (declarations and inline SU(3) kernels).
+ */
+
 #ifndef DIRAC_SSE_H
 #define DIRAC_SSE_H
 #ifdef SSE

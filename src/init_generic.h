@@ -19,6 +19,11 @@
  * 
  */
 
+/**
+ * @file
+ * Allocation of the levels and profiling in PRECISION (declarations).
+ */
+
 #ifndef INIT_PRECISION_HEADER
   #define INIT_PRECISION_HEADER
 

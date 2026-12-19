@@ -19,6 +19,11 @@
  * 
  */
 
+/**
+ * @file
+ * Linear algebra on CPU vectors (declarations) and the loop macros used by the vector functions.
+ */
+
 #ifndef LINALG_PRECISION_HEADER
   #define LINALG_PRECISION_HEADER
   

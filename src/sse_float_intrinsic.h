@@ -19,6 +19,11 @@
  * 
  */
 
+/**
+ * @file
+ * SSE fused multiply-add helpers, transposition and reductions for floats.
+ */
+
 #ifndef FLOAT_INTRINSIC_SSE_H
 #define FLOAT_INTRINSIC_SSE_H
 

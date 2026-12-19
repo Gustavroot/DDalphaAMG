@@ -19,6 +19,11 @@
  * 
  */
 
+/**
+ * @file
+ * Setup status of the library interface (gauge updates since the last setup and setup update).
+ */
+
 #ifndef DDaplhaAMG_SETUP_STATUS_H
 #define DDaplhaAMG_SETUP_STATUS_H
 

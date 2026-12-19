@@ -19,6 +19,11 @@
  * 
  */
 
+/**
+ * @file
+ * Preconditioner of the outer solver (declarations).
+ */
+
 #ifndef PRECONDITIONER_HEADER
   #define PRECONDITIONER_HEADER
   

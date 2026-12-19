@@ -1,3 +1,8 @@
+/**
+ * @file
+ * Level structure: lattice and block sizes, operators, smoother, interpolation, solvers and buffers of one
+ * level of the hierarchy.
+ */
 #ifndef LEVEL_STRUCT_H
 #define LEVEL_STRUCT_H
 

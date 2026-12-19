@@ -19,6 +19,11 @@
  * 
  */
 
+/**
+ * @file
+ * Schwarz smoother (declarations).
+ */
+
 #ifndef SCHWARZ_PRECISION_HEADER
   #define SCHWARZ_PRECISION_HEADER
 

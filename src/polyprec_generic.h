@@ -19,6 +19,11 @@
  * 
  */
 
+/**
+ * @file
+ * Polynomial preconditioner of the coarsest level (declarations).
+ */
+
 #ifndef POLYPREC_PRECISION_HEADER
   #define POLYPREC_PRECISION_HEADER
 

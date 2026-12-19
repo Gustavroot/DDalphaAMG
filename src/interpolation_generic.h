@@ -19,6 +19,11 @@
  * 
  */
 
+/**
+ * @file
+ * Interpolation and restriction on the CPU (declarations).
+ */
+
 #ifndef INTERPOLATION_PRECISION_HEADER
   #define INTERPOLATION_PRECISION_HEADER
 

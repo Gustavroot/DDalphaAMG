@@ -19,6 +19,11 @@
  * 
  */
 
+/**
+ * @file
+ * Vectorized coarse operator (declarations) and the inline kernels of the coarse couplings.
+ */
+
 #ifndef SSE_COARSE_OPERATOR_PRECISION_HEADER
   #define SSE_COARSE_OPERATOR_PRECISION_HEADER
 

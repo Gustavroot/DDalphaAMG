@@ -1,3 +1,7 @@
+/**
+ * @file
+ * Sizes of the clover term and of the projection buffers.
+ */
 #ifndef OPERATOR_H
 #define OPERATOR_H
 

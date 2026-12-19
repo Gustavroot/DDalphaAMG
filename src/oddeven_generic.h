@@ -18,6 +18,11 @@
  * along with the DDalphaAMG solver library. If not, see http://www.gnu.org/licenses/.
  * 
  */
+
+/**
+ * @file
+ * Odd-even preconditioning of the finest level (declarations).
+ */
  
 #ifndef ODDEVEN_PRECISION_HEADER
   #define ODDEVEN_PRECISION_HEADER

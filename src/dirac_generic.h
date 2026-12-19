@@ -19,6 +19,11 @@
  * 
  */
 
+/**
+ * @file
+ * Wilson-clover Dirac operator in PRECISION (declarations) and the inline SU(3) and spin-projection kernels.
+ */
+
 #ifndef DIRAC_PRECISION_HEADER
 #define DIRAC_PRECISION_HEADER
 

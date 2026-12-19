@@ -19,6 +19,12 @@
  * 
  */
 
+/**
+ * @file
+ * Library interface of DDalphaAMG: initialization parameters and the functions to set the configuration, run
+ * the setup and solve.
+ */
+
 #ifndef DDalphaAMG_INTERFACE
   #define DDalphaAMG_INTERFACE
 

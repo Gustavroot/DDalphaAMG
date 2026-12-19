@@ -19,6 +19,11 @@
  * 
  */
 
+/**
+ * @file
+ * SIMD lengths and the switches of the vectorized code paths (SSE, AVX512).
+ */
+
 #ifndef VECTORIZATION_CONTROL_H
 #define VECTORIZATION_CONTROL_H
 

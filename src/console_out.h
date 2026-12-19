@@ -1,3 +1,7 @@
+/**
+ * @file
+ * Output helpers: printf0 (rank 0, master thread), warning0, error0 (prints and aborts) and printf00.
+ */
 #ifndef CONSOLE_OUT_H
 #define CONSOLE_OUT_H
 

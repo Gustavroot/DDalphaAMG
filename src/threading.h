@@ -19,6 +19,11 @@
  * 
  */
 
+/**
+ * @file
+ * Threading structure and macros (barriers, master sections, per-core index ranges).
+ */
+
 #ifndef THREADING_H
 #define THREADING_H
 

@@ -18,6 +18,11 @@
  * along with the DDalphaAMG solver library. If not, see http://www.gnu.org/licenses/.
  * 
  */
+
+/**
+ * @file
+ * Main program: initialization, setup, solve and finalization.
+ */
  
 #include "main.h"
 #include "piece_benchmark.h"

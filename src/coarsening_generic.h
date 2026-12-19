@@ -19,6 +19,11 @@
  * 
  */
 
+/**
+ * @file
+ * Aggregation of the lattice sites and coarsening index tables (declarations).
+ */
+
 #ifndef COARSENING_PRECISION_HEADER
   #define COARSENING_PRECISION_HEADER
   

@@ -19,6 +19,11 @@
  * 
  */
 
+/**
+ * @file
+ * Krylov solvers on CPU vectors (declarations).
+ */
+
 #ifndef LINSOLVE_PRECISION_HEADER
 #define LINSOLVE_PRECISION_HEADER
 

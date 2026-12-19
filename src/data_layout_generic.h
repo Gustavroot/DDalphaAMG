@@ -1,3 +1,7 @@
+/**
+ * @file
+ * Neighbor, boundary and translation tables on the CPU (declaration).
+ */
 #ifndef DATA_LAYOUT_PRECISION_H
 #define DATA_LAYOUT_PRECISION_H
 

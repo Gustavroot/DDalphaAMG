@@ -1,3 +1,7 @@
+/**
+ * @file
+ * Assertion and logic macros.
+ */
 #ifndef UTIL_MACROS_H
 #define UTIL_MACROS_H
 

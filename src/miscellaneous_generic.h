@@ -1,3 +1,7 @@
+/**
+ * @file
+ * Settings of the coarsest-level solver (declarations).
+ */
 #ifndef MISCELLANEOUS_PRECISION_HEADER
 #define MISCELLANEOUS_PRECISION_HEADER
 

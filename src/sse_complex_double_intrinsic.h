@@ -19,6 +19,11 @@
  * 
  */
 
+/**
+ * @file
+ * SSE complex arithmetic on de-interleaved double vectors.
+ */
+
 #ifndef COMPLEX_SSE_INTRINSIC_DOUBLE_H
 #define COMPLEX_SSE_INTRINSIC_DOUBLE_H
 

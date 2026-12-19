@@ -19,6 +19,11 @@
  * 
  */
 
+/**
+ * @file
+ * LIME input and output of configurations and vectors (declarations).
+ */
+
 #ifndef LIME_IO_HEADER
   #define LIME_IO_HEADER
 

@@ -19,6 +19,12 @@
  * 
  */
 
+/**
+ * @file
+ * Headers included after the definition of the structures, and the inline dispatch of the operator of a
+ * level.
+ */
+
 #ifndef MAIN_POST_DEF_PRECISION_HEADER
   #define MAIN_POST_DEF_PRECISION_HEADER
   

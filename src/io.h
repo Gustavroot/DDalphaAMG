@@ -19,6 +19,11 @@
  * 
  */
 
+/**
+ * @file
+ * Input and output of configurations and vectors (declarations), HDF5 file information.
+ */
+
 #ifndef IO_HEADER
   #define IO_HEADER
 #ifdef HAVE_HDF5

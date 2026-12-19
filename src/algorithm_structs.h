@@ -1,3 +1,7 @@
+/**
+ * @file
+ * Mixed-precision FGMRES structure (double and float sections).
+ */
 #ifndef ALGORITHM_STRUCTS_H
 #define ALGORITHM_STRUCTS_H
 

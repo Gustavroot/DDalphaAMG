@@ -1,7 +1,7 @@
 /**
- *  \brief Somehow deals with blocks.
- *
- *  This was moved here from main during refactoring.
+ * @file
+ * Schwarz block: first site, color, communication flag and boundary table (moved here from main during
+ * refactoring).
  */
 
 #ifndef BLOCK_STRUCT_H

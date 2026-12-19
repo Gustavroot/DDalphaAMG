@@ -19,6 +19,11 @@
  * 
  */
 
+/**
+ * @file
+ * Wrappers of the LAPACK routines used by the coarsest-level solvers (declarations).
+ */
+
 #ifndef LAPACKWRAP_PRECISION_HEADER
   #define LAPACKWRAP_PRECISION_HEADER
 

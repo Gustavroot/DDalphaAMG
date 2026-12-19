@@ -1,3 +1,8 @@
+/**
+ * @file
+ * Memory allocation macros (MALLOC, FREE, PUBLIC_MALLOC, MALLOC_HUGEPAGES, ...) with memory accounting in
+ * g.cur_storage / g.max_storage.
+ */
 #ifndef ALLOC_CONTROL_H
 #define ALLOC_CONTROL_H
 

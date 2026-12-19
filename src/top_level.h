@@ -19,6 +19,11 @@
  * 
  */
 
+/**
+ * @file
+ * Top level of the solver (declarations).
+ */
+
 #ifndef TOP_LEVEL_HEADER
   #define TOP_LEVEL_HEADER
   

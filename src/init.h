@@ -19,6 +19,11 @@
  * 
  */
 
+/**
+ * @file
+ * Initialization of the method (declarations).
+ */
+
 #ifndef INIT_HEADER
   #define INIT_HEADER
 

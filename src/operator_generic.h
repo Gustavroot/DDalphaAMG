@@ -19,6 +19,11 @@
  *
  */
 
+/**
+ * @file
+ * Operator structures on the CPU (declarations).
+ */
+
 #ifndef OPERATOR_PRECISION_HEADER
 #define OPERATOR_PRECISION_HEADER
 #include "algorithm_structs_PRECISION.h"

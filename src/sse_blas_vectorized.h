@@ -19,6 +19,11 @@
  * 
  */
 
+/**
+ * @file
+ * SSE kernels of the vectorized BLAS-like operations of the coarse operator.
+ */
+
 #ifndef SSE_BLAS_VECTORIZED_H
 #define SSE_BLAS_VECTORIZED_H
 #ifdef SSE

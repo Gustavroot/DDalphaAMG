@@ -19,6 +19,11 @@
  * 
  */
 
+/**
+ * @file
+ * SSE kernels of the Gram-Schmidt orthonormalization on the aggregates.
+ */
+
 #ifndef LINALG_SSE_H
 #define LINALG_SSE_H
 #ifdef SSE

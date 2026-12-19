@@ -19,6 +19,12 @@
  * 
  */
 
+/**
+ * @file
+ * Lattice data layout: odd-even tables, lexicographic and site indices (declarations and inline index
+ * functions).
+ */
+
 #ifndef DATA_LAYOUT_HEADER
   #define DATA_LAYOUT_HEADER
   

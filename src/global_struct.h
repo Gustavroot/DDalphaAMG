@@ -1,3 +1,7 @@
+/**
+ * @file
+ * Global structure: parameters of the method, finest-level operators, outer solvers, timings and counters.
+ */
 #ifndef GLOBAL_STRUCT_H
 #define GLOBAL_STRUCT_H
 

@@ -19,6 +19,11 @@
  * 
  */
 
+/**
+ * @file
+ * Headers included before the definition of the structures.
+ */
+
 #ifndef MAIN_PRE_DEF_PRECISION_HEADER
 #define MAIN_PRE_DEF_PRECISION_HEADER
 
