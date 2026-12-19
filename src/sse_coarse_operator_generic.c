@@ -19,6 +19,12 @@
  * 
  */
 
+/**
+ * @file
+ * Coarse operator in the vectorized (SIMD) layout: setup from the interpolation, copies to the vectorized
+ * layout, and application (CPU or GPU).
+ */
+
 #include "main.h"
 #include "profiling.h"
 #include "proxies/interpolation_proxy_PRECISION.h"
@@ -32,6 +38,14 @@
 static void coarse_operator_gpu_test_PRECISION( operator_PRECISION_struct *op, level_struct *l );
 #endif
 
+/**
+ * Computes the coarse operator of the next level from the vectorized interpolation operator (one aggregate
+ * per thread), then copies it to the vectorized layout.
+ *
+ * @param operator interpolation operator in the vectorized layout
+ * @param l level
+ * @param threading thread information
+ */
 void coarse_operator_PRECISION_setup_vectorized( complex_PRECISION *operator, level_struct *l, struct Thread *threading ) {
   // the interpolation operator is final here (after Gram-Schmidt): CPU: nothing; GPU: copy to the device
   interpolation_PRECISION_op_to_device( l, threading );
@@ -237,6 +251,14 @@ void coarse_operator_PRECISION_setup_vectorized( complex_PRECISION *operator, le
 }
 
 #ifdef VECTORIZE_COARSE_OPERATOR_PRECISION
+/**
+ * Copies the couplings of op into the vectorized layout (D_vectorized, D_transformed_vectorized,
+ * clover_vectorized), allocated at the first call, including the ghost links of the negative boundary.
+ *
+ * @param op operator
+ * @param l level
+ * @param threading thread information
+ */
 void coarse_operator_PRECISION_set_couplings( operator_PRECISION_struct *op, level_struct *l, struct Thread *threading ) {
 
   int n = l->num_inner_lattice_sites;
@@ -312,6 +334,17 @@ void coarse_operator_PRECISION_set_couplings( operator_PRECISION_struct *op, lev
 #endif
 
 
+/**
+ * Self-coupling contributions of n_rhs interpolation vectors at one site, accumulated in tmp.
+ *
+ * @param spin_0_1 operator applied to the spin 0, 1 part of the interpolation vectors
+ * @param spin_2_3 operator applied to the spin 2, 3 part of the interpolation vectors
+ * @param V interpolation vectors
+ * @param l level
+ * @param site index of the site
+ * @param n_rhs number of interpolation vectors
+ * @param tmp accumulated contributions
+ */
 void set_coarse_self_coupling_PRECISION_vectorized( complex_PRECISION *spin_0_1, complex_PRECISION *spin_2_3,
     complex_PRECISION *V, level_struct *l, int site, const int n_rhs, complex_PRECISION *tmp ) {
 
@@ -319,6 +352,14 @@ void set_coarse_self_coupling_PRECISION_vectorized( complex_PRECISION *spin_0_1,
 }
 
 
+/**
+ * Adds the accumulated self-coupling contributions (tmp) of an aggregate to the coarse clover term.
+ *
+ * @param l level
+ * @param site index of the site
+ * @param n_rhs number of interpolation vectors
+ * @param tmp accumulated contributions
+ */
 void set_coarse_self_coupling_PRECISION_vectorized_finalize( level_struct *l, int site, const int n_rhs, complex_PRECISION *tmp ) {
 
   int k, k1, k2, num_aggregates = l->is_PRECISION.num_agg,
@@ -370,6 +411,19 @@ void set_coarse_self_coupling_PRECISION_vectorized_finalize( level_struct *l, in
 }
 
 
+/**
+ * Neighbor-coupling contributions in direction mu of n_rhs interpolation vectors at one site, accumulated in
+ * tmp.
+ *
+ * @param spin_0_1 operator applied to the spin 0, 1 part of the interpolation vectors
+ * @param spin_2_3 operator applied to the spin 2, 3 part of the interpolation vectors
+ * @param V interpolation vectors
+ * @param mu direction (0..3)
+ * @param l level
+ * @param site index of the site
+ * @param n_rhs number of interpolation vectors
+ * @param tmp accumulated contributions
+ */
 void set_coarse_neighbor_coupling_PRECISION_vectorized( complex_PRECISION *spin_0_1, complex_PRECISION *spin_2_3, 
                                                         complex_PRECISION *V, const int mu, level_struct *l, int site,
                                                         const int n_rhs, complex_PRECISION *tmp ) {
@@ -378,6 +432,15 @@ void set_coarse_neighbor_coupling_PRECISION_vectorized( complex_PRECISION *spin_
 }
 
 
+/**
+ * Adds the accumulated neighbor-coupling contributions (tmp) in direction mu to the coarse operator.
+ *
+ * @param mu direction (0..3)
+ * @param l level
+ * @param site index of the site
+ * @param n_rhs number of interpolation vectors
+ * @param tmp accumulated contributions
+ */
 void set_coarse_neighbor_coupling_PRECISION_vectorized_finalize( const int mu, level_struct *l, int site,
                                                                  const int n_rhs, complex_PRECISION *tmp ) {
 
@@ -430,6 +493,15 @@ void set_coarse_neighbor_coupling_PRECISION_vectorized_finalize( const int mu, l
 }
 
 
+/**
+ * Copies the coarse links D into the vectorized layout: column wise, not split into A, B, C, D, each column
+ * padded to a 64-byte boundary.
+ *
+ * @param D coarse links
+ * @param D_vectorized output: links in the vectorized layout
+ * @param num_aggregates number of aggregates
+ * @param num_eig_vect number of test vectors
+ */
 void copy_coarse_operator_to_vectorized_layout_PRECISION( config_PRECISION D,                                              
                                                           OPERATOR_TYPE_PRECISION *D_vectorized, 
                                                           int num_aggregates, int num_eig_vect) {
@@ -500,6 +572,15 @@ void copy_coarse_operator_to_vectorized_layout_PRECISION( config_PRECISION D,
 }
 
 
+/**
+ * Copies the coarse links D into the transformed vectorized layout (transposed, used for the hopping in the
+ * negative directions).
+ *
+ * @param D coarse links
+ * @param D_vectorized output: links in the vectorized layout
+ * @param num_aggregates number of aggregates
+ * @param num_eig_vect number of test vectors
+ */
 void copy_coarse_operator_to_transformed_vectorized_layout_PRECISION(config_PRECISION D,
                                                                      OPERATOR_TYPE_PRECISION *D_vectorized,
                                                                      int num_aggregates, int num_eig_vect) {
@@ -571,6 +652,14 @@ void copy_coarse_operator_to_transformed_vectorized_layout_PRECISION(config_PREC
 }
 
 
+/**
+ * Copies the coarse self couplings into the vectorized layout (full matrix, column wise, padded columns).
+ *
+ * @param clover coarse self couplings
+ * @param clover_vectorized output: self couplings in the vectorized layout
+ * @param num_aggregates number of aggregates
+ * @param num_eig_vect number of test vectors
+ */
 void copy_coarse_operator_clover_to_vectorized_layout_PRECISION(config_PRECISION clover,
                                                                 OPERATOR_TYPE_PRECISION *clover_vectorized,
                                                                 int num_aggregates, int num_eig_vect) {
@@ -662,6 +751,18 @@ void copy_coarse_operator_clover_to_vectorized_layout_PRECISION(config_PRECISION
 }
 
 
+/**
+ * Spinwise application of the fine operator at one site within its aggregate (self coupling and the
+ * neighbors inside the aggregate), vectorized setup.
+ *
+ * @param eta1 output: spin 0, 1 part
+ * @param eta2 output: spin 2, 3 part
+ * @param phi input vector
+ * @param s Schwarz structure
+ * @param l level
+ * @param site index of the site
+ * @param direction_flags neighbors inside the aggregate, per direction
+ */
 void coarse_aggregate_self_couplings_PRECISION_vectorized( complex_PRECISION *eta1, complex_PRECISION *eta2, 
                                                            complex_PRECISION *phi, schwarz_PRECISION_struct *s,
                                                            level_struct *l, int site, int *direction_flags ) {
@@ -703,6 +804,18 @@ void coarse_aggregate_self_couplings_PRECISION_vectorized( complex_PRECISION *et
 }
 
 
+/**
+ * Spinwise application of the coupling of one site with its neighbor across the aggregate boundary in
+ * direction mu, vectorized setup.
+ *
+ * @param eta1 output: spin 0, 1 part
+ * @param eta2 output: spin 2, 3 part
+ * @param phi input vector
+ * @param mu direction (0..3)
+ * @param s Schwarz structure
+ * @param l level
+ * @param site index of the site
+ */
 void coarse_aggregate_neighbor_couplings_PRECISION_vectorized( complex_PRECISION *eta1, complex_PRECISION *eta2, 
                                                                complex_PRECISION *phi, const int mu,
                                                                schwarz_PRECISION_struct *s, level_struct *l, int site ) {
@@ -729,6 +842,16 @@ void coarse_aggregate_neighbor_couplings_PRECISION_vectorized( complex_PRECISION
 }
 
 
+/**
+ * Spinwise application of the coarse self coupling of one site to several vectors.
+ *
+ * @param eta1 output: spin 0, 1 part
+ * @param eta2 output: spin 2, 3 part
+ * @param phi input vector
+ * @param clover coarse self couplings
+ * @param elements number of vectors
+ * @param l level
+ */
 void coarse_spinwise_site_self_couplings_PRECISION_vectorized(
     complex_PRECISION *eta1, complex_PRECISION *eta2,
     complex_PRECISION *phi, config_PRECISION clover, int elements, level_struct *l ) {
@@ -737,6 +860,16 @@ void coarse_spinwise_site_self_couplings_PRECISION_vectorized(
 }
 
 #ifdef VECTORIZE_COARSE_OPERATOR_PRECISION
+/**
+ * Applies the coarse operator restricted to a Schwarz block starting at entry start (vectorized).
+ *
+ * @param eta output vector
+ * @param phi input vector
+ * @param start first index
+ * @param s Schwarz structure
+ * @param l level
+ * @param threading thread information
+ */
 void coarse_block_operator_PRECISION( vector_PRECISION eta, vector_PRECISION phi, int start, schwarz_PRECISION_struct *s, 
                                       level_struct *l, struct Thread *threading ) {
   
@@ -772,6 +905,15 @@ void coarse_block_operator_PRECISION( vector_PRECISION eta, vector_PRECISION phi
 #endif
 
 #ifdef VECTORIZE_COARSE_OPERATOR_PRECISION
+/**
+ * eta = D_c phi with the coarse operator op (on the GPU for the coarse levels that run there).
+ *
+ * @param eta output vector
+ * @param phi input vector
+ * @param op operator
+ * @param l level
+ * @param threading thread information
+ */
 void apply_coarse_operator_PRECISION( vector_PRECISION eta, vector_PRECISION phi, operator_PRECISION_struct *op,
                                       level_struct *l, struct Thread *threading ) {
 #ifdef CUDA_OPT
@@ -787,6 +929,15 @@ void apply_coarse_operator_PRECISION( vector_PRECISION eta, vector_PRECISION phi
 }
 
 
+/**
+ * eta = D_c phi with the coarse operator op, CPU version (self couplings, hopping terms and communication).
+ *
+ * @param eta output vector
+ * @param phi input vector
+ * @param op operator
+ * @param l level
+ * @param threading thread information
+ */
 void apply_coarse_operator_PRECISION_cpu( vector_PRECISION eta, vector_PRECISION phi, operator_PRECISION_struct *op,
                                           level_struct *l, struct Thread *threading ) {
 #endif
@@ -819,7 +970,12 @@ void apply_coarse_operator_PRECISION_cpu( vector_PRECISION eta, vector_PRECISION
 
 
 #ifdef CUDA_OPT
-// unit test at setup: coarse operator on the GPU against the CPU code, on a random vector
+/**
+ * unit test at setup: coarse operator on the GPU against the CPU code, on a random vector
+ *
+ * @param op operator
+ * @param l level
+ */
 static void coarse_operator_gpu_test_PRECISION( operator_PRECISION_struct *op, level_struct *l ) {
 
   vector_PRECISION x = NULL, y_cpu = NULL, y_gpu = NULL;

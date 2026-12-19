@@ -18,6 +18,12 @@
  * along with the DDalphaAMG solver library. If not, see http://www.gnu.org/licenses/.
  * 
  */
+
+/**
+ * @file
+ * Odd-even preconditioning of the finest level: clover blocks (Cholesky), Schur complement, odd-even solve,
+ * layout translations, and the block odd-even solver of the Schwarz smoother.
+ */
  
 #include "main.h"
 #include "proxies/dirac_proxy_float.h"
@@ -31,6 +37,13 @@
 
 #include "operator.h"
 
+/**
+ * Performs a Cholesky decomposition for a self-coupling term: input = [ A 0 ; 0 B ], A = A^*, B = B^* (the
+ * two 6x6 spin blocks of the clover term), output = the Cholesky factors.
+ *
+ * @param output output: the Cholesky factors
+ * @param input clover term of one site
+ */
 void selfcoupling_cholesky_decomposition_PRECISION( const config_PRECISION output, config_double input ) {
   
 /*********************************************************************************
@@ -87,6 +100,13 @@ void selfcoupling_cholesky_decomposition_PRECISION( const config_PRECISION outpu
 }
 
 
+/**
+ * Solves L (L^H) x = b for x, i.e., the clover coupling for a single lattice site.
+ *
+ * @param x output: the solution
+ * @param b right-hand side
+ * @param L Cholesky factor of the clover blocks of one site
+ */
 static inline void perform_fwd_bwd_subs_PRECISION( vector_PRECISION x, vector_PRECISION b, config_PRECISION L ) {
 
 /*********************************************************************************
@@ -124,6 +144,13 @@ static inline void perform_fwd_bwd_subs_PRECISION( vector_PRECISION x, vector_PR
 }
 
 
+/**
+ * Applies the clover coupling term to a vector, by multiplying L^H and then L (y = L L^H x).
+ *
+ * @param y output vector
+ * @param x input vector
+ * @param L Cholesky factor of the clover blocks of one site
+ */
 static inline void LLH_multiply_PRECISION( vector_PRECISION y, vector_PRECISION x, config_PRECISION L ) {
 
 /*********************************************************************************
@@ -160,6 +187,16 @@ static inline void LLH_multiply_PRECISION( vector_PRECISION y, vector_PRECISION 
 }
 
 
+/**
+ * Applies the even-even block of the odd-even decomposition to a vector (sites start..end-1).
+ *
+ * @param y output vector
+ * @param x input vector
+ * @param op operator
+ * @param l level
+ * @param start first index
+ * @param end index after the last
+ */
 void diag_ee_PRECISION( vector_PRECISION y, vector_PRECISION x, operator_PRECISION_struct *op, 
                         level_struct *l, int start, int end ) {
 
@@ -197,7 +234,15 @@ void diag_ee_PRECISION( vector_PRECISION y, vector_PRECISION x, operator_PRECISI
 
 }
 
-// for debugging only
+/**
+ * (For debugging only.) Applies the inverse of the even-even block.
+ *
+ * @param y output vector
+ * @param x input vector
+ * @param op operator
+ * @param l level
+ * @param threading thread information
+ */
 void diag_ee_inv_PRECISION( vector_PRECISION y, vector_PRECISION x, operator_PRECISION_struct *op,
                             level_struct *l, struct Thread *threading ) {
 
@@ -220,7 +265,15 @@ void diag_ee_inv_PRECISION( vector_PRECISION y, vector_PRECISION x, operator_PRE
   END_UNTHREADED_FUNCTION(threading)
 }
 
-// for debugging only
+/**
+ * (For debugging only.) Applies the odd-odd block of the odd-even decomposition to a vector.
+ *
+ * @param y output vector
+ * @param x input vector
+ * @param op operator
+ * @param l level
+ * @param threading thread information
+ */
 void diag_oo_PRECISION( vector_PRECISION y, vector_PRECISION x, operator_PRECISION_struct *op,
     level_struct *l, struct Thread *threading ) {
 
@@ -253,6 +306,16 @@ void diag_oo_PRECISION( vector_PRECISION y, vector_PRECISION x, operator_PRECISI
 }
 
 
+/**
+ * Applies the inverse of the odd-odd block (inverse clover blocks of the odd sites start..end-1).
+ *
+ * @param y output vector
+ * @param x input vector
+ * @param op operator
+ * @param l level
+ * @param start first index
+ * @param end index after the last
+ */
 void diag_oo_inv_PRECISION( vector_PRECISION y, vector_PRECISION x, operator_PRECISION_struct *op,
                             level_struct *l, int start, int end ) {
 
@@ -284,6 +347,13 @@ void diag_oo_inv_PRECISION( vector_PRECISION y, vector_PRECISION x, operator_PRE
 }
 
 
+/**
+ * Reorder data layouts and index tables to allow for odd-even preconditioning: odd-even operator from in
+ * (Cholesky factors of the clover blocks, hopping terms, neighbor tables, communication).
+ *
+ * @param in input operator (double precision)
+ * @param l level
+ */
 void oddeven_setup_PRECISION( operator_double_struct *in, level_struct *l ) {
 
 /*********************************************************************************
@@ -486,6 +556,11 @@ void oddeven_setup_PRECISION( operator_double_struct *in, level_struct *l ) {
 }
 
 
+/**
+ * Frees the odd-even structures of the finest level.
+ *
+ * @param l level
+ */
 void oddeven_free_PRECISION( level_struct *l ) {
   
   int mu, nu, nc_size = 9, lu_dec_size = 42,
@@ -539,6 +614,14 @@ void oddeven_free_PRECISION( level_struct *l ) {
 }
 
 
+/**
+ * Translates a vector from an odd-even PRECISION layout to a serial double-precision layout.
+ *
+ * @param out output vector
+ * @param in input vector
+ * @param l level
+ * @param threading thread information
+ */
 void oddeven_to_serial_PRECISION( vector_double out, vector_PRECISION in, level_struct *l, struct Thread *threading ) {
 
 /*********************************************************************************
@@ -565,6 +648,14 @@ void oddeven_to_serial_PRECISION( vector_double out, vector_PRECISION in, level_
 }
 
 
+/**
+ * Translates a vector from a serial double-precision layout to an odd-even PRECISION layout.
+ *
+ * @param out output vector
+ * @param in input vector
+ * @param l level
+ * @param threading thread information
+ */
 void serial_to_oddeven_PRECISION( vector_PRECISION out, vector_double in, level_struct *l, struct Thread *threading ) {
 
 /*********************************************************************************
@@ -591,6 +682,14 @@ void serial_to_oddeven_PRECISION( vector_PRECISION out, vector_double in, level_
 }
 
 
+/**
+ * Translates a vector from the odd-even layout to the Schwarz block layout.
+ *
+ * @param out output vector
+ * @param in input vector
+ * @param l level
+ * @param threading thread information
+ */
 void oddeven_to_block_PRECISION( vector_PRECISION out, vector_PRECISION in, level_struct *l, struct Thread *threading ) {
 
   int i, j, k, m,
@@ -613,6 +712,14 @@ void oddeven_to_block_PRECISION( vector_PRECISION out, vector_PRECISION in, leve
 }
 
 
+/**
+ * Translates a vector from the Schwarz block layout to the odd-even layout.
+ *
+ * @param out output vector
+ * @param in input vector
+ * @param l level
+ * @param threading thread information
+ */
 void block_to_oddeven_PRECISION( vector_PRECISION out, vector_PRECISION in, level_struct *l, struct Thread *threading ) {
 
   int i, j, k, m,
@@ -635,6 +742,17 @@ void block_to_oddeven_PRECISION( vector_PRECISION out, vector_PRECISION in, leve
 }
 
 #if defined(GMRES_ON_GPUS) || !defined(OPTIMIZED_NEIGHBOR_COUPLING_PRECISION)
+/**
+ * eta += the hopping terms of the odd-even operator applied to phi, for the sites given by amount
+ * (_EVEN_SITES: D_eo, _ODD_SITES: D_oe, _FULL_SYSTEM: both).
+ *
+ * @param eta output vector, updated
+ * @param phi input vector
+ * @param op operator
+ * @param amount _FULL_SYSTEM, _EVEN_SITES or _ODD_SITES
+ * @param l level
+ * @param threading thread information
+ */
 void hopping_term_PRECISION( vector_PRECISION eta, vector_PRECISION phi, operator_PRECISION_struct *op,
                              const int amount, level_struct *l, struct Thread *threading ) {
 
@@ -755,6 +873,15 @@ void hopping_term_PRECISION( vector_PRECISION eta, vector_PRECISION phi, operato
 }
 #endif
 
+/**
+ * Applies the Schur complement to a vector: out = (D_ee - D_eo D_oo^-1 D_oe) in on the even sites (CPU).
+ *
+ * @param out output vector
+ * @param in input vector
+ * @param op operator
+ * @param l level
+ * @param threading thread information
+ */
 void apply_schur_complement_PRECISION_cpu( vector_PRECISION out, vector_PRECISION in, operator_PRECISION_struct *op,
     level_struct *l, struct Thread *threading ) {
 
@@ -797,6 +924,15 @@ void apply_schur_complement_PRECISION_cpu( vector_PRECISION out, vector_PRECISIO
   vector_PRECISION_minus( out, out, tmp[0], start_even, end_even, l );
 }
 
+/**
+ * Solves D x = b with odd-even preconditioning: the Schur complement system on the even sites with GMRES
+ * (p), then the odd sites by back substitution (CPU).
+ *
+ * @param p solver structure
+ * @param op operator
+ * @param l level
+ * @param threading thread information
+ */
 void solve_oddeven_PRECISION_cpu( gmres_PRECISION_struct *p, operator_PRECISION_struct *op, level_struct *l, struct Thread *threading ) {
   
   // start and end indices for vector functions depending on thread
@@ -854,6 +990,15 @@ void solve_oddeven_PRECISION_cpu( gmres_PRECISION_struct *p, operator_PRECISION_
 }
 
 
+/**
+ * eta = gamma5 phi on start..end-1.
+ *
+ * @param eta output vector
+ * @param phi input vector
+ * @param start first index
+ * @param end index after the last
+ * @param l level
+ */
 void g5_PRECISION( vector_PRECISION eta, vector_PRECISION phi, int start, int end, level_struct *l ) {
   if ( eta != phi ) { 
     vector_PRECISION eta_end = eta + end;
@@ -875,6 +1020,15 @@ void g5_PRECISION( vector_PRECISION eta, vector_PRECISION phi, int start, int en
 }
 
 
+/**
+ * eta = -gamma5 phi on start..end-1.
+ *
+ * @param eta output vector
+ * @param phi input vector
+ * @param start first index
+ * @param end index after the last
+ * @param l level
+ */
 void minus_g5_PRECISION( vector_PRECISION eta, vector_PRECISION phi, int start, int end, level_struct *l ) {
   if ( eta != phi ) { 
     vector_PRECISION eta_end = eta + end;
@@ -896,6 +1050,15 @@ void minus_g5_PRECISION( vector_PRECISION eta, vector_PRECISION phi, int start, 
 }
 
 
+/**
+ * Applies gamma5 times the Schur complement to a vector.
+ *
+ * @param out output vector
+ * @param in input vector
+ * @param op operator
+ * @param l level
+ * @param threading thread information
+ */
 void g5D_apply_schur_complement_PRECISION( vector_PRECISION out, vector_PRECISION in, operator_PRECISION_struct *op, level_struct *l, struct Thread *threading ) {
 
 /*********************************************************************************
@@ -937,6 +1100,14 @@ void g5D_apply_schur_complement_PRECISION( vector_PRECISION out, vector_PRECISIO
 }
 
 
+/**
+ * Odd-even solve for the gamma5 D formulation.
+ *
+ * @param p solver structure
+ * @param op operator
+ * @param l level
+ * @param threading thread information
+ */
 void g5D_solve_oddeven_PRECISION( gmres_PRECISION_struct *p, operator_PRECISION_struct *op, level_struct *l, struct Thread *threading ) {
   
   int start_even, end_even, start_odd, end_odd;
@@ -987,6 +1158,13 @@ void g5D_solve_oddeven_PRECISION( gmres_PRECISION_struct *p, operator_PRECISION_
 // ----- block odd even -----------------------------------------------------------
 
 #ifndef OPTIMIZED_SELF_COUPLING_PRECISION
+/**
+ * Odd-even setup of the Schwarz blocks: Cholesky factors of the odd clover blocks (oe_clover) and the
+ * odd-even index tables of the blocks.
+ *
+ * @param op operator
+ * @param l level
+ */
 void schwarz_PRECISION_oddeven_setup( operator_PRECISION_struct *op, level_struct *l ) {
   
   config_PRECISION clover_pt = op->clover, oe_clover_pt = op->oe_clover;
@@ -1044,6 +1222,16 @@ void schwarz_PRECISION_oddeven_setup( operator_PRECISION_struct *op, level_struc
 #endif
 
 #ifndef OPTIMIZED_SELF_COUPLING_PRECISION
+/**
+ * eta = the even-even diagonal blocks applied to phi, within a Schwarz block starting at entry start.
+ *
+ * @param eta output vector
+ * @param phi input vector
+ * @param start first index
+ * @param s Schwarz structure
+ * @param l level
+ * @param threading thread information
+ */
 void block_diag_ee_PRECISION( vector_PRECISION eta, vector_PRECISION phi,
     int start, schwarz_PRECISION_struct *s, level_struct *l, struct Thread *threading ) {
   
@@ -1067,6 +1255,16 @@ void block_diag_ee_PRECISION( vector_PRECISION eta, vector_PRECISION phi,
 #endif
 
 #ifndef OPTIMIZED_SELF_COUPLING_PRECISION
+/**
+ * eta = the odd-odd diagonal blocks applied to phi, within a Schwarz block.
+ *
+ * @param eta output vector
+ * @param phi input vector
+ * @param start first index
+ * @param s Schwarz structure
+ * @param l level
+ * @param threading thread information
+ */
 void block_diag_oo_PRECISION( vector_PRECISION eta, vector_PRECISION phi,
     int start, schwarz_PRECISION_struct *s, level_struct *l, struct Thread *threading ) {
   
@@ -1093,6 +1291,16 @@ void block_diag_oo_PRECISION( vector_PRECISION eta, vector_PRECISION phi,
 #endif
 
 #ifndef OPTIMIZED_SELF_COUPLING_PRECISION
+/**
+ * eta = the inverse odd-odd diagonal blocks applied to phi, within a Schwarz block.
+ *
+ * @param eta output vector
+ * @param phi input vector
+ * @param start first index
+ * @param s Schwarz structure
+ * @param l level
+ * @param threading thread information
+ */
 void block_diag_oo_inv_PRECISION( vector_PRECISION eta, vector_PRECISION phi,
     int start, schwarz_PRECISION_struct *s, level_struct *l, struct Thread *threading ) {
 
@@ -1120,6 +1328,17 @@ void block_diag_oo_inv_PRECISION( vector_PRECISION eta, vector_PRECISION phi,
 
 
 #ifndef OPTIMIZED_NEIGHBOR_COUPLING_PRECISION
+/**
+ * eta += the hopping terms within a Schwarz block, for the sites given by amount.
+ *
+ * @param eta output vector, updated
+ * @param phi input vector
+ * @param start first index
+ * @param amount _FULL_SYSTEM, _EVEN_SITES or _ODD_SITES
+ * @param s Schwarz structure
+ * @param l level
+ * @param threading thread information
+ */
 void block_hopping_term_PRECISION( vector_PRECISION eta, vector_PRECISION phi,
     int start, int amount, schwarz_PRECISION_struct *s, level_struct *l, struct Thread *threading ) {
   
@@ -1255,6 +1474,17 @@ void block_hopping_term_PRECISION( vector_PRECISION eta, vector_PRECISION phi,
 #endif
 
 #ifndef OPTIMIZED_NEIGHBOR_COUPLING_PRECISION
+/**
+ * eta -= the hopping terms within a Schwarz block, for the sites given by amount.
+ *
+ * @param eta output vector, updated
+ * @param phi input vector
+ * @param start first index
+ * @param amount _FULL_SYSTEM, _EVEN_SITES or _ODD_SITES
+ * @param s Schwarz structure
+ * @param l level
+ * @param threading thread information
+ */
 void block_n_hopping_term_PRECISION( vector_PRECISION eta, vector_PRECISION phi,
     int start, int amount, schwarz_PRECISION_struct *s, level_struct *l, struct Thread *threading ) {
 
@@ -1386,6 +1616,16 @@ void block_n_hopping_term_PRECISION( vector_PRECISION eta, vector_PRECISION phi,
 }
 #endif
 
+/**
+ * out = the Schur complement of a Schwarz block applied to in (even sites).
+ *
+ * @param out output vector
+ * @param in input vector
+ * @param start first index
+ * @param s Schwarz structure
+ * @param l level
+ * @param threading thread information
+ */
 void apply_block_schur_complement_PRECISION( vector_PRECISION out, vector_PRECISION in, int start,
     schwarz_PRECISION_struct *s, level_struct *l, struct Thread *threading ) {
 
@@ -1402,6 +1642,18 @@ void apply_block_schur_complement_PRECISION( vector_PRECISION out, vector_PRECIS
 }
 
 
+/**
+ * Odd-even block solve of the Schwarz smoother: Schur complement of the block solved with minimal residual
+ * iterations, odd sites by back substitution; updates phi, latest_iter and the residual r.
+ *
+ * @param phi block solution, updated
+ * @param r block residual, updated
+ * @param latest_iter output: the last correction
+ * @param start first index
+ * @param s Schwarz structure
+ * @param l level
+ * @param threading thread information
+ */
 void block_solve_oddeven_PRECISION( vector_PRECISION phi, vector_PRECISION r, vector_PRECISION latest_iter,
     int start, schwarz_PRECISION_struct *s, level_struct *l, struct Thread *threading ) {
   
@@ -1433,6 +1685,12 @@ void block_solve_oddeven_PRECISION( vector_PRECISION phi, vector_PRECISION r, ve
 }
 
 
+/**
+ * Test routine: checks the block odd-even operators against the block operator (prints the errors).
+ *
+ * @param l level
+ * @param threading thread information
+ */
 void block_oddeven_PRECISION_test( level_struct *l, struct Thread *threading ) {
 #if !defined( OPTIMIZED_NEIGHBOR_COUPLING_PRECISION ) && !defined( OPTIMIZED_SELF_COUPLING_PRECISION ) 
   START_UNTHREADED_FUNCTION(threading)
@@ -1488,6 +1746,12 @@ void block_oddeven_PRECISION_test( level_struct *l, struct Thread *threading ) {
 }
 
 
+/**
+ * Test routine: checks the odd-even layout (D in odd-even structure against the serial D) and the odd-even
+ * solve.
+ *
+ * @param l level
+ */
 void oddeven_PRECISION_test( level_struct *l ) {
 
 /*********************************************************************************

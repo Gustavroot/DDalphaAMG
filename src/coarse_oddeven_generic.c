@@ -19,6 +19,13 @@
  * 
  */
 
+/**
+ * @file
+ * Odd-even preconditioning of the coarse levels: LU decomposition of the self couplings, Schur complement,
+ * odd-even GMRES smoother (CPU or GPU), and the half-precision couplings of the CPU smoother
+ * (-DHALF_COARSE_OPERATORS, -DHALF_COARSE_ARITHMETIC).
+ */
+
 #include "main.h"
 #include "profiling.h"
 #include "proxies/data_layout_proxy_PRECISION.h"
@@ -66,11 +73,26 @@ static void coarse_oddeven_gpu_test_PRECISION( level_struct *l );
 #include <arm_neon.h>
 #endif
 
+/**
+ * Leading dimension of the half-precision copies: the number of variables per site padded to a multiple of
+ * SIMD_LENGTH_PRECISION.
+ *
+ * @param l level
+ * @return the leading dimension
+ */
 static inline int coarse_half_lda_PRECISION( level_struct *l ) {
   return SIMD_LENGTH_PRECISION*((l->num_lattice_site_var+SIMD_LENGTH_PRECISION-1)/SIMD_LENGTH_PRECISION);
 }
 
-// half-precision copy of num_mat matrices of size msize (vectorized layout), one scale per matrix
+/**
+ * half-precision copy of num_mat matrices of size msize (vectorized layout), one scale per matrix
+ *
+ * @param h output: half-precision matrices
+ * @param scale output: one scale per matrix
+ * @param f float matrices
+ * @param num_mat number of matrices
+ * @param msize size of a matrix (reals)
+ */
 static void coarse_half_convert_PRECISION( _Float16 *h, float *scale, const OPERATOR_TYPE_PRECISION *f,
                                            size_t num_mat, size_t msize ) {
   for ( size_t m=0; m<num_mat; m++ ) {
@@ -86,6 +108,12 @@ static void coarse_half_convert_PRECISION( _Float16 *h, float *scale, const OPER
   }
 }
 
+/**
+ * Frees the half-precision copies of the couplings of op.
+ *
+ * @param op operator
+ * @param l level
+ */
 static void coarse_half_free_PRECISION( operator_PRECISION_struct *op, level_struct *l ) {
   size_t n = l->num_inner_lattice_sites, msize = (size_t)2*l->num_lattice_site_var*coarse_half_lda_PRECISION( l );
   if ( op->cpu_half_D != NULL ) {
@@ -99,8 +127,14 @@ static void coarse_half_free_PRECISION( operator_PRECISION_struct *op, level_str
   op->cpu_half_valid = 0;
 }
 
-// start of the odd-even smoother of a coarse level: switch to the half-precision couplings (building them if
-// needed) when allowed; all threads call it
+/**
+ * start of the odd-even smoother of a coarse level: switch to the half-precision couplings (building them if
+ * needed) when allowed; all threads call it
+ *
+ * @param op operator
+ * @param l level
+ * @param threading thread information
+ */
 static void coarse_half_begin_PRECISION( operator_PRECISION_struct *op, level_struct *l, struct Thread *threading ) {
   START_LOCKED_MASTER(threading)
   op->cpu_half_active = 0;
@@ -126,6 +160,12 @@ static void coarse_half_begin_PRECISION( operator_PRECISION_struct *op, level_st
   END_LOCKED_MASTER(threading)
 }
 
+/**
+ * End of the odd-even smoother of a coarse level: back to the float couplings; all threads call it.
+ *
+ * @param op operator
+ * @param threading thread information
+ */
 static void coarse_half_end_PRECISION( operator_PRECISION_struct *op, struct Thread *threading ) {
   START_LOCKED_MASTER(threading)
   op->cpu_half_active = 0;
@@ -133,7 +173,15 @@ static void coarse_half_end_PRECISION( operator_PRECISION_struct *op, struct Thr
 }
 
 #ifdef HALF_COARSE_ARITHMETIC
-// C (interleaved re/im, rows i0..i0+3) += f * (cr, ci)
+/**
+ * C (interleaved re/im, rows i0..i0+3) += f * (cr, ci)
+ *
+ * @param C output vector (interleaved re/im), updated
+ * @param i0 first row
+ * @param cr real parts of the four rows
+ * @param ci imaginary parts of the four rows
+ * @param f factor
+ */
 static inline void coarse_half_mv_store4_PRECISION( float *C, int i0, float32x4_t cr, float32x4_t ci, float f ) {
   float32x4x2_t c = vld2q_f32( C + 2*i0 );
   c.val[0] = vfmaq_n_f32( c.val[0], cr, f );
@@ -141,9 +189,19 @@ static inline void coarse_half_mv_store4_PRECISION( float *C, int i0, float32x4_
   vst2q_f32( C + 2*i0, c );
 }
 
-// C = C + sign * (scale * A) B in half-precision arithmetic (-DHALF_COARSE_ARITHMETIC): B scaled to [-1,1]
-// and converted to half precision, products accumulated in half precision on blocks of 16 rows; the rows
-// beyond the last block (n not a multiple of 16) in single precision with the same half-precision B
+/**
+ * C = C + sign * (scale * A) B in half-precision arithmetic (-DHALF_COARSE_ARITHMETIC): B scaled to [-1,1]
+ * and converted to half precision, products accumulated in half precision on blocks of 16 rows; the rows
+ * beyond the last block (n not a multiple of 16) in single precision with the same half-precision B
+ *
+ * @param n number of entries
+ * @param A half-precision matrix (column major)
+ * @param lda leading dimension of A
+ * @param scale scale of A
+ * @param sign sign of the term (+1 or -1)
+ * @param B input vector (interleaved re/im)
+ * @param C output vector (interleaved re/im), updated
+ */
 static inline void coarse_half_mv_PRECISION( const int n, const _Float16 *A, const int lda, const float scale,
                                              const float sign, const float *B, float *C ) {
   const float16_t *Ah = (const float16_t*) A;
@@ -205,8 +263,16 @@ static inline void coarse_half_mv_PRECISION( const int n, const _Float16 *A, con
 #endif
 
 #ifdef VECTORIZE_COARSE_OPERATOR_PRECISION
-// eta -= D phi (coarse_hopp) or eta += D phi (coarse_n_hopp) with D a link of op given by its float pointer,
-// from the half-precision copy when the smoother of this level is running in half precision
+/**
+ * eta -= D phi (coarse_hopp) or eta += D phi (coarse_n_hopp) with D a link of op given by its float pointer,
+ * from the half-precision copy when the smoother of this level is running in half precision
+ *
+ * @param eta output vector, updated
+ * @param phi input vector
+ * @param D float pointer of the link in op (identifies the half-precision copy)
+ * @param op operator
+ * @param l level
+ */
 static inline void coarse_hopp_op_PRECISION( vector_PRECISION eta, vector_PRECISION phi, OPERATOR_TYPE_PRECISION *D,
                                              operator_PRECISION_struct *op, level_struct *l ) {
 #ifdef HALF_COARSE_OPERATORS
@@ -226,6 +292,16 @@ static inline void coarse_hopp_op_PRECISION( vector_PRECISION eta, vector_PRECIS
   coarse_hopp_PRECISION_vectorized( eta, phi, D, l );
 }
 
+/**
+ * eta += D phi with D a link of op given by its float pointer, from the half-precision copy when the
+ * smoother of this level is running in half precision (see coarse_hopp_op_PRECISION).
+ *
+ * @param eta output vector, updated
+ * @param phi input vector
+ * @param D float pointer of the link in op (identifies the half-precision copy)
+ * @param op operator
+ * @param l level
+ */
 static inline void coarse_n_hopp_op_PRECISION( vector_PRECISION eta, vector_PRECISION phi, OPERATOR_TYPE_PRECISION *D,
                                                operator_PRECISION_struct *op, level_struct *l ) {
 #ifdef HALF_COARSE_OPERATORS
@@ -245,7 +321,16 @@ static inline void coarse_n_hopp_op_PRECISION( vector_PRECISION eta, vector_PREC
   coarse_n_hopp_PRECISION_vectorized( eta, phi, D, l );
 }
 
-// self couplings of the sites start..end-1 (eta = A phi), from the half-precision copy when active
+/**
+ * self couplings of the sites start..end-1 (eta = A phi), from the half-precision copy when active
+ *
+ * @param eta output vector
+ * @param phi input vector
+ * @param op operator
+ * @param start first index
+ * @param end index after the last
+ * @param l level
+ */
 static inline void coarse_self_couplings_op_PRECISION( vector_PRECISION eta, vector_PRECISION phi,
                                                        operator_PRECISION_struct *op, int start, int end, level_struct *l ) {
 #ifdef HALF_COARSE_OPERATORS
@@ -266,6 +351,13 @@ static inline void coarse_self_couplings_op_PRECISION( vector_PRECISION eta, vec
 
 
 #ifdef TM_COARSEST
+/**
+ * Adds the twisted-mass shift directly into the imaginary part of the diagonal of A.
+ *
+ * @param N size of the matrix
+ * @param A matrix, updated
+ * @param lda leading dimension of A
+ */
 void add_tm_shift_PRECISION( const int N, PRECISION *A, int lda ) {
   // add twisted mass shift directly into the imaginary part
 
@@ -285,6 +377,14 @@ void add_tm_shift_PRECISION( const int N, PRECISION *A, int lda ) {
 #endif
 
 
+/**
+ * LU decomposition of the self coupling of one site: input = [ A B ; C D ], A = A^*, D = D^*, C = -B^*
+ * (stored as the upper triangles of A and D, then B, column major), output = L and U in one n x n matrix.
+ *
+ * @param output output: the LU decomposition
+ * @param input self coupling of one site
+ * @param l level
+ */
 void coarse_selfcoupling_LU_decomposition_PRECISION( const config_PRECISION output, config_PRECISION input, level_struct *l ) {
   // input = [ A B      , A=A*, D=D*, C = -B*
   //           C D ]
@@ -337,6 +437,14 @@ void coarse_selfcoupling_LU_decomposition_PRECISION( const config_PRECISION outp
 }
 
 
+/**
+ * Solves x = U^-1 L^-1 b with the LU decomposition A of a self coupling.
+ *
+ * @param x output: the solution
+ * @param b right-hand side
+ * @param A LU decomposition of the self coupling of one site
+ * @param l level
+ */
 void coarse_perform_fwd_bwd_subs_PRECISION( vector_PRECISION x, vector_PRECISION b, config_PRECISION A, level_struct *l ) {
   
   register int i, j, n2 = l->num_lattice_site_var;
@@ -359,6 +467,14 @@ void coarse_perform_fwd_bwd_subs_PRECISION( vector_PRECISION x, vector_PRECISION
 }
 
 
+/**
+ * y = A x with A given by its LU decomposition (multiplication with U, then L).
+ *
+ * @param y output vector
+ * @param x input vector
+ * @param A LU decomposition of the self coupling of one site
+ * @param l level
+ */
 void coarse_LU_multiply_PRECISION( vector_PRECISION y, vector_PRECISION x, config_PRECISION A, level_struct *l ) {
   
   register int i, j, n2 = l->num_lattice_site_var;
@@ -377,6 +493,14 @@ void coarse_LU_multiply_PRECISION( vector_PRECISION y, vector_PRECISION x, confi
 }
 
 
+/**
+ * y = the self couplings applied to x on all the sites (even and odd).
+ *
+ * @param y output vector
+ * @param x input vector
+ * @param op operator
+ * @param l level
+ */
 void coarse_diag_PRECISION( vector_PRECISION y, vector_PRECISION x, operator_PRECISION_struct *op, level_struct *l ) {
   
   coarse_diag_ee_PRECISION( y, x, op, l, no_threading );
@@ -384,6 +508,15 @@ void coarse_diag_PRECISION( vector_PRECISION y, vector_PRECISION x, operator_PRE
 }
 
 
+/**
+ * y = the self couplings of the even sites applied to x.
+ *
+ * @param y output vector
+ * @param x input vector
+ * @param op operator
+ * @param l level
+ * @param threading thread information
+ */
 void coarse_diag_ee_PRECISION( vector_PRECISION y, vector_PRECISION x, operator_PRECISION_struct *op, level_struct *l, struct Thread *threading ) {
 
   int n1 = op->num_even_sites;
@@ -400,6 +533,15 @@ void coarse_diag_ee_PRECISION( vector_PRECISION y, vector_PRECISION x, operator_
 }
 
 
+/**
+ * y = the self couplings of the odd sites applied to x.
+ *
+ * @param y output vector
+ * @param x input vector
+ * @param op operator
+ * @param l level
+ * @param threading thread information
+ */
 void coarse_diag_oo_PRECISION( vector_PRECISION y, vector_PRECISION x, operator_PRECISION_struct *op, level_struct *l, struct Thread *threading ) {
   
   int n1 = op->num_even_sites, n2 = op->num_odd_sites,
@@ -435,6 +577,15 @@ void coarse_diag_oo_PRECISION( vector_PRECISION y, vector_PRECISION x, operator_
 }
 
 
+/**
+ * y = the inverse self couplings of the odd sites applied to x (LU decompositions).
+ *
+ * @param y output vector
+ * @param x input vector
+ * @param op operator
+ * @param l level
+ * @param threading thread information
+ */
 void coarse_diag_oo_inv_PRECISION( vector_PRECISION y, vector_PRECISION x, operator_PRECISION_struct *op, level_struct *l, struct Thread *threading ) {
   
   int n1 = op->num_even_sites, n2 = op->num_odd_sites, start, end;
@@ -461,6 +612,15 @@ void coarse_diag_oo_inv_PRECISION( vector_PRECISION y, vector_PRECISION x, opera
 #endif
 }
 
+/**
+ * Copies the couplings of in into the odd-even operator of the level (reordered if requested), LU
+ * decompositions of the odd self couplings, vectorized layout.
+ *
+ * @param in input operator
+ * @param reorder _REORDER or _NO_REORDERING of the sites
+ * @param l level
+ * @param threading thread information
+ */
 void coarse_oddeven_setup_PRECISION_set_couplings( operator_PRECISION_struct *in, int reorder, level_struct *l, struct Thread *threading ) {
 
   int i, j, n=l->num_inner_lattice_sites, sc_size = (l->num_lattice_site_var/2)*(l->num_lattice_site_var+1),
@@ -596,6 +756,14 @@ void coarse_oddeven_setup_PRECISION_set_couplings( operator_PRECISION_struct *in
 #endif
 }
 
+/**
+ * Allocates and sets up the odd-even operator of a coarse level from in: tables, communication, couplings
+ * (and the GPU copy, if the level runs on the GPU).
+ *
+ * @param in input operator
+ * @param reorder _REORDER or _NO_REORDERING of the sites
+ * @param l level
+ */
 void coarse_oddeven_setup_PRECISION( operator_PRECISION_struct *in, int reorder, level_struct *l ) {
 
   int n=l->num_inner_lattice_sites, oe_offset=0, mu, nu,
@@ -705,6 +873,15 @@ void coarse_oddeven_setup_PRECISION( operator_PRECISION_struct *in, int reorder,
 #endif
 }
 
+/**
+ * Sets the couplings of the odd-even operator again from in after a change of the coarse operator (the
+ * half-precision copies are rebuilt at their next use; GPU copy updated).
+ *
+ * @param in input operator
+ * @param reorder _REORDER or _NO_REORDERING of the sites
+ * @param l level
+ * @param threading thread information
+ */
 void coarse_oddeven_re_setup_PRECISION( operator_PRECISION_struct *in, int reorder, level_struct *l, struct Thread *threading ) {
   coarse_oddeven_setup_PRECISION_set_couplings( in, reorder, l, threading );
   // new float couplings: the half-precision copies (-DHALF_COARSE_OPERATORS) are rebuilt at their next use
@@ -719,6 +896,11 @@ void coarse_oddeven_re_setup_PRECISION( operator_PRECISION_struct *in, int reord
 }
 
 
+/**
+ * Frees the odd-even operator of a coarse level (and its GPU and half-precision copies).
+ *
+ * @param l level
+ */
 void coarse_oddeven_free_PRECISION( level_struct *l ) {
   
   int mu, nu, nc_size = SQUARE(l->num_lattice_site_var),
@@ -764,6 +946,16 @@ void coarse_oddeven_free_PRECISION( level_struct *l ) {
 }
 
 
+/**
+ * out += the hopping terms of the coarse odd-even operator applied to in, for the sites given by amount.
+ *
+ * @param out output vector, updated
+ * @param in input vector
+ * @param op operator
+ * @param amount _FULL_SYSTEM, _EVEN_SITES or _ODD_SITES
+ * @param l level
+ * @param threading thread information
+ */
 void coarse_hopping_term_PRECISION( vector_PRECISION out, vector_PRECISION in, operator_PRECISION_struct *op,
                                     const int amount, level_struct *l, struct Thread *threading ) {
 
@@ -907,6 +1099,16 @@ void coarse_hopping_term_PRECISION( vector_PRECISION out, vector_PRECISION in, o
 }
 
 
+/**
+ * out -= the hopping terms of the coarse odd-even operator applied to in, for the sites given by amount.
+ *
+ * @param out output vector, updated
+ * @param in input vector
+ * @param op operator
+ * @param amount _FULL_SYSTEM, _EVEN_SITES or _ODD_SITES
+ * @param l level
+ * @param threading thread information
+ */
 void coarse_n_hopping_term_PRECISION( vector_PRECISION out, vector_PRECISION in, operator_PRECISION_struct *op,
                                       const int amount, level_struct *l, struct Thread *threading ) {
 
@@ -1054,6 +1256,16 @@ void coarse_n_hopping_term_PRECISION( vector_PRECISION out, vector_PRECISION in,
 }
 
 
+/**
+ * Vectorized version of coarse_hopping_term_PRECISION.
+ *
+ * @param out output vector, updated
+ * @param in input vector
+ * @param op operator
+ * @param amount _FULL_SYSTEM, _EVEN_SITES or _ODD_SITES
+ * @param l level
+ * @param threading thread information
+ */
 void coarse_hopping_term_PRECISION_vectorized( vector_PRECISION out, vector_PRECISION in, operator_PRECISION_struct *op,
                                     const int amount, level_struct *l, struct Thread *threading ) {
 
@@ -1194,6 +1406,17 @@ void coarse_hopping_term_PRECISION_vectorized( vector_PRECISION out, vector_PREC
 }
 
 
+/**
+ * Vectorized hopping terms with a sign: out += sign * hopping terms applied to in.
+ *
+ * @param out output vector, updated
+ * @param in input vector
+ * @param op operator
+ * @param amount _FULL_SYSTEM, _EVEN_SITES or _ODD_SITES
+ * @param l level
+ * @param sign sign of the term (+1 or -1)
+ * @param threading thread information
+ */
 void coarse_pn_hopping_term_PRECISION_vectorized( vector_PRECISION out, vector_PRECISION in, operator_PRECISION_struct *op,
                                     const int amount, level_struct *l, int sign, struct Thread *threading ) {
 
@@ -1321,6 +1544,16 @@ void coarse_pn_hopping_term_PRECISION_vectorized( vector_PRECISION out, vector_P
 }
 
 
+/**
+ * Vectorized version of coarse_n_hopping_term_PRECISION.
+ *
+ * @param out output vector, updated
+ * @param in input vector
+ * @param op operator
+ * @param amount _FULL_SYSTEM, _EVEN_SITES or _ODD_SITES
+ * @param l level
+ * @param threading thread information
+ */
 void coarse_n_hopping_term_PRECISION_vectorized( vector_PRECISION out, vector_PRECISION in, operator_PRECISION_struct *op,
                                       const int amount, level_struct *l, struct Thread *threading ) {
 
@@ -1463,6 +1696,15 @@ void coarse_n_hopping_term_PRECISION_vectorized( vector_PRECISION out, vector_PR
 }
 
 
+/**
+ * Odd-even solve of a coarse level (smoother and coarsest-level solver): Schur complement system on the even
+ * sites with the GMRES p (on the GPU for the coarse levels that run there), odd sites by back substitution.
+ *
+ * @param p solver structure
+ * @param op operator
+ * @param l level
+ * @param threading thread information
+ */
 void coarse_solve_odd_even_PRECISION( gmres_PRECISION_struct *p, operator_PRECISION_struct *op, level_struct *l, struct Thread *threading ) {
 
   int fgmres_iters=0;
@@ -1598,6 +1840,16 @@ void coarse_solve_odd_even_PRECISION( gmres_PRECISION_struct *p, operator_PRECIS
 }
 
 
+/**
+ * out = the Schur complement of the coarse odd-even operator applied to in (on the GPU for the coarse levels
+ * that run there).
+ *
+ * @param out output vector
+ * @param in input vector
+ * @param op operator
+ * @param l level
+ * @param threading thread information
+ */
 void coarse_apply_schur_complement_PRECISION( vector_PRECISION out, vector_PRECISION in, operator_PRECISION_struct *op, level_struct *l, struct Thread *threading ) {
 
 #ifdef CUDA_OPT
@@ -1614,6 +1866,15 @@ void coarse_apply_schur_complement_PRECISION( vector_PRECISION out, vector_PRECI
 }
 
 
+/**
+ * out = (D_ee - D_eo D_oo^-1 D_oe) in on the even sites, CPU version.
+ *
+ * @param out output vector
+ * @param in input vector
+ * @param op operator
+ * @param l level
+ * @param threading thread information
+ */
 void coarse_apply_schur_complement_PRECISION_cpu( vector_PRECISION out, vector_PRECISION in, operator_PRECISION_struct *op, level_struct *l, struct Thread *threading ) {
 
   // start and end indices for vector functions depending on thread
@@ -1649,8 +1910,12 @@ void coarse_apply_schur_complement_PRECISION_cpu( vector_PRECISION out, vector_P
 
 
 #ifdef CUDA_OPT
-// unit test at setup: Schur complement of the odd-even operator on the GPU against the CPU code,
-// on a random vector (even sites, the odd sites of out are not written by either)
+/**
+ * unit test at setup: Schur complement of the odd-even operator on the GPU against the CPU code, on a random
+ * vector (even sites, the odd sites of out are not written by either)
+ *
+ * @param l level
+ */
 static void coarse_oddeven_gpu_test_PRECISION( level_struct *l ) {
 
   operator_PRECISION_struct *op = &(l->oe_op_PRECISION);
@@ -1682,6 +1947,14 @@ static void coarse_oddeven_gpu_test_PRECISION( level_struct *l ) {
 #endif
 
 
+/**
+ * Odd-even solve of a coarse level for the gamma5 D formulation.
+ *
+ * @param p solver structure
+ * @param op operator
+ * @param l level
+ * @param threading thread information
+ */
 void g5D_coarse_solve_odd_even_PRECISION( gmres_PRECISION_struct *p, operator_PRECISION_struct *op, level_struct *l, struct Thread *threading ) {
   
   int start_even, end_even, start_odd, end_odd;
@@ -1731,6 +2004,15 @@ void g5D_coarse_solve_odd_even_PRECISION( gmres_PRECISION_struct *p, operator_PR
 }
 
 
+/**
+ * out = gamma5 times the Schur complement of the coarse odd-even operator applied to in.
+ *
+ * @param out output vector
+ * @param in input vector
+ * @param op operator
+ * @param l level
+ * @param threading thread information
+ */
 void g5D_coarse_apply_schur_complement_PRECISION( vector_PRECISION out, vector_PRECISION in, operator_PRECISION_struct *op, level_struct *l, struct Thread *threading ) {
     
   int start_even, end_even, start_odd, end_odd;
@@ -1761,6 +2043,14 @@ void g5D_coarse_apply_schur_complement_PRECISION( vector_PRECISION out, vector_P
 }
 
 
+/**
+ * Test routine: checks the coarse odd-even operator against the coarse operator (prints the error).
+ *
+ * @param out work vector
+ * @param in work vector
+ * @param l level
+ * @param threading thread information
+ */
 void coarse_odd_even_PRECISION_test( vector_PRECISION out, vector_PRECISION in, level_struct *l, struct Thread *threading ) {
   
   if ( g.odd_even ) {
@@ -1813,8 +2103,13 @@ void coarse_odd_even_PRECISION_test( vector_PRECISION out, vector_PRECISION in, 
 
 
 #ifdef HALF_COARSE_TEST
-// unit test of -DHALF_COARSE_OPERATORS at the first solve: Schur complement of the odd-even operator of the coarse
-// level l with the half-precision couplings against the float ones, on a random vector (even sites)
+/**
+ * unit test of -DHALF_COARSE_OPERATORS at the first solve: Schur complement of the odd-even operator of the
+ * coarse level l with the half-precision couplings against the float ones, on a random vector (even sites)
+ *
+ * @param l level
+ * @param threading thread information
+ */
 void coarse_half_test_PRECISION( level_struct *l, struct Thread *threading ) {
 #if defined(HALF_COARSE_OPERATORS) && defined(VECTORIZE_COARSE_OPERATOR_PRECISION)
   static int done[8] = {0};
