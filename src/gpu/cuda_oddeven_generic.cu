@@ -1,3 +1,10 @@
+/**
+ * @file
+ * Odd-even operators and smoothers of the finest level on the GPU: the odd-even Schur complement and its
+ * parts in the componentwise layout (smoother of method 4, GMRES on the Schur complement), the depth-0
+ * smoother with the vectors kept on the GPU, and the operator and block solver of the domain-decomposition
+ * blocks of the GPU Schwarz smoother (method 2).
+ */
 #include <mpi.h>
 
 extern "C"{
@@ -219,8 +226,30 @@ cuda_block_hopping_term_PRECISION_minus_2threads_opt(           cu_cmplx_PRECISI
 
 // device functions
 
-// this function encapsulates code common to the optimized hopping functions
-// (those starting with "_")
+/**
+ * this function encapsulates code common to the optimized hopping functions (those starting with "_") :
+ * computes, for the thread idx, the site of the block, its neighbor in direction ext_dir and the position of
+ * the link, and loads the links of the CUDA block into shared memory (outputs through the pointer
+ * arguments).
+ *
+ * @param s Schwarz structure
+ * @param ext_dir direction (0..3)
+ * @param start first index
+ * @param idx thread index within the block
+ * @param index index tables of the block sites
+ * @param neighbor neighbor table of the blocks
+ * @param loc_ind index of the thread within the site
+ * @param idx_in_cublock index of the thread within the CUDA block
+ * @param k site (output)
+ * @param j neighbor site (output)
+ * @param i site index within the block (output)
+ * @param buf shared-memory buffer
+ * @param buf1 part of the shared buffer (output)
+ * @param buf2 part of the shared buffer (output)
+ * @param Dgpu links of the block staged in shared memory
+ * @param ind index table of direction ext_dir (output)
+ * @param tps threads per site
+ */
 __forceinline__ __device__ void
 _DD_gateway_hopping(						schwarz_PRECISION_struct_on_gpu *s, int ext_dir,
 								int start, int idx, int ***index,
@@ -241,7 +270,31 @@ _DD_gateway_hopping(						schwarz_PRECISION_struct_on_gpu *s, int ext_dir,
   *ind = (*index)[ext_dir];
 }
 
-// this function encapsulates code common to the optimized hopping functions
+/**
+ * this function encapsulates code common to the optimized hopping functions  (naive variants): offsets into
+ * the links and the spinors of the site, and loading of the gamma matrices and links into shared memory
+ * (outputs through the pointer arguments).
+ *
+ * @param s Schwarz structure
+ * @param DD_blocks_to_compute indices of the domain-decomposition blocks to compute
+ * @param nr_threads_per_DD_block number of threads per domain-decomposition block
+ * @param num_latt_site_var number of variables per lattice site
+ * @param idx thread index within the block
+ * @param start first index
+ * @param int_offset_Dgpu offset into the links (output)
+ * @param sites_offset_Dgpu site offset into the links (output)
+ * @param out output vector (GPU)
+ * @param in input vector (GPU)
+ * @param nr_dumps_Dgpu number of loads of links into shared memory
+ * @param gamma_coo gamma matrices: coordinates of the nonzero entries (shared memory)
+ * @param gamma_val gamma matrices: values of the nonzero entries (shared memory)
+ * @param tmp_loc local temporary
+ * @param Dgpu_local links in shared memory
+ * @param amount _FULL_SYSTEM, _EVEN_SITES or _ODD_SITES
+ * @param block block structure
+ * @param ext_dir direction (0..3)
+ * @param tps threads per site
+ */
 __forceinline__ __device__ void
 DD_gateway_hopping(						schwarz_PRECISION_struct_on_gpu *s, int *DD_blocks_to_compute,
 								int nr_threads_per_DD_block, int num_latt_site_var, int *idx, int *start,
@@ -322,6 +375,18 @@ DD_gateway_hopping(						schwarz_PRECISION_struct_on_gpu *s, int *DD_blocks_to_c
 }
 
 
+/**
+ * Device part of cuda_block_diag_oo_inv_PRECISION_6threads_opt: eta = D_oo^-1 phi on one odd site of a block
+ * (6 threads per site).
+ *
+ * @param eta output (GPU), already shifted to the block
+ * @param phi input (GPU), already shifted to the block
+ * @param start first index
+ * @param s Schwarz structure
+ * @param idx thread index within the block
+ * @param op_clov_vect clover term of the blocks (vectorized layout)
+ * @param csw clover coefficient
+ */
 __forceinline__ __device__ void
 _cuda_block_diag_oo_inv_PRECISION_6threads_opt(			cu_cmplx_PRECISION *eta, cu_cmplx_PRECISION *phi, int start,
 								schwarz_PRECISION_struct_on_gpu *s, int idx,
@@ -381,6 +446,18 @@ _cuda_block_diag_oo_inv_PRECISION_6threads_opt(			cu_cmplx_PRECISION *eta, cu_cm
 }
 
 
+/**
+ * Device part of cuda_block_diag_oo_inv_PRECISION_2threads_opt: eta = D_oo^-1 phi on one odd site of a block
+ * (2 threads per site).
+ *
+ * @param eta output (GPU), already shifted to the block
+ * @param phi input (GPU), already shifted to the block
+ * @param start first index
+ * @param s Schwarz structure
+ * @param idx thread index within the block
+ * @param op_clov_vect clover term of the blocks (vectorized layout)
+ * @param csw clover coefficient
+ */
 __forceinline__ __device__ void
 _cuda_block_diag_oo_inv_PRECISION_2threads_opt(			cu_cmplx_PRECISION *eta, cu_cmplx_PRECISION *phi, int start,
 								schwarz_PRECISION_struct_on_gpu *s, int idx,
@@ -442,6 +519,18 @@ _cuda_block_diag_oo_inv_PRECISION_2threads_opt(			cu_cmplx_PRECISION *eta, cu_cm
 }
 
 
+/**
+ * Device part of cuda_block_diag_ee_PRECISION_6threads_opt: eta = D_ee phi on one even site of a block (6
+ * threads per site).
+ *
+ * @param eta output (GPU), already shifted to the block
+ * @param phi input (GPU), already shifted to the block
+ * @param start first index
+ * @param s Schwarz structure
+ * @param idx thread index within the block
+ * @param op_clov_vect clover term of the blocks (vectorized layout)
+ * @param csw clover coefficient
+ */
 __forceinline__ __device__ void
 _cuda_block_diag_ee_PRECISION_6threads_opt(			cu_cmplx_PRECISION *eta, cu_cmplx_PRECISION *phi, int start,
 								schwarz_PRECISION_struct_on_gpu *s, int idx,
@@ -500,6 +589,18 @@ _cuda_block_diag_ee_PRECISION_6threads_opt(			cu_cmplx_PRECISION *eta, cu_cmplx_
 }
 
 
+/**
+ * Device part of cuda_block_diag_ee_PRECISION_2threads_opt: eta = D_ee phi on one even site of a block (2
+ * threads per site).
+ *
+ * @param eta output (GPU), already shifted to the block
+ * @param phi input (GPU), already shifted to the block
+ * @param start first index
+ * @param s Schwarz structure
+ * @param idx thread index within the block
+ * @param op_clov_vect clover term of the blocks (vectorized layout)
+ * @param csw clover coefficient
+ */
 __forceinline__ __device__ void
 _cuda_block_diag_ee_PRECISION_2threads_opt(			cu_cmplx_PRECISION *eta, cu_cmplx_PRECISION *phi, int start,
 								schwarz_PRECISION_struct_on_gpu *s, int idx,
@@ -563,6 +664,22 @@ _cuda_block_diag_ee_PRECISION_2threads_opt(			cu_cmplx_PRECISION *eta, cu_cmplx_
 }
 
 
+/**
+ * Device part of cuda_block_n_hopping_term_PRECISION_plus_6threads_naive for one site of a block: eta +=
+ * hopping term from the forward neighbors x+mu in direction ext_dir, inside the block (6 threads per site,
+ * links read from global memory).
+ *
+ * @param eta output (GPU), already shifted to the block
+ * @param phi input (GPU), already shifted to the block
+ * @param start first index
+ * @param amount _FULL_SYSTEM, _EVEN_SITES or _ODD_SITES
+ * @param s Schwarz structure
+ * @param idx thread index within the block
+ * @param buf shared-memory buffer
+ * @param ext_dir direction (0..3)
+ * @param gamma_coo gamma matrices: coordinates of the nonzero entries (shared memory)
+ * @param gamma_val gamma matrices: values of the nonzero entries (shared memory)
+ */
 __forceinline__ __device__ void
 _cuda_block_n_hopping_term_PRECISION_plus_6threads_naive(	cu_cmplx_PRECISION *eta, cu_cmplx_PRECISION *phi, int start,
 								int amount, schwarz_PRECISION_struct_on_gpu *s, int idx,
@@ -636,6 +753,23 @@ _cuda_block_n_hopping_term_PRECISION_plus_6threads_naive(	cu_cmplx_PRECISION *et
 }
 
 
+/**
+ * Device part of cuda_block_n_hopping_term_PRECISION_plus_2threads_opt for one site of a block: eta +=
+ * hopping term from the forward neighbors x+mu in direction ext_dir, inside the block (2 threads per site,
+ * links staged in shared memory).
+ *
+ * @param eta output (GPU), already shifted to the block
+ * @param phi input (GPU), already shifted to the block
+ * @param start first index
+ * @param amount _FULL_SYSTEM, _EVEN_SITES or _ODD_SITES
+ * @param s Schwarz structure
+ * @param idx thread index within the block
+ * @param buf shared-memory buffer
+ * @param ext_dir direction (0..3)
+ * @param Dgpu links of the block staged in shared memory
+ * @param gamma_coo gamma matrices: coordinates of the nonzero entries (shared memory)
+ * @param gamma_val gamma matrices: values of the nonzero entries (shared memory)
+ */
 __forceinline__ __device__ void
 _cuda_block_n_hopping_term_PRECISION_plus_2threads_opt(         cu_cmplx_PRECISION *eta, cu_cmplx_PRECISION *phi, int start,
                                                                 int amount, schwarz_PRECISION_struct_on_gpu *s, int idx,
@@ -705,6 +839,23 @@ _cuda_block_n_hopping_term_PRECISION_plus_2threads_opt(         cu_cmplx_PRECISI
 }
 
 
+/**
+ * Device part of cuda_block_n_hopping_term_PRECISION_plus_6threads_opt for one site of a block: eta +=
+ * hopping term from the forward neighbors x+mu in direction ext_dir, inside the block (6 threads per site,
+ * links staged in shared memory).
+ *
+ * @param eta output (GPU), already shifted to the block
+ * @param phi input (GPU), already shifted to the block
+ * @param start first index
+ * @param amount _FULL_SYSTEM, _EVEN_SITES or _ODD_SITES
+ * @param s Schwarz structure
+ * @param idx thread index within the block
+ * @param buf shared-memory buffer
+ * @param ext_dir direction (0..3)
+ * @param Dgpu links of the block staged in shared memory
+ * @param gamma_coo gamma matrices: coordinates of the nonzero entries (shared memory)
+ * @param gamma_val gamma matrices: values of the nonzero entries (shared memory)
+ */
 __forceinline__ __device__ void
 _cuda_block_n_hopping_term_PRECISION_plus_6threads_opt(		cu_cmplx_PRECISION *eta, cu_cmplx_PRECISION *phi, int start,
 								int amount, schwarz_PRECISION_struct_on_gpu *s, int idx,
@@ -763,6 +914,20 @@ _cuda_block_n_hopping_term_PRECISION_plus_6threads_opt(		cu_cmplx_PRECISION *eta
 }
 
 
+/**
+ * Device part of cuda_block_n_hopping_term_PRECISION_minus_6threads_naive for one site of a block: eta +=
+ * hopping term from the backward neighbors x-mu in direction ext_dir, inside the block (6 threads per site,
+ * links read from global memory).
+ *
+ * @param eta output (GPU), already shifted to the block
+ * @param phi input (GPU), already shifted to the block
+ * @param start first index
+ * @param amount _FULL_SYSTEM, _EVEN_SITES or _ODD_SITES
+ * @param s Schwarz structure
+ * @param idx thread index within the block
+ * @param buf shared-memory buffer
+ * @param ext_dir direction (0..3)
+ */
 __forceinline__ __device__ void
 _cuda_block_n_hopping_term_PRECISION_minus_6threads_naive(	cu_cmplx_PRECISION *eta, cu_cmplx_PRECISION *phi, int start,
 								int amount, schwarz_PRECISION_struct_on_gpu *s, int idx,
@@ -850,6 +1015,23 @@ _cuda_block_n_hopping_term_PRECISION_minus_6threads_naive(	cu_cmplx_PRECISION *e
 }
 
 
+/**
+ * Device part of cuda_block_n_hopping_term_PRECISION_minus_2threads_opt for one site of a block: eta +=
+ * hopping term from the backward neighbors x-mu in direction ext_dir, inside the block (2 threads per site,
+ * links staged in shared memory).
+ *
+ * @param eta output (GPU), already shifted to the block
+ * @param phi input (GPU), already shifted to the block
+ * @param start first index
+ * @param amount _FULL_SYSTEM, _EVEN_SITES or _ODD_SITES
+ * @param s Schwarz structure
+ * @param idx thread index within the block
+ * @param buf shared-memory buffer
+ * @param ext_dir direction (0..3)
+ * @param Dgpu links of the block staged in shared memory
+ * @param gamma_val_loc gamma matrices: values (shared memory)
+ * @param gamma_coo_loc gamma matrices: coordinates (shared memory)
+ */
 __forceinline__ __device__ void
 _cuda_block_n_hopping_term_PRECISION_minus_2threads_opt(        cu_cmplx_PRECISION *eta, cu_cmplx_PRECISION *phi, int start,
                                                                 int amount, schwarz_PRECISION_struct_on_gpu *s, int idx,
@@ -926,6 +1108,23 @@ _cuda_block_n_hopping_term_PRECISION_minus_2threads_opt(        cu_cmplx_PRECISI
 }
 
 
+/**
+ * Device part of cuda_block_n_hopping_term_PRECISION_minus_6threads_opt for one site of a block: eta +=
+ * hopping term from the backward neighbors x-mu in direction ext_dir, inside the block (6 threads per site,
+ * links staged in shared memory).
+ *
+ * @param eta output (GPU), already shifted to the block
+ * @param phi input (GPU), already shifted to the block
+ * @param start first index
+ * @param amount _FULL_SYSTEM, _EVEN_SITES or _ODD_SITES
+ * @param s Schwarz structure
+ * @param idx thread index within the block
+ * @param buf shared-memory buffer
+ * @param ext_dir direction (0..3)
+ * @param Dgpu links of the block staged in shared memory
+ * @param gamma_val_loc gamma matrices: values (shared memory)
+ * @param gamma_coo_loc gamma matrices: coordinates (shared memory)
+ */
 __forceinline__ __device__ void
 _cuda_block_n_hopping_term_PRECISION_minus_6threads_opt(	cu_cmplx_PRECISION *eta, cu_cmplx_PRECISION *phi, int start,
 								int amount, schwarz_PRECISION_struct_on_gpu *s, int idx,
@@ -991,6 +1190,22 @@ _cuda_block_n_hopping_term_PRECISION_minus_6threads_opt(	cu_cmplx_PRECISION *eta
 }
 
 
+/**
+ * Device part of cuda_block_hopping_term_PRECISION_plus_6threads_naive for one site of a block: eta -=
+ * hopping term from the forward neighbors x+mu in direction ext_dir, inside the block (6 threads per site,
+ * links read from global memory).
+ *
+ * @param eta output (GPU), already shifted to the block
+ * @param phi input (GPU), already shifted to the block
+ * @param start first index
+ * @param amount _FULL_SYSTEM, _EVEN_SITES or _ODD_SITES
+ * @param s Schwarz structure
+ * @param idx thread index within the block
+ * @param buf shared-memory buffer
+ * @param ext_dir direction (0..3)
+ * @param gamma_coo gamma matrices: coordinates of the nonzero entries (shared memory)
+ * @param gamma_val gamma matrices: values of the nonzero entries (shared memory)
+ */
 __forceinline__ __device__ void
 _cuda_block_hopping_term_PRECISION_plus_6threads_naive(		cu_cmplx_PRECISION *eta, cu_cmplx_PRECISION *phi, int start,
 								int amount, schwarz_PRECISION_struct_on_gpu *s, int idx,
@@ -1066,6 +1281,23 @@ _cuda_block_hopping_term_PRECISION_plus_6threads_naive(		cu_cmplx_PRECISION *eta
 }
 
 
+/**
+ * Device part of cuda_block_hopping_term_PRECISION_plus_2threads_opt for one site of a block: eta -= hopping
+ * term from the forward neighbors x+mu in direction ext_dir, inside the block (2 threads per site, links
+ * staged in shared memory).
+ *
+ * @param eta output (GPU), already shifted to the block
+ * @param phi input (GPU), already shifted to the block
+ * @param start first index
+ * @param amount _FULL_SYSTEM, _EVEN_SITES or _ODD_SITES
+ * @param s Schwarz structure
+ * @param idx thread index within the block
+ * @param buf shared-memory buffer
+ * @param ext_dir direction (0..3)
+ * @param Dgpu links of the block staged in shared memory
+ * @param gamma_coo gamma matrices: coordinates of the nonzero entries (shared memory)
+ * @param gamma_val gamma matrices: values of the nonzero entries (shared memory)
+ */
 __forceinline__ __device__ void
 _cuda_block_hopping_term_PRECISION_plus_2threads_opt(           cu_cmplx_PRECISION *eta, cu_cmplx_PRECISION *phi, int start,
                                                                 int amount, schwarz_PRECISION_struct_on_gpu *s, int idx,
@@ -1142,6 +1374,23 @@ _cuda_block_hopping_term_PRECISION_plus_2threads_opt(           cu_cmplx_PRECISI
 }
 
 
+/**
+ * Device part of cuda_block_hopping_term_PRECISION_plus_6threads_opt for one site of a block: eta -= hopping
+ * term from the forward neighbors x+mu in direction ext_dir, inside the block (6 threads per site, links
+ * staged in shared memory).
+ *
+ * @param eta output (GPU), already shifted to the block
+ * @param phi input (GPU), already shifted to the block
+ * @param start first index
+ * @param amount _FULL_SYSTEM, _EVEN_SITES or _ODD_SITES
+ * @param s Schwarz structure
+ * @param idx thread index within the block
+ * @param buf shared-memory buffer
+ * @param ext_dir direction (0..3)
+ * @param Dgpu links of the block staged in shared memory
+ * @param gamma_coo gamma matrices: coordinates of the nonzero entries (shared memory)
+ * @param gamma_val gamma matrices: values of the nonzero entries (shared memory)
+ */
 __forceinline__ __device__ void
 _cuda_block_hopping_term_PRECISION_plus_6threads_opt(		cu_cmplx_PRECISION *eta, cu_cmplx_PRECISION *phi, int start,
 								int amount, schwarz_PRECISION_struct_on_gpu *s, int idx,
@@ -1206,6 +1455,20 @@ _cuda_block_hopping_term_PRECISION_plus_6threads_opt(		cu_cmplx_PRECISION *eta, 
 }
 
 
+/**
+ * Device part of cuda_block_hopping_term_PRECISION_minus_6threads_naive for one site of a block: eta -=
+ * hopping term from the backward neighbors x-mu in direction ext_dir, inside the block (6 threads per site,
+ * links read from global memory).
+ *
+ * @param eta output (GPU), already shifted to the block
+ * @param phi input (GPU), already shifted to the block
+ * @param start first index
+ * @param amount _FULL_SYSTEM, _EVEN_SITES or _ODD_SITES
+ * @param s Schwarz structure
+ * @param idx thread index within the block
+ * @param buf shared-memory buffer
+ * @param ext_dir direction (0..3)
+ */
 __forceinline__ __device__ void
 _cuda_block_hopping_term_PRECISION_minus_6threads_naive(	cu_cmplx_PRECISION *eta, cu_cmplx_PRECISION *phi, int start,
 								int amount, schwarz_PRECISION_struct_on_gpu *s, int idx,
@@ -1288,6 +1551,23 @@ _cuda_block_hopping_term_PRECISION_minus_6threads_naive(	cu_cmplx_PRECISION *eta
 }
 
 
+/**
+ * Device part of cuda_block_hopping_term_PRECISION_minus_2threads_opt for one site of a block: eta -=
+ * hopping term from the backward neighbors x-mu in direction ext_dir, inside the block (2 threads per site,
+ * links staged in shared memory).
+ *
+ * @param eta output (GPU), already shifted to the block
+ * @param phi input (GPU), already shifted to the block
+ * @param start first index
+ * @param amount _FULL_SYSTEM, _EVEN_SITES or _ODD_SITES
+ * @param s Schwarz structure
+ * @param idx thread index within the block
+ * @param buf shared-memory buffer
+ * @param ext_dir direction (0..3)
+ * @param Dgpu links of the block staged in shared memory
+ * @param gamma_coo gamma matrices: coordinates of the nonzero entries (shared memory)
+ * @param gamma_val gamma matrices: values of the nonzero entries (shared memory)
+ */
 __forceinline__ __device__ void
 _cuda_block_hopping_term_PRECISION_minus_2threads_opt(          cu_cmplx_PRECISION *eta, cu_cmplx_PRECISION *phi, int start,
                                                                 int amount, schwarz_PRECISION_struct_on_gpu *s, int idx,
@@ -1363,6 +1643,23 @@ _cuda_block_hopping_term_PRECISION_minus_2threads_opt(          cu_cmplx_PRECISI
 }
 
 
+/**
+ * Device part of cuda_block_hopping_term_PRECISION_minus_6threads_opt for one site of a block: eta -=
+ * hopping term from the backward neighbors x-mu in direction ext_dir, inside the block (6 threads per site,
+ * links staged in shared memory).
+ *
+ * @param eta output (GPU), already shifted to the block
+ * @param phi input (GPU), already shifted to the block
+ * @param start first index
+ * @param amount _FULL_SYSTEM, _EVEN_SITES or _ODD_SITES
+ * @param s Schwarz structure
+ * @param idx thread index within the block
+ * @param buf shared-memory buffer
+ * @param ext_dir direction (0..3)
+ * @param Dgpu links of the block staged in shared memory
+ * @param gamma_coo gamma matrices: coordinates of the nonzero entries (shared memory)
+ * @param gamma_val gamma matrices: values of the nonzero entries (shared memory)
+ */
 __forceinline__ __device__ void
 _cuda_block_hopping_term_PRECISION_minus_6threads_opt(		cu_cmplx_PRECISION *eta, cu_cmplx_PRECISION *phi, int start,
 								int amount, schwarz_PRECISION_struct_on_gpu *s, int idx,
@@ -1427,6 +1724,23 @@ _cuda_block_hopping_term_PRECISION_minus_6threads_opt(		cu_cmplx_PRECISION *eta,
 }
 
 
+/**
+ * Update after the block solve, 12 threads per site: latest_iter = correction (buffer s->oe_buf[2]), phi +=
+ * correction, r -= D times the correction (buffer s->oe_buf[3]), on all the sites of each block (kernel_id
+ * selects the variant of the update).
+ *
+ * @param phi solution (GPU), updated
+ * @param r residual (GPU), updated
+ * @param latest_iter latest correction (GPU), output
+ * @param s Schwarz structure
+ * @param thread_id thread id
+ * @param csw clover coefficient
+ * @param kernel_id variant of the update
+ * @param nr_threads_per_DD_block number of threads per domain-decomposition block
+ * @param DD_blocks_to_compute indices of the domain-decomposition blocks to compute
+ * @param num_latt_site_var number of variables per lattice site
+ * @param block block structure
+ */
 __global__ void
 cuda_block_solve_update_12threads_opt(                           cu_cmplx_PRECISION* phi, cu_cmplx_PRECISION* r,
                                                                  cu_cmplx_PRECISION* latest_iter, schwarz_PRECISION_struct_on_gpu *s,
@@ -1514,6 +1828,21 @@ cuda_block_solve_update_12threads_opt(                           cu_cmplx_PRECIS
 }
 
 
+/**
+ * As cuda_block_solve_update_12threads_opt with 6 threads per site.
+ *
+ * @param phi solution (GPU), updated
+ * @param r residual (GPU), updated
+ * @param latest_iter latest correction (GPU), output
+ * @param s Schwarz structure
+ * @param thread_id thread id
+ * @param csw clover coefficient
+ * @param kernel_id variant of the update
+ * @param nr_threads_per_DD_block number of threads per domain-decomposition block
+ * @param DD_blocks_to_compute indices of the domain-decomposition blocks to compute
+ * @param num_latt_site_var number of variables per lattice site
+ * @param block block structure
+ */
 __global__ void
 cuda_block_solve_update_6threads_opt(				cu_cmplx_PRECISION* phi, cu_cmplx_PRECISION* r,
 								cu_cmplx_PRECISION* latest_iter, schwarz_PRECISION_struct_on_gpu *s,
@@ -1620,9 +1949,22 @@ cuda_block_solve_update_6threads_opt(				cu_cmplx_PRECISION* phi, cu_cmplx_PRECI
 
 // WARNING: the use of this function may lead to performance reduction
 #ifdef CUDA_DYNAMIC_PARALLELISM
-// Disabled: unused code that relies on CUDA Dynamic Parallelism (device-side kernel launches /
-// cudaMemcpyAsync). CDP is not supported under MPS, so its presence in the device-linked module
-// makes every kernel launch fail when several MPI ranks share one GPU.
+/**
+ * Disabled: unused code that relies on CUDA Dynamic Parallelism (device-side kernel launches /
+ * cudaMemcpyAsync). CDP is not supported under MPS, so its presence in the device-linked module makes every
+ * kernel launch fail when several MPI ranks share one GPU.  (kept for reference).
+ *
+ * @param out output vector (GPU)
+ * @param in input vector (GPU)
+ * @param s Schwarz structure
+ * @param thread_id thread id
+ * @param csw clover coefficient
+ * @param nr_DD_blocks_to_compute number of blocks to compute
+ * @param DD_blocks_to_compute indices of the domain-decomposition blocks to compute
+ * @param num_latt_site_var number of variables per lattice site
+ * @param block block structure
+ * @param sites_to_compute _EVEN_SITES, _ODD_SITES or _FULL_SYSTEM
+ */
 __global__ void
 cuda_block_n_hopping_term_PRECISION(				cu_cmplx_PRECISION* out, cu_cmplx_PRECISION* in,
 								schwarz_PRECISION_struct_on_gpu *s, int thread_id,
@@ -1666,7 +2008,17 @@ cuda_block_n_hopping_term_PRECISION(				cu_cmplx_PRECISION* out, cu_cmplx_PRECIS
 }
 
 
-// Use of dynamic parallelism to make _D2D copies
+/**
+ * Use of dynamic parallelism to make _D2D copies  (disabled together with the CUDA Dynamic Parallelism code,
+ * see cuda_block_n_hopping_term_PRECISION).
+ *
+ * @param out output vector (GPU)
+ * @param in input vector (GPU)
+ * @param DD_blocks_to_compute indices of the domain-decomposition blocks to compute
+ * @param block block structure
+ * @param num_latt_site_var number of variables per lattice site
+ * @param s Schwarz structure
+ */
 __global__ void
 cuda_blocks_vector_copy_noncontig_PRECISION_dyn_dev(		cuda_vector_PRECISION out, cuda_vector_PRECISION in,
 								int* DD_blocks_to_compute, block_struct* block,
@@ -1686,6 +2038,19 @@ cuda_blocks_vector_copy_noncontig_PRECISION_dyn_dev(		cuda_vector_PRECISION out,
 
 #endif // CUDA_DYNAMIC_PARALLELISM
 
+/**
+ * Device part of cuda_block_PRECISION_boundary_op_plus_naive for one boundary site of block block_id: eta -=
+ * the coupling to the +mu neighbor outside the block in direction ext_dir.
+ *
+ * @param eta output (GPU), already shifted to the block
+ * @param phi input (GPU), already shifted to the block
+ * @param block_id index of the block
+ * @param s Schwarz structure
+ * @param idx thread index within the block
+ * @param buf shared-memory buffer
+ * @param ext_dir direction (0..3)
+ * @param block block structure
+ */
 __forceinline__ __device__ void
 _cuda_block_PRECISION_boundary_op_plus_naive(			cu_cmplx_PRECISION *eta, cu_cmplx_PRECISION *phi, int block_id,
 								schwarz_PRECISION_struct_on_gpu *s, int idx, cu_cmplx_PRECISION *buf,
@@ -1749,6 +2114,21 @@ _cuda_block_PRECISION_boundary_op_plus_naive(			cu_cmplx_PRECISION *eta, cu_cmpl
 }
 
 
+/**
+ * out -= coupling of the boundary sites of each block to their +mu neighbors outside the block, direction
+ * ext_dir.
+ *
+ * @param out output vector (GPU)
+ * @param in input vector (GPU)
+ * @param s Schwarz structure
+ * @param thread_id thread id
+ * @param csw clover coefficient
+ * @param nr_threads_per_DD_block number of threads per domain-decomposition block
+ * @param DD_blocks_to_compute indices of the domain-decomposition blocks to compute
+ * @param num_latt_site_var number of variables per lattice site
+ * @param block block structure
+ * @param ext_dir direction (0..3)
+ */
 __global__ void
 cuda_block_PRECISION_boundary_op_plus_naive(			cu_cmplx_PRECISION* out, cu_cmplx_PRECISION* in,
 	                                                        schwarz_PRECISION_struct_on_gpu *s, int thread_id,
@@ -1783,6 +2163,19 @@ cuda_block_PRECISION_boundary_op_plus_naive(			cu_cmplx_PRECISION* out, cu_cmplx
 }
 
 
+/**
+ * Device part of cuda_block_PRECISION_boundary_op_minus_naive for one boundary site of block block_id: eta
+ * -= the coupling to the -mu neighbor outside the block in direction ext_dir.
+ *
+ * @param eta output (GPU), already shifted to the block
+ * @param phi input (GPU), already shifted to the block
+ * @param block_id index of the block
+ * @param s Schwarz structure
+ * @param idx thread index within the block
+ * @param buf shared-memory buffer
+ * @param ext_dir direction (0..3)
+ * @param block block structure
+ */
 __forceinline__ __device__ void
 _cuda_block_PRECISION_boundary_op_minus_naive(			cu_cmplx_PRECISION *eta, cu_cmplx_PRECISION *phi, int block_id,
 								schwarz_PRECISION_struct_on_gpu *s, int idx, cu_cmplx_PRECISION *buf,
@@ -1849,6 +2242,21 @@ _cuda_block_PRECISION_boundary_op_minus_naive(			cu_cmplx_PRECISION *eta, cu_cmp
 }
 
 
+/**
+ * out -= coupling of the boundary sites of each block to their -mu neighbors outside the block, direction
+ * ext_dir.
+ *
+ * @param out output vector (GPU)
+ * @param in input vector (GPU)
+ * @param s Schwarz structure
+ * @param thread_id thread id
+ * @param csw clover coefficient
+ * @param nr_threads_per_DD_block number of threads per domain-decomposition block
+ * @param DD_blocks_to_compute indices of the domain-decomposition blocks to compute
+ * @param num_latt_site_var number of variables per lattice site
+ * @param block block structure
+ * @param ext_dir direction (0..3)
+ */
 __global__ void
 cuda_block_PRECISION_boundary_op_minus_naive(			cu_cmplx_PRECISION* out, cu_cmplx_PRECISION* in,
                                                                 schwarz_PRECISION_struct_on_gpu *s, int thread_id,
@@ -1885,6 +2293,19 @@ cuda_block_PRECISION_boundary_op_minus_naive(			cu_cmplx_PRECISION* out, cu_cmpl
 
 // TODO: move the following boundary-related (host) functions to cuda_schwarz_generic.c ?
 
+/**
+ * Device part of cuda_n_block_PRECISION_boundary_op_plus_naive for one boundary site of block block_id: eta
+ * += the coupling to the +mu neighbor outside the block in direction ext_dir.
+ *
+ * @param eta output (GPU), already shifted to the block
+ * @param phi input (GPU), already shifted to the block
+ * @param block_id index of the block
+ * @param s Schwarz structure
+ * @param idx thread index within the block
+ * @param buf shared-memory buffer
+ * @param ext_dir direction (0..3)
+ * @param block block structure
+ */
 __forceinline__ __device__ void
 _cuda_n_block_PRECISION_boundary_op_plus_naive(			cu_cmplx_PRECISION *eta, cu_cmplx_PRECISION *phi, int block_id,
 								schwarz_PRECISION_struct_on_gpu *s, int idx, cu_cmplx_PRECISION *buf,
@@ -1947,6 +2368,19 @@ _cuda_n_block_PRECISION_boundary_op_plus_naive(			cu_cmplx_PRECISION *eta, cu_cm
 }
 
 
+/**
+ * Device part of cuda_n_block_PRECISION_boundary_op_minus_naive for one boundary site of block block_id: eta
+ * += the coupling to the -mu neighbor outside the block in direction ext_dir.
+ *
+ * @param eta output (GPU), already shifted to the block
+ * @param phi input (GPU), already shifted to the block
+ * @param block_id index of the block
+ * @param s Schwarz structure
+ * @param idx thread index within the block
+ * @param buf shared-memory buffer
+ * @param ext_dir direction (0..3)
+ * @param block block structure
+ */
 __forceinline__ __device__ void
 _cuda_n_block_PRECISION_boundary_op_minus_naive(		cu_cmplx_PRECISION *eta, cu_cmplx_PRECISION *phi, int block_id,
 								schwarz_PRECISION_struct_on_gpu *s, int idx, cu_cmplx_PRECISION *buf,
@@ -2105,6 +2539,17 @@ _cuda_block_d_plus_clover_PRECISION_6threads_naive(		cu_cmplx_PRECISION *eta, cu
 */
 
 
+/**
+ * Device part of cuda_block_site_clover_PRECISION: eta = A phi (clover term) on one site of a block.
+ *
+ * @param eta output (GPU), already shifted to the block
+ * @param phi input (GPU), already shifted to the block
+ * @param start first index
+ * @param s Schwarz structure
+ * @param idx thread index within the block
+ * @param op_clov clover term of the blocks
+ * @param csw clover coefficient
+ */
 __forceinline__ __device__ void
 _cuda_block_site_clover_PRECISION(					cu_cmplx_PRECISION *eta, cu_cmplx_PRECISION *phi, int start,
                                                                 schwarz_PRECISION_struct_on_gpu *s, int idx,
@@ -2150,6 +2595,21 @@ _cuda_block_site_clover_PRECISION(					cu_cmplx_PRECISION *eta, cu_cmplx_PRECISI
 }
 
 
+/**
+ * out += coupling of the boundary sites of each block to their +mu neighbors outside the block, direction
+ * ext_dir.
+ *
+ * @param out output vector (GPU)
+ * @param in input vector (GPU)
+ * @param s Schwarz structure
+ * @param thread_id thread id
+ * @param csw clover coefficient
+ * @param nr_threads_per_DD_block number of threads per domain-decomposition block
+ * @param DD_blocks_to_compute indices of the domain-decomposition blocks to compute
+ * @param num_latt_site_var number of variables per lattice site
+ * @param block block structure
+ * @param ext_dir direction (0..3)
+ */
 __global__ void
 cuda_n_block_PRECISION_boundary_op_plus_naive(			cu_cmplx_PRECISION* out, cu_cmplx_PRECISION* in,
                                                                 schwarz_PRECISION_struct_on_gpu *s, int thread_id,
@@ -2185,6 +2645,21 @@ cuda_n_block_PRECISION_boundary_op_plus_naive(			cu_cmplx_PRECISION* out, cu_cmp
 }
 
 
+/**
+ * out += coupling of the boundary sites of each block to their -mu neighbors outside the block, direction
+ * ext_dir.
+ *
+ * @param out output vector (GPU)
+ * @param in input vector (GPU)
+ * @param s Schwarz structure
+ * @param thread_id thread id
+ * @param csw clover coefficient
+ * @param nr_threads_per_DD_block number of threads per domain-decomposition block
+ * @param DD_blocks_to_compute indices of the domain-decomposition blocks to compute
+ * @param num_latt_site_var number of variables per lattice site
+ * @param block block structure
+ * @param ext_dir direction (0..3)
+ */
 __global__ void
 cuda_n_block_PRECISION_boundary_op_minus_naive(			cu_cmplx_PRECISION* out, cu_cmplx_PRECISION* in,
                                                                 schwarz_PRECISION_struct_on_gpu *s, int thread_id,
@@ -2220,6 +2695,19 @@ cuda_n_block_PRECISION_boundary_op_minus_naive(			cu_cmplx_PRECISION* out, cu_cm
 }
 
 
+/**
+ * out = A in (clover term) on all the sites of the domain-decomposition blocks.
+ *
+ * @param out output vector (GPU)
+ * @param in input vector (GPU)
+ * @param s Schwarz structure
+ * @param thread_id thread id
+ * @param csw clover coefficient
+ * @param nr_threads_per_DD_block number of threads per domain-decomposition block
+ * @param DD_blocks_to_compute indices of the domain-decomposition blocks to compute
+ * @param num_latt_site_var number of variables per lattice site
+ * @param block block structure
+ */
 __global__ void
 cuda_block_site_clover_PRECISION(					cu_cmplx_PRECISION* out, cu_cmplx_PRECISION* in, \
 			                                        schwarz_PRECISION_struct_on_gpu *s, int thread_id, \
@@ -2315,6 +2803,19 @@ cuda_block_site_clover_PRECISION(					cu_cmplx_PRECISION* out, cu_cmplx_PRECISIO
 }
 
 
+/**
+ * out = A in with a diagonal clover term (csw = 0: the self coupling is 4+m0 times the identity) on the
+ * sites of the blocks.
+ *
+ * @param out output vector (GPU)
+ * @param in input vector (GPU)
+ * @param s Schwarz structure
+ * @param thread_id thread id
+ * @param nr_threads_per_DD_block number of threads per domain-decomposition block
+ * @param DD_blocks_to_compute indices of the domain-decomposition blocks to compute
+ * @param num_latt_site_var number of variables per lattice site
+ * @param block block structure
+ */
 __global__ void
 cuda_clover_diag_PRECISION(                                     cu_cmplx_PRECISION* out, cu_cmplx_PRECISION* in, \
                                                                 schwarz_PRECISION_struct_on_gpu *s, int thread_id, \
@@ -2358,6 +2859,19 @@ cuda_clover_diag_PRECISION(                                     cu_cmplx_PRECISI
 // host functions
 
 
+/**
+ * out = D_oo^-1 in on the odd sites of the domain-decomposition blocks (6 threads per site).
+ *
+ * @param out output vector (GPU)
+ * @param in input vector (GPU)
+ * @param s Schwarz structure
+ * @param thread_id thread id
+ * @param csw clover coefficient
+ * @param nr_threads_per_DD_block number of threads per domain-decomposition block
+ * @param DD_blocks_to_compute indices of the domain-decomposition blocks to compute
+ * @param num_latt_site_var number of variables per lattice site
+ * @param block block structure
+ */
 __global__ void
 cuda_block_diag_oo_inv_PRECISION_6threads_opt(			cu_cmplx_PRECISION* out, cu_cmplx_PRECISION* in,
                                                                 schwarz_PRECISION_struct_on_gpu *s, int thread_id,
@@ -2469,6 +2983,19 @@ cuda_block_diag_oo_inv_PRECISION_6threads_opt(			cu_cmplx_PRECISION* out, cu_cmp
 }
 
 
+/**
+ * out = D_oo^-1 in on the odd sites of the domain-decomposition blocks (2 threads per site).
+ *
+ * @param out output vector (GPU)
+ * @param in input vector (GPU)
+ * @param s Schwarz structure
+ * @param thread_id thread id
+ * @param csw clover coefficient
+ * @param nr_threads_per_DD_block number of threads per domain-decomposition block
+ * @param DD_blocks_to_compute indices of the domain-decomposition blocks to compute
+ * @param num_latt_site_var number of variables per lattice site
+ * @param block block structure
+ */
 __global__ void
 cuda_block_diag_oo_inv_PRECISION_2threads_opt(			cu_cmplx_PRECISION* out, cu_cmplx_PRECISION* in,
                                                                 schwarz_PRECISION_struct_on_gpu *s, int thread_id,
@@ -2585,6 +3112,19 @@ cuda_block_diag_oo_inv_PRECISION_2threads_opt(			cu_cmplx_PRECISION* out, cu_cmp
 }
 
 
+/**
+ * out = D_ee in on the even sites of the domain-decomposition blocks (6 threads per site).
+ *
+ * @param out output vector (GPU)
+ * @param in input vector (GPU)
+ * @param s Schwarz structure
+ * @param thread_id thread id
+ * @param csw clover coefficient
+ * @param nr_threads_per_DD_block number of threads per domain-decomposition block
+ * @param DD_blocks_to_compute indices of the domain-decomposition blocks to compute
+ * @param num_latt_site_var number of variables per lattice site
+ * @param block block structure
+ */
 __global__ void
 cuda_block_diag_ee_PRECISION_6threads_opt(			cu_cmplx_PRECISION* out, cu_cmplx_PRECISION* in,
                                                                 schwarz_PRECISION_struct_on_gpu *s, int thread_id,
@@ -2694,6 +3234,19 @@ cuda_block_diag_ee_PRECISION_6threads_opt(			cu_cmplx_PRECISION* out, cu_cmplx_P
 }
 
 
+/**
+ * out = D_ee in on the even sites of the domain-decomposition blocks (2 threads per site).
+ *
+ * @param out output vector (GPU)
+ * @param in input vector (GPU)
+ * @param s Schwarz structure
+ * @param thread_id thread id
+ * @param csw clover coefficient
+ * @param nr_threads_per_DD_block number of threads per domain-decomposition block
+ * @param DD_blocks_to_compute indices of the domain-decomposition blocks to compute
+ * @param num_latt_site_var number of variables per lattice site
+ * @param block block structure
+ */
 __global__ void
 cuda_block_diag_ee_PRECISION_2threads_opt(			cu_cmplx_PRECISION* out, cu_cmplx_PRECISION* in,
                                                                 schwarz_PRECISION_struct_on_gpu *s, int thread_id,
@@ -2806,7 +3359,23 @@ cuda_block_diag_ee_PRECISION_2threads_opt(			cu_cmplx_PRECISION* out, cu_cmplx_P
 }
 
 
-// gamma_val and gamma_coo are both loaded into shared memory for this kernel
+/**
+ * eta += hopping term of the domain-decomposition blocks: contributions from the forward neighbors x+mu in
+ * direction ext_dir, inside each block, on the sites selected by amount (6 threads per site, links read from
+ * global memory; gamma_val and gamma_coo, the gamma matrices, are loaded into shared memory).
+ *
+ * @param out output vector (GPU)
+ * @param in input vector (GPU)
+ * @param s Schwarz structure
+ * @param thread_id thread id
+ * @param csw clover coefficient
+ * @param nr_threads_per_DD_block number of threads per domain-decomposition block
+ * @param DD_blocks_to_compute indices of the domain-decomposition blocks to compute
+ * @param num_latt_site_var number of variables per lattice site
+ * @param block block structure
+ * @param ext_dir direction (0..3)
+ * @param amount _FULL_SYSTEM, _EVEN_SITES or _ODD_SITES
+ */
 __global__ void
 cuda_block_n_hopping_term_PRECISION_plus_6threads_naive(	cu_cmplx_PRECISION* out, cu_cmplx_PRECISION* in,
                                                         	schwarz_PRECISION_struct_on_gpu *s, int thread_id,
@@ -2864,7 +3433,23 @@ cuda_block_n_hopping_term_PRECISION_plus_6threads_naive(	cu_cmplx_PRECISION* out
 }
 
 
-// gamma_val and gamma_coo are both loaded into shared memory for this kernel
+/**
+ * eta += hopping term of the domain-decomposition blocks: contributions from the forward neighbors x+mu in
+ * direction ext_dir, inside each block, on the sites selected by amount (2 threads per site, links staged in
+ * shared memory; gamma_val and gamma_coo, the gamma matrices, are loaded into shared memory).
+ *
+ * @param out output vector (GPU)
+ * @param in input vector (GPU)
+ * @param s Schwarz structure
+ * @param thread_id thread id
+ * @param csw clover coefficient
+ * @param nr_threads_per_DD_block number of threads per domain-decomposition block
+ * @param DD_blocks_to_compute indices of the domain-decomposition blocks to compute
+ * @param num_latt_site_var number of variables per lattice site
+ * @param block block structure
+ * @param ext_dir direction (0..3)
+ * @param amount _FULL_SYSTEM, _EVEN_SITES or _ODD_SITES
+ */
 __global__ void
 cuda_block_n_hopping_term_PRECISION_plus_2threads_opt(          cu_cmplx_PRECISION* out, cu_cmplx_PRECISION* in,
                                                                 schwarz_PRECISION_struct_on_gpu *s, int thread_id,
@@ -2907,7 +3492,23 @@ cuda_block_n_hopping_term_PRECISION_plus_2threads_opt(          cu_cmplx_PRECISI
 }
 
 
-// gamma_val and gamma_coo are both loaded into shared memory for this kernel
+/**
+ * eta += hopping term of the domain-decomposition blocks: contributions from the forward neighbors x+mu in
+ * direction ext_dir, inside each block, on the sites selected by amount (6 threads per site, links staged in
+ * shared memory; gamma_val and gamma_coo, the gamma matrices, are loaded into shared memory).
+ *
+ * @param out output vector (GPU)
+ * @param in input vector (GPU)
+ * @param s Schwarz structure
+ * @param thread_id thread id
+ * @param csw clover coefficient
+ * @param nr_threads_per_DD_block number of threads per domain-decomposition block
+ * @param DD_blocks_to_compute indices of the domain-decomposition blocks to compute
+ * @param num_latt_site_var number of variables per lattice site
+ * @param block block structure
+ * @param ext_dir direction (0..3)
+ * @param amount _FULL_SYSTEM, _EVEN_SITES or _ODD_SITES
+ */
 __global__ void
 cuda_block_n_hopping_term_PRECISION_plus_6threads_opt(		cu_cmplx_PRECISION* out, cu_cmplx_PRECISION* in,
                                                                 schwarz_PRECISION_struct_on_gpu *s, int thread_id,
@@ -2950,7 +3551,23 @@ cuda_block_n_hopping_term_PRECISION_plus_6threads_opt(		cu_cmplx_PRECISION* out,
 }
 
 
-// gamma_val and gamma_coo are both loaded into shared memory for this kernel
+/**
+ * eta += hopping term of the domain-decomposition blocks: contributions from the backward neighbors x-mu in
+ * direction ext_dir, inside each block, on the sites selected by amount (6 threads per site, links read from
+ * global memory; gamma_val and gamma_coo, the gamma matrices, are loaded into shared memory).
+ *
+ * @param out output vector (GPU)
+ * @param in input vector (GPU)
+ * @param s Schwarz structure
+ * @param thread_id thread id
+ * @param csw clover coefficient
+ * @param nr_threads_per_DD_block number of threads per domain-decomposition block
+ * @param DD_blocks_to_compute indices of the domain-decomposition blocks to compute
+ * @param num_latt_site_var number of variables per lattice site
+ * @param block block structure
+ * @param ext_dir direction (0..3)
+ * @param amount _FULL_SYSTEM, _EVEN_SITES or _ODD_SITES
+ */
 __global__ void
 cuda_block_n_hopping_term_PRECISION_minus_6threads_naive(	cu_cmplx_PRECISION* out, cu_cmplx_PRECISION* in,
                                                                 schwarz_PRECISION_struct_on_gpu *s, int thread_id,
@@ -2994,7 +3611,23 @@ cuda_block_n_hopping_term_PRECISION_minus_6threads_naive(	cu_cmplx_PRECISION* ou
 }
 
 
-// gamma_val and gamma_coo are both loaded into shared memory for this kernel
+/**
+ * eta += hopping term of the domain-decomposition blocks: contributions from the backward neighbors x-mu in
+ * direction ext_dir, inside each block, on the sites selected by amount (2 threads per site, links staged in
+ * shared memory; gamma_val and gamma_coo, the gamma matrices, are loaded into shared memory).
+ *
+ * @param out output vector (GPU)
+ * @param in input vector (GPU)
+ * @param s Schwarz structure
+ * @param thread_id thread id
+ * @param csw clover coefficient
+ * @param nr_threads_per_DD_block number of threads per domain-decomposition block
+ * @param DD_blocks_to_compute indices of the domain-decomposition blocks to compute
+ * @param num_latt_site_var number of variables per lattice site
+ * @param block block structure
+ * @param ext_dir direction (0..3)
+ * @param amount _FULL_SYSTEM, _EVEN_SITES or _ODD_SITES
+ */
 __global__ void
 cuda_block_n_hopping_term_PRECISION_minus_2threads_opt(         cu_cmplx_PRECISION* out, cu_cmplx_PRECISION* in,
                                                                 schwarz_PRECISION_struct_on_gpu *s, int thread_id,
@@ -3037,7 +3670,23 @@ cuda_block_n_hopping_term_PRECISION_minus_2threads_opt(         cu_cmplx_PRECISI
 }
 
 
-// gamma_val and gamma_coo are both loaded into shared memory for this kernel
+/**
+ * eta += hopping term of the domain-decomposition blocks: contributions from the backward neighbors x-mu in
+ * direction ext_dir, inside each block, on the sites selected by amount (6 threads per site, links staged in
+ * shared memory; gamma_val and gamma_coo, the gamma matrices, are loaded into shared memory).
+ *
+ * @param out output vector (GPU)
+ * @param in input vector (GPU)
+ * @param s Schwarz structure
+ * @param thread_id thread id
+ * @param csw clover coefficient
+ * @param nr_threads_per_DD_block number of threads per domain-decomposition block
+ * @param DD_blocks_to_compute indices of the domain-decomposition blocks to compute
+ * @param num_latt_site_var number of variables per lattice site
+ * @param block block structure
+ * @param ext_dir direction (0..3)
+ * @param amount _FULL_SYSTEM, _EVEN_SITES or _ODD_SITES
+ */
 __global__ void
 cuda_block_n_hopping_term_PRECISION_minus_6threads_opt(		cu_cmplx_PRECISION* out, cu_cmplx_PRECISION* in,
                                                                 schwarz_PRECISION_struct_on_gpu *s, int thread_id,
@@ -3080,6 +3729,23 @@ cuda_block_n_hopping_term_PRECISION_minus_6threads_opt(		cu_cmplx_PRECISION* out
 }
 
 
+/**
+ * eta -= hopping term of the domain-decomposition blocks: contributions from the forward neighbors x+mu in
+ * direction ext_dir, inside each block, on the sites selected by amount (6 threads per site, links read from
+ * global memory; gamma_val and gamma_coo, the gamma matrices, are loaded into shared memory).
+ *
+ * @param out output vector (GPU)
+ * @param in input vector (GPU)
+ * @param s Schwarz structure
+ * @param thread_id thread id
+ * @param csw clover coefficient
+ * @param nr_threads_per_DD_block number of threads per domain-decomposition block
+ * @param DD_blocks_to_compute indices of the domain-decomposition blocks to compute
+ * @param num_latt_site_var number of variables per lattice site
+ * @param block block structure
+ * @param ext_dir direction (0..3)
+ * @param amount _FULL_SYSTEM, _EVEN_SITES or _ODD_SITES
+ */
 __global__ void
 cuda_block_hopping_term_PRECISION_plus_6threads_naive(		cu_cmplx_PRECISION* out, cu_cmplx_PRECISION* in,
                                                                 schwarz_PRECISION_struct_on_gpu *s, int thread_id,
@@ -3141,6 +3807,23 @@ cuda_block_hopping_term_PRECISION_plus_6threads_naive(		cu_cmplx_PRECISION* out,
 }
 
 
+/**
+ * eta -= hopping term of the domain-decomposition blocks: contributions from the forward neighbors x+mu in
+ * direction ext_dir, inside each block, on the sites selected by amount (2 threads per site, links staged in
+ * shared memory; gamma_val and gamma_coo, the gamma matrices, are loaded into shared memory).
+ *
+ * @param out output vector (GPU)
+ * @param in input vector (GPU)
+ * @param s Schwarz structure
+ * @param thread_id thread id
+ * @param csw clover coefficient
+ * @param nr_threads_per_DD_block number of threads per domain-decomposition block
+ * @param DD_blocks_to_compute indices of the domain-decomposition blocks to compute
+ * @param num_latt_site_var number of variables per lattice site
+ * @param block block structure
+ * @param ext_dir direction (0..3)
+ * @param amount _FULL_SYSTEM, _EVEN_SITES or _ODD_SITES
+ */
 __global__ void
 cuda_block_hopping_term_PRECISION_plus_2threads_opt(            cu_cmplx_PRECISION* out, cu_cmplx_PRECISION* in,
                                                                 schwarz_PRECISION_struct_on_gpu *s, int thread_id,
@@ -3184,6 +3867,23 @@ cuda_block_hopping_term_PRECISION_plus_2threads_opt(            cu_cmplx_PRECISI
 }
 
 
+/**
+ * eta -= hopping term of the domain-decomposition blocks: contributions from the forward neighbors x+mu in
+ * direction ext_dir, inside each block, on the sites selected by amount (6 threads per site, links staged in
+ * shared memory; gamma_val and gamma_coo, the gamma matrices, are loaded into shared memory).
+ *
+ * @param out output vector (GPU)
+ * @param in input vector (GPU)
+ * @param s Schwarz structure
+ * @param thread_id thread id
+ * @param csw clover coefficient
+ * @param nr_threads_per_DD_block number of threads per domain-decomposition block
+ * @param DD_blocks_to_compute indices of the domain-decomposition blocks to compute
+ * @param num_latt_site_var number of variables per lattice site
+ * @param block block structure
+ * @param ext_dir direction (0..3)
+ * @param amount _FULL_SYSTEM, _EVEN_SITES or _ODD_SITES
+ */
 __global__ void
 cuda_block_hopping_term_PRECISION_plus_6threads_opt(		cu_cmplx_PRECISION* out, cu_cmplx_PRECISION* in,
                                                                 schwarz_PRECISION_struct_on_gpu *s, int thread_id,
@@ -3227,7 +3927,23 @@ cuda_block_hopping_term_PRECISION_plus_6threads_opt(		cu_cmplx_PRECISION* out, c
 }
 
 
-// gamma_val and gamma_coo are both loaded into shared memory for this kernel
+/**
+ * eta -= hopping term of the domain-decomposition blocks: contributions from the backward neighbors x-mu in
+ * direction ext_dir, inside each block, on the sites selected by amount (6 threads per site, links read from
+ * global memory; gamma_val and gamma_coo, the gamma matrices, are loaded into shared memory).
+ *
+ * @param out output vector (GPU)
+ * @param in input vector (GPU)
+ * @param s Schwarz structure
+ * @param thread_id thread id
+ * @param csw clover coefficient
+ * @param nr_threads_per_DD_block number of threads per domain-decomposition block
+ * @param DD_blocks_to_compute indices of the domain-decomposition blocks to compute
+ * @param num_latt_site_var number of variables per lattice site
+ * @param block block structure
+ * @param ext_dir direction (0..3)
+ * @param amount _FULL_SYSTEM, _EVEN_SITES or _ODD_SITES
+ */
 __global__ void
 cuda_block_hopping_term_PRECISION_minus_6threads_naive(		cu_cmplx_PRECISION* out, cu_cmplx_PRECISION* in,
                                                                 schwarz_PRECISION_struct_on_gpu *s, int thread_id,
@@ -3272,6 +3988,23 @@ cuda_block_hopping_term_PRECISION_minus_6threads_naive(		cu_cmplx_PRECISION* out
 }
 
 
+/**
+ * eta -= hopping term of the domain-decomposition blocks: contributions from the backward neighbors x-mu in
+ * direction ext_dir, inside each block, on the sites selected by amount (2 threads per site, links staged in
+ * shared memory; gamma_val and gamma_coo, the gamma matrices, are loaded into shared memory).
+ *
+ * @param out output vector (GPU)
+ * @param in input vector (GPU)
+ * @param s Schwarz structure
+ * @param thread_id thread id
+ * @param csw clover coefficient
+ * @param nr_threads_per_DD_block number of threads per domain-decomposition block
+ * @param DD_blocks_to_compute indices of the domain-decomposition blocks to compute
+ * @param num_latt_site_var number of variables per lattice site
+ * @param block block structure
+ * @param ext_dir direction (0..3)
+ * @param amount _FULL_SYSTEM, _EVEN_SITES or _ODD_SITES
+ */
 __global__ void
 cuda_block_hopping_term_PRECISION_minus_2threads_opt(           cu_cmplx_PRECISION* out, cu_cmplx_PRECISION* in,
                                                                 schwarz_PRECISION_struct_on_gpu *s, int thread_id,
@@ -3314,6 +4047,23 @@ cuda_block_hopping_term_PRECISION_minus_2threads_opt(           cu_cmplx_PRECISI
 }
 
 
+/**
+ * eta -= hopping term of the domain-decomposition blocks: contributions from the backward neighbors x-mu in
+ * direction ext_dir, inside each block, on the sites selected by amount (6 threads per site, links staged in
+ * shared memory; gamma_val and gamma_coo, the gamma matrices, are loaded into shared memory).
+ *
+ * @param out output vector (GPU)
+ * @param in input vector (GPU)
+ * @param s Schwarz structure
+ * @param thread_id thread id
+ * @param csw clover coefficient
+ * @param nr_threads_per_DD_block number of threads per domain-decomposition block
+ * @param DD_blocks_to_compute indices of the domain-decomposition blocks to compute
+ * @param num_latt_site_var number of variables per lattice site
+ * @param block block structure
+ * @param ext_dir direction (0..3)
+ * @param amount _FULL_SYSTEM, _EVEN_SITES or _ODD_SITES
+ */
 __global__ void
 cuda_block_hopping_term_PRECISION_minus_6threads_opt(		cu_cmplx_PRECISION* out, cu_cmplx_PRECISION* in,
                                                                 schwarz_PRECISION_struct_on_gpu *s, int thread_id,
@@ -3356,6 +4106,21 @@ cuda_block_hopping_term_PRECISION_minus_6threads_opt(		cu_cmplx_PRECISION* out, 
 }
 
 
+/**
+ * Schur complement of the blocks, out = (D_ee - D_eo D_oo^-1 D_oe) in, on the sites sites_to_solve of the
+ * given blocks, on a stream (the kernels of the operator parts as tuned in
+ * g.CUDA_threads_per_lattice_site_type*).
+ *
+ * @param out output vector (GPU)
+ * @param in input vector (GPU)
+ * @param s Schwarz structure
+ * @param l level
+ * @param nr_DD_blocks_to_compute number of blocks to compute
+ * @param DD_blocks_to_compute indices of the domain-decomposition blocks to compute
+ * @param streams CUDA streams
+ * @param stream_id index of the CUDA stream
+ * @param sites_to_solve _EVEN_SITES, _ODD_SITES or _FULL_SYSTEM
+ */
 extern "C" void
 cuda_apply_block_schur_complement_PRECISION(			cuda_vector_PRECISION out, cuda_vector_PRECISION in,
                                                                 schwarz_PRECISION_struct *s, level_struct *l,
@@ -3604,6 +4369,17 @@ cuda_apply_block_schur_complement_PRECISION(			cuda_vector_PRECISION out, cuda_v
 }
 
 
+/**
+ * Copies the given blocks of in to out with one cudaMemcpyAsync per block (blocks not contiguous in memory).
+ *
+ * @param out output vector (GPU)
+ * @param in input vector (GPU)
+ * @param nr_DD_blocks_to_compute number of blocks to compute
+ * @param s Schwarz structure
+ * @param l level
+ * @param DD_blocks_to_compute indices of the domain-decomposition blocks to compute
+ * @param streams CUDA streams
+ */
 extern "C" void
 cuda_blocks_vector_copy_noncontig_PRECISION_naive(		cuda_vector_PRECISION out, cuda_vector_PRECISION in,
                                                                 int nr_DD_blocks_to_compute, schwarz_PRECISION_struct* s,
@@ -3621,11 +4397,22 @@ cuda_blocks_vector_copy_noncontig_PRECISION_naive(		cuda_vector_PRECISION out, c
 
 
 #ifdef CUDA_DYNAMIC_PARALLELISM
-// Disabled: unused code that relies on CUDA Dynamic Parallelism (device-side kernel launches /
-// cudaMemcpyAsync). CDP is not supported under MPS, so its presence in the device-linked module
-// makes every kernel launch fail when several MPI ranks share one GPU.
-// Use of dynamic parallelism --> good idea, but not as good as odd-even launch
-// (see cuda_block_oe_vector_PRECISION_copy_6threads_opt(...))
+/**
+ * Disabled: unused code that relies on CUDA Dynamic Parallelism (device-side kernel launches /
+ * cudaMemcpyAsync). CDP is not supported under MPS, so its presence in the device-linked module makes every
+ * kernel launch fail when several MPI ranks share one GPU. Use of dynamic parallelism --> good idea, but not
+ * as good as odd-even launch (see cuda_block_oe_vector_PRECISION_copy_6threads_opt(...))  (kept for
+ * reference).
+ *
+ * @param out output vector (GPU)
+ * @param in input vector (GPU)
+ * @param nr_DD_blocks_to_compute number of blocks to compute
+ * @param s Schwarz structure
+ * @param l level
+ * @param DD_blocks_to_compute indices of the domain-decomposition blocks to compute
+ * @param streams CUDA streams
+ * @param stream_id index of the CUDA stream
+ */
 extern "C" void
 cuda_blocks_vector_copy_noncontig_PRECISION_dyn(		cuda_vector_PRECISION out, cuda_vector_PRECISION in,
                                                                 int nr_DD_blocks_to_compute, schwarz_PRECISION_struct* s,
@@ -3641,6 +4428,28 @@ cuda_blocks_vector_copy_noncontig_PRECISION_dyn(		cuda_vector_PRECISION out, cud
 
 #endif // CUDA_DYNAMIC_PARALLELISM
 
+/**
+ * Approximate solve of the odd-even reduced system of the given domain-decomposition blocks (Schwarz
+ * smoother on the GPU): D_oo^-1 on the odd sites, reduction to the even sites, minimal-residual iterations
+ * on the Schur complement (local_minres_PRECISION_CUDA), back-substitution to the odd sites, then update of
+ * phi, r and latest_iter (cuda_block_solve_update_*). With solve_at_cpu the CPU code
+ * block_solve_oddeven_PRECISION is used instead.
+ *
+ * @param phi solution (GPU), updated
+ * @param r residual (GPU), updated
+ * @param latest_iter latest correction (GPU), output
+ * @param start first entry (CPU solver only)
+ * @param nr_DD_blocks_to_compute number of blocks to compute
+ * @param s Schwarz structure
+ * @param l level
+ * @param threading thread information
+ * @param stream_id index of the CUDA stream
+ * @param streams CUDA streams
+ * @param solve_at_cpu 1: use the CPU block solver
+ * @param color color of the blocks
+ * @param DD_blocks_to_compute_gpu indices of the blocks to compute (GPU)
+ * @param DD_blocks_to_compute_cpu indices of the blocks to compute (host)
+ */
 extern "C" void
 cuda_block_solve_oddeven_PRECISION(				cuda_vector_PRECISION phi, cuda_vector_PRECISION r,
                                                                 cuda_vector_PRECISION latest_iter, int start,
@@ -3936,6 +4745,22 @@ cuda_block_solve_oddeven_PRECISION(				cuda_vector_PRECISION phi, cuda_vector_PR
 
 // TODO: move the following boundary-related (host) functions to cuda_schwarz_generic.c ?
 
+/**
+ * r -= coupling of the boundary sites of the given blocks to the neighboring blocks, in the four directions
+ * (both orientations).
+ *
+ * @param eta output (GPU), updated
+ * @param phi input (GPU)
+ * @param nr_DD_blocks_to_compute number of blocks to compute
+ * @param s Schwarz structure
+ * @param l level
+ * @param threading thread information
+ * @param stream_id index of the CUDA stream
+ * @param streams CUDA streams
+ * @param color color of the blocks
+ * @param DD_blocks_to_compute_gpu indices of the blocks to compute (GPU)
+ * @param DD_blocks_to_compute_cpu indices of the blocks to compute (host)
+ */
 extern "C" void
 cuda_block_PRECISION_boundary_op( 				cuda_vector_PRECISION eta, cuda_vector_PRECISION phi,
 	                                                        int nr_DD_blocks_to_compute, schwarz_PRECISION_struct *s,
@@ -3973,6 +4798,22 @@ cuda_block_PRECISION_boundary_op( 				cuda_vector_PRECISION eta, cuda_vector_PRE
   }
 }
 
+/**
+ * r += coupling of the boundary sites of the given blocks to the neighboring blocks, in the four directions
+ * (both orientations).
+ *
+ * @param eta output (GPU), updated
+ * @param phi input (GPU)
+ * @param nr_DD_blocks_to_compute number of blocks to compute
+ * @param s Schwarz structure
+ * @param l level
+ * @param threading thread information
+ * @param stream_id index of the CUDA stream
+ * @param streams CUDA streams
+ * @param color color of the blocks
+ * @param DD_blocks_to_compute_gpu indices of the blocks to compute (GPU)
+ * @param DD_blocks_to_compute_cpu indices of the blocks to compute (host)
+ */
 extern "C" void
 cuda_n_block_PRECISION_boundary_op(				cuda_vector_PRECISION eta, cuda_vector_PRECISION phi,
 	                                                        int nr_DD_blocks_to_compute, schwarz_PRECISION_struct *s,
@@ -4011,6 +4852,15 @@ cuda_n_block_PRECISION_boundary_op(				cuda_vector_PRECISION eta, cuda_vector_PR
   }
 }
 
+/**
+ * Schur complement of the finest-level odd-even operator on GPU vectors in the componentwise layout: out_e =
+ * (D_ee - D_eo D_oo^-1 D_oe) in_e (half-precision operator data when cuda_half_ops_PRECISION allows it).
+ *
+ * @param out output (GPU, componentwise)
+ * @param in input (GPU, componentwise)
+ * @param op operator
+ * @param l level
+ */
 void cuda_apply_schur_complement_PRECISION( cuda_vector_PRECISION out,
                                             cuda_vector_PRECISION in,
                                             operator_PRECISION_struct *op, level_struct *l ) {
@@ -4059,6 +4909,16 @@ void cuda_apply_schur_complement_PRECISION( cuda_vector_PRECISION out,
   cuda_vector_PRECISION_minus( out, out, tmp0, start_even, end_even, l, _CUDA_SYNC, 0, streams );
 }
 
+/**
+ * Schur complement of the finest-level odd-even operator on host vectors: copy and reordering to the
+ * componentwise layout on the GPU, cuda_apply_schur_complement_PRECISION, reordering and copy back.
+ *
+ * @param out output (host)
+ * @param in input (host)
+ * @param op operator
+ * @param l level
+ * @param threading thread information
+ */
 extern "C" void cuda_apply_schur_complement_PRECISION_vectorwrapper(vector_PRECISION out, vector_PRECISION in,
                                                                     operator_PRECISION_struct *op, level_struct *l,
                                                                     struct Thread *threading){
@@ -4110,6 +4970,17 @@ extern "C" void cuda_apply_schur_complement_PRECISION_vectorwrapper(vector_PRECI
   SYNC_CORES(threading)
 }
 
+/**
+ * eta -= hopping term (D_eo or D_oe) of the finest-level odd-even operator on GPU vectors in the
+ * componentwise layout: projections, exchange of the boundaries, gather
+ * (cuda_hopping_project/gather_componentwise kernels, half-precision links when allowed).
+ *
+ * @param eta output (GPU, componentwise), updated
+ * @param phi input (GPU, componentwise)
+ * @param op operator
+ * @param amount _FULL_SYSTEM, _EVEN_SITES or _ODD_SITES
+ * @param l level
+ */
 void cuda_hopping_term_PRECISION( cuda_vector_PRECISION eta, cuda_vector_PRECISION phi, operator_PRECISION_struct *op,
                                   const int amount, level_struct *l ) {
 
@@ -4208,6 +5079,12 @@ void cuda_hopping_term_PRECISION( cuda_vector_PRECISION eta, cuda_vector_PRECISI
   endProfilingRange(profilingRangeOperator);
 }
 
+/**
+ * Initializes the GPU pointers of the odd-even operator of the finest level (l->oe_op_PRECISION).
+ *
+ * @param in host operator (not used)
+ * @param l level
+ */
 extern "C" void cuda_oddeven_setup_PRECISION_init( operator_double_struct *in, level_struct *l ) {
   operator_PRECISION_struct *op = &(l->oe_op_PRECISION);
 
@@ -4229,6 +5106,14 @@ extern "C" void cuda_oddeven_setup_PRECISION_init( operator_double_struct *in, l
   }
 }
 
+/**
+ * Allocates the GPU data of the odd-even operator of the finest level: links and clover term (componentwise
+ * layout; for method 4 also a copy of D_oo before its inversion), neighbor table, projection buffers, work
+ * vectors and communication buffers.
+ *
+ * @param in host operator (not used)
+ * @param l level
+ */
 extern "C" void cuda_oddeven_setup_PRECISION_alloc( operator_double_struct *in, level_struct *l ) {
 
 /*********************************************************************************
@@ -4269,6 +5154,13 @@ extern "C" void cuda_oddeven_setup_PRECISION_alloc( operator_double_struct *in, 
   CUDA_MALLOC( op->D_gpu, cu_cmplx_PRECISION, 4 * 9 * l->num_inner_lattice_sites );
 }
 
+/**
+ * Fills the GPU data of the odd-even operator of the finest level from the host operator: reordering of the
+ * links, the clover term and D_oo^-1 into the componentwise odd-even layout, neighbor and boundary tables.
+ *
+ * @param in host operator
+ * @param l level
+ */
 extern "C" void cuda_oddeven_setup_PRECISION_setup( operator_double_struct *in, level_struct *l ) {
   int mu, length[2];
   operator_PRECISION_struct *op = &(l->oe_op_PRECISION);  
@@ -4351,6 +5243,11 @@ extern "C" void cuda_oddeven_setup_PRECISION_setup( operator_double_struct *in, 
   cuda_half_ops_PRECISION_invalidate(op);
 }
 
+/**
+ * Frees the GPU data of the odd-even operator of the finest level.
+ *
+ * @param l level
+ */
 extern "C" void cuda_oddeven_setup_PRECISION_free( level_struct *l ) {
 
   int mu, le[4], N[4], length[2];
@@ -4402,6 +5299,16 @@ extern "C" void cuda_oddeven_setup_PRECISION_free( level_struct *l ) {
   }
 }
 
+/**
+ * Odd-even smoother of the finest level on GPU vectors (componentwise, odd-even ordering): x_o = D_oo^-1
+ * b_o, b_e -= D_eo x_o, GMRES (or Richardson) on the Schur complement for x_e, x_o = D_oo^-1 (b_o - D_oe
+ * x_e). The half-precision operator and Arnoldi basis are allowed inside (g.cuda_half_smoother).
+ *
+ * @param p solver structure
+ * @param op operator
+ * @param l level
+ * @param threading thread information
+ */
 void cuda_solve_oddeven_PRECISION( gmres_PRECISION_struct *p, operator_PRECISION_struct *op,
                                    level_struct *l, struct Thread *threading ){
 
@@ -4494,8 +5401,17 @@ void cuda_solve_oddeven_PRECISION( gmres_PRECISION_struct *p, operator_PRECISION
 void cuda_apply_oe_op_PRECISION( cuda_vector_PRECISION out, cuda_vector_PRECISION in,
                                  operator_PRECISION_struct *op, level_struct *l );
 
-// block ordering (site by site, as the host vectors of the finest level) -> odd-even ordering,
-// component-wise within the even and within the odd sites (as reorderArrayByComponent)
+/**
+ * block ordering (site by site, as the host vectors of the finest level) -> odd-even ordering,
+ * component-wise within the even and within the odd sites (as reorderArrayByComponent)
+ *
+ * @param out output (GPU), odd-even componentwise
+ * @param in input (GPU), block ordering
+ * @param perm site permutation, block ordering -> odd-even ordering (GPU)
+ * @param n_sites number of sites
+ * @param n_even number of even sites
+ * @param nsv number of variables per site
+ */
 __global__ void cuda_block_to_oddeven_componentwise_PRECISION( cu_cmplx_PRECISION *out, const cu_cmplx_PRECISION *in,
                                                                const int *perm, int n_sites, int n_even, int nsv ) {
   int m = blockIdx.x*blockDim.x + threadIdx.x;
@@ -4508,7 +5424,16 @@ __global__ void cuda_block_to_oddeven_componentwise_PRECISION( cu_cmplx_PRECISIO
     dst[c*stride] = src[c];
 }
 
-// phi (block ordering) += x (odd-even ordering, component-wise)
+/**
+ * phi (block ordering) += x (odd-even ordering, component-wise)
+ *
+ * @param phi vector (GPU), block ordering, updated
+ * @param x vector (GPU), odd-even componentwise ordering
+ * @param perm site permutation, block ordering -> odd-even ordering (GPU)
+ * @param n_sites number of sites
+ * @param n_even number of even sites
+ * @param nsv number of variables per site
+ */
 __global__ void cuda_add_oddeven_componentwise_to_block_PRECISION( cu_cmplx_PRECISION *phi, const cu_cmplx_PRECISION *x,
                                                                    const int *perm, int n_sites, int n_even, int nsv ) {
   int m = blockIdx.x*blockDim.x + threadIdx.x;
@@ -4524,12 +5449,19 @@ __global__ void cuda_add_oddeven_componentwise_to_block_PRECISION( cu_cmplx_PREC
 }
 
 
-// Depth-0 smoother with phi and eta already on the GPU: phi is the result of the last
-// interpolation (l->is_PRECISION.phi_gpu) and eta the input of the last restriction
-// (l->is_PRECISION.eta_gpu), see cuda_interpolation_generic.cu. Checks that the copies on the GPU
-// belong to these host vectors; the tags are consumed in any case, as the smoother changes phi.
-// Called by all threads at the beginning of the depth-0 odd-even smoother. Returns 1 if
-// cuda_solve_oddeven_PRECISION_resident can be used, 0 otherwise.
+/**
+ * Depth-0 smoother with phi and eta already on the GPU: phi is the result of the last interpolation
+ * (l->is_PRECISION.phi_gpu) and eta the input of the last restriction (l->is_PRECISION.eta_gpu), see
+ * cuda_interpolation_generic.cu. Checks that the copies on the GPU belong to these host vectors; the tags
+ * are consumed in any case, as the smoother changes phi. Called by all threads at the beginning of the
+ * depth-0 odd-even smoother. Returns 1 if cuda_solve_oddeven_PRECISION_resident can be used, 0 otherwise.
+ *
+ * @param phi input (GPU), already shifted to the block
+ * @param eta output (GPU), already shifted to the block
+ * @param res _RES or _NO_RES (whether the residual eta - D phi is formed)
+ * @param l level
+ * @param threading thread information
+ */
 extern "C" int cuda_smoother_resident_PRECISION_check( vector_PRECISION phi, vector_PRECISION eta, int res,
                                                        level_struct *l, struct Thread *threading ) {
 
@@ -4562,11 +5494,19 @@ extern "C" int cuda_smoother_resident_PRECISION_check( vector_PRECISION phi, vec
 }
 
 
-// Depth-0 smoother phi <- phi + M^-1 ( eta - D phi ), entirely on the GPU, with phi and eta already
-// there (see cuda_smoother_resident_PRECISION_check): as cuda_solve_oddeven_PRECISION_vectorwrapper
-// with initial_guess_zero = _RES, but the reordering to the odd-even ordering and back is done on
-// the GPU instead of block_to_oddeven_PRECISION and oddeven_to_block_PRECISION on the CPU, b and x
-// are not copied to the GPU, and phi is copied to the host once at the end.
+/**
+ * Depth-0 smoother phi <- phi + M^-1 ( eta - D phi ), entirely on the GPU, with phi and eta already there
+ * (see cuda_smoother_resident_PRECISION_check): as cuda_solve_oddeven_PRECISION_vectorwrapper with
+ * initial_guess_zero = _RES, but the reordering to the odd-even ordering and back is done on the GPU instead
+ * of block_to_oddeven_PRECISION and oddeven_to_block_PRECISION on the CPU, b and x are not copied to the
+ * GPU, and phi is copied to the host once at the end.
+ *
+ * @param phi input (GPU), already shifted to the block
+ * @param p solver structure
+ * @param op operator
+ * @param l level
+ * @param threading thread information
+ */
 extern "C" void cuda_solve_oddeven_PRECISION_resident( vector_PRECISION phi, gmres_PRECISION_struct *p,
                                                        operator_PRECISION_struct *op, level_struct *l,
                                                        struct Thread *threading ) {
@@ -4638,6 +5578,16 @@ extern "C" void cuda_solve_oddeven_PRECISION_resident( vector_PRECISION phi, gmr
 }
 
 
+/**
+ * Full finest-level operator in odd-even ordering on GPU vectors: out_e = D_ee in_e + D_eo in_o, out_o =
+ * D_oe in_e + D_oo in_o (D_oo from its single-precision copy, since this operator computes the residual
+ * before the smoother, outside the half-precision window).
+ *
+ * @param out output vector (GPU)
+ * @param in input vector (GPU)
+ * @param op operator
+ * @param l level
+ */
 void cuda_apply_oe_op_PRECISION( cuda_vector_PRECISION out, cuda_vector_PRECISION in,
                                  operator_PRECISION_struct *op, level_struct *l ){
 
@@ -4699,6 +5649,15 @@ void cuda_apply_oe_op_PRECISION( cuda_vector_PRECISION out, cuda_vector_PRECISIO
                                op->num_odd_sites*l->num_lattice_site_var, l, _CUDA_SYNC, 0, streams );
 }
 
+/**
+ * Odd-even smoother of the finest level on host vectors: reordering to the odd-even ordering (CPU),
+ * residual, copies to the GPU, cuda_solve_oddeven_PRECISION, copy back and update of the host solution.
+ *
+ * @param p solver structure
+ * @param op operator
+ * @param l level
+ * @param threading thread information
+ */
 extern "C" void cuda_solve_oddeven_PRECISION_vectorwrapper( gmres_PRECISION_struct *p, operator_PRECISION_struct *op,
                                                             level_struct *l, struct Thread *threading ){
 
