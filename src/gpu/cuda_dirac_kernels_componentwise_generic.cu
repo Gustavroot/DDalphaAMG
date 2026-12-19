@@ -1,3 +1,9 @@
+/**
+ * @file
+ * CUDA kernels of the Wilson-Dirac operator in the componentwise layout (entry c of all the sites stored
+ * contiguously): self coupling (clover term, D_ee, D_oo^-1) and the fused hopping term (projection and
+ * gather), each in single/double and, with -DCUDA_HALF_OPERATORS, half-precision operator data.
+ */
 #include "cuda_complex.h"
 #include "cuda_complex_cxx.h"
 #include "cuda_complex_operators.h"
@@ -13,6 +19,16 @@
 #include "clifford.h"
 #undef CU_OVERWRITE_I
 
+/**
+ * Clover term eta = A phi on each site, componentwise layout, clover data of type DT (scale 1 for
+ * float/double, the global scale for __half2).
+ *
+ * @param eta output spinor field (GPU)
+ * @param phi input spinor field (GPU)
+ * @param clover clover data (componentwise layout)
+ * @param scale scale of the clover data (1 unless half precision)
+ * @param num_sites number of sites (threads beyond it return)
+ */
 template <typename DT>
 __device__ __forceinline__ void cuda_site_clover_componentwise_body_PRECISION(cuda_vector_PRECISION eta,
                                                          cu_cmplx_PRECISION const* phi,
@@ -105,6 +121,16 @@ __device__ __forceinline__ void cuda_site_clover_componentwise_body_PRECISION(cu
   caEta[11] += cu_conj_PRECISION(caClover[41]) * caPhi[10];
 }
 
+/**
+ * Even-even block of the self coupling, eta = D_ee phi, on each site (componentwise layout, data of type
+ * DT).
+ *
+ * @param eta output spinor field (GPU)
+ * @param phi input spinor field (GPU)
+ * @param clover clover data (componentwise layout)
+ * @param scale scale of the clover data (1 unless half precision)
+ * @param num_sites number of sites (threads beyond it return)
+ */
 template <typename DT>
 __device__ __forceinline__ void cuda_site_diag_ee_componentwise_body_PRECISION(cuda_vector_PRECISION eta,
                                                           cu_cmplx_PRECISION const* phi,
@@ -150,6 +176,15 @@ __device__ __forceinline__ void cuda_site_diag_ee_componentwise_body_PRECISION(c
   }
 }
 
+/**
+ * Inverse of the odd-odd block, eta = D_oo^-1 phi, on each site (componentwise layout, data of type DT).
+ *
+ * @param eta output spinor field (GPU)
+ * @param phi input spinor field (GPU)
+ * @param clover clover data (componentwise layout)
+ * @param scale scale of the clover data (1 unless half precision)
+ * @param num_sites number of sites (threads beyond it return)
+ */
 template <typename DT>
 __device__ __forceinline__ void cuda_site_diag_oo_inv_componentwise_body_PRECISION(cuda_vector_PRECISION eta,
                                                               cu_cmplx_PRECISION const* phi,
@@ -201,8 +236,13 @@ __device__ __forceinline__ void cuda_site_diag_oo_inv_componentwise_body_PRECISI
 // Fused hopping term
 // ---------------------------------------------------------------------------------------------
 
-// 6 consecutive complex numbers (one chunk of a prp/prn buffer): 16-byte loads and stores.
-// The chunks start at multiples of 6 elements of a cudaMalloc'ed buffer, so they are 16-byte aligned.
+/**
+ * 6 consecutive complex numbers (one chunk of a prp/prn buffer): 16-byte loads and stores. The chunks start
+ * at multiples of 6 elements of a cudaMalloc'ed buffer, so they are 16-byte aligned.
+ *
+ * @param v output: the 6 numbers
+ * @param p source
+ */
 __device__ inline void hopping_load6_PRECISION(cu_cmplx_PRECISION* v, cu_cmplx_PRECISION const* p) {
   if constexpr (sizeof(cu_cmplx_PRECISION) == 8) {
     float4 const* q = reinterpret_cast<float4 const*>(p);
@@ -217,6 +257,13 @@ __device__ inline void hopping_load6_PRECISION(cu_cmplx_PRECISION* v, cu_cmplx_P
   }
 }
 
+/**
+ * Stores 6 consecutive complex numbers (one chunk of a prp/prn buffer) with 16-byte stores (see
+ * hopping_load6_PRECISION).
+ *
+ * @param p destination
+ * @param v the 6 numbers
+ */
 __device__ inline void hopping_store6_PRECISION(cu_cmplx_PRECISION* p, cu_cmplx_PRECISION const* v) {
   if constexpr (sizeof(cu_cmplx_PRECISION) == 8) {
     float4* q = reinterpret_cast<float4*>(p);
@@ -228,10 +275,15 @@ __device__ inline void hopping_store6_PRECISION(cu_cmplx_PRECISION* p, cu_cmplx_
   }
 }
 
-// Half-precision chunk of a prn/prp buffer: the 6 complex numbers of a site as 6 __half2
-// (24 bytes) scaled by the largest |re|, |im| of the chunk, followed by that scale as a float and
-// 4 unused bytes: 32 bytes = 4 cu_cmplx_float per site (instead of 6), i.e. one aligned sector.
-// Stored with two 16-byte stores, read with two 16-byte loads.
+/**
+ * Half-precision chunk of a prn/prp buffer: the 6 complex numbers of a site as 6 __half2 (24 bytes) scaled
+ * by the largest |re|, |im| of the chunk, followed by that scale as a float and 4 unused bytes: 32 bytes = 4
+ * cu_cmplx_float per site (instead of 6), i.e. one aligned sector. Stored with two 16-byte stores, read with
+ * two 16-byte loads.
+ *
+ * @param p destination
+ * @param v the 6 complex numbers
+ */
 __device__ inline void hopping_store_chunk_half_PRECISION(cu_cmplx_PRECISION* p, cu_cmplx_PRECISION const* v) {
   float m = 0.0f;
 #pragma unroll
@@ -248,6 +300,13 @@ __device__ inline void hopping_store_chunk_half_PRECISION(cu_cmplx_PRECISION* p,
   q[1] = make_uint4(w[4], w[5], __float_as_uint(m), 0u);
 }
 
+/**
+ * Loads a half-precision chunk of a prn/prp buffer (see hopping_store_chunk_half_PRECISION) as 6 complex
+ * numbers.
+ *
+ * @param v the 6 complex numbers
+ * @param p source
+ */
 __device__ inline void hopping_load_chunk_half_PRECISION(cu_cmplx_PRECISION* v, cu_cmplx_PRECISION const* p) {
   uint4 const* q = reinterpret_cast<uint4 const*>(p);
   const uint4 a = q[0], b = q[1];
@@ -261,21 +320,42 @@ __device__ inline void hopping_load_chunk_half_PRECISION(cu_cmplx_PRECISION* v, 
   }
 }
 
-// chunk of site s of a prn/prp buffer, in float (6 per site) or half precision (HALF, 4 per site)
+/**
+ * chunk of site s of a prn/prp buffer, in float (6 per site) or half precision (HALF, 4 per site)
+ *
+ * @param buf prn/prp buffer
+ * @param s site
+ * @param v the 6 complex numbers
+ */
 template <bool HALF>
 __device__ inline void hopping_store_chunk_PRECISION(cu_cmplx_PRECISION* buf, size_t s, cu_cmplx_PRECISION const* v) {
   if constexpr (HALF) hopping_store_chunk_half_PRECISION(buf + CUDA_HOPPING_HALF_CHUNK * s, v);
   else hopping_store6_PRECISION(buf + 6 * s, v);
 }
+/**
+ * Loads the chunk of site s of a prn/prp buffer, in float (6 per site) or half precision (HALF, 4 per site).
+ *
+ * @param v the 6 complex numbers
+ * @param buf prn/prp buffer
+ * @param s site
+ */
 template <bool HALF>
 __device__ inline void hopping_load_chunk_PRECISION(cu_cmplx_PRECISION* v, cu_cmplx_PRECISION const* buf, size_t s) {
   if constexpr (HALF) hopping_load_chunk_half_PRECISION(v, buf + CUDA_HOPPING_HALF_CHUNK * s);
   else hopping_load6_PRECISION(v, buf + 6 * s);
 }
 
-// the 9 entries of U_mu at site idx, from the float (HALF = false) or half-precision links;
-// pointers passed by value (taking the address of the kernel parameter struct would copy it to
-// local memory)
+/**
+ * the 9 entries of U_mu at site idx, from the float (HALF = false) or half-precision links; pointers passed
+ * by value (taking the address of the kernel parameter struct would copy it to local memory)
+ *
+ * @param U output: the 9 entries of the link
+ * @param D float links
+ * @param Dh half-precision links
+ * @param Dh_scale scale of the half-precision links
+ * @param idx site
+ * @param num_sites number of sites (threads beyond it return)
+ */
 template <bool HALF>
 __device__ inline void hopping_load_links_PRECISION(cu_cmplx_PRECISION* U, cu_cmplx_PRECISION const* D,
                                                     __half2 const* Dh, float Dh_scale, size_t idx,
@@ -316,6 +396,17 @@ __device__ inline void hopping_load_links_PRECISION(cu_cmplx_PRECISION* U, cu_cm
     hopping_store_chunk_PRECISION<HALF>(args.prp[mu], (size_t) neighbors[4 * idx + mu], r);     \
   } while (0)
 
+/**
+ * First half of the fused hopping term, one thread per site: the spin projections of phi in the four
+ * directions, written to the prn buffers at the site and, multiplied by U_mu^dagger, to the prp buffers at
+ * the +mu neighbor (float or half-precision links and buffers).
+ *
+ * @param args prn/prp buffers and links of the four directions
+ * @param phi input spinor field (GPU)
+ * @param neighbors neighbor table (4 per site)
+ * @param start first index
+ * @param num_sites number of sites (threads beyond it return)
+ */
 template <bool HALF>
 __device__ __forceinline__ void cuda_hopping_project_componentwise_body_PRECISION(cuda_hopping_args_PRECISION args,
                                                              cu_cmplx_PRECISION const* phi,
@@ -370,6 +461,16 @@ __device__ __forceinline__ void cuda_hopping_project_componentwise_body_PRECISIO
     }                                                                                            \
   } while (0)
 
+/**
+ * Second half of the fused hopping term, one thread per site: multiplies the received prn chunks of the +mu
+ * neighbors by U_mu, adds the prp chunks, and subtracts the reconstructed spinors from eta.
+ *
+ * @param eta output spinor field (GPU)
+ * @param args prn/prp buffers and links of the four directions
+ * @param neighbors neighbor table (4 per site)
+ * @param start first index
+ * @param num_sites number of sites (threads beyond it return)
+ */
 template <bool HALF>
 __device__ __forceinline__ void cuda_hopping_gather_componentwise_body_PRECISION(cu_cmplx_PRECISION* eta,
                                                             cuda_hopping_args_PRECISION args,
@@ -394,12 +495,30 @@ __device__ __forceinline__ void cuda_hopping_gather_componentwise_body_PRECISION
   for (int i = 0; i < 12; i++) caEta[i] = e[i];
 }
 
+/**
+ * Kernel of cuda_hopping_project_componentwise_body_PRECISION with single/double links and buffers.
+ *
+ * @param args prn/prp buffers and links of the four directions
+ * @param phi input spinor field (GPU)
+ * @param neighbors neighbor table (4 per site)
+ * @param start first index
+ * @param num_sites number of sites (threads beyond it return)
+ */
 __global__ void cuda_hopping_project_componentwise_PRECISION(cuda_hopping_args_PRECISION args,
                                                              cu_cmplx_PRECISION const* phi,
                                                              int const* neighbors, size_t start,
                                                              size_t num_sites) {
   cuda_hopping_project_componentwise_body_PRECISION<false>(args, phi, neighbors, start, num_sites);
 }
+/**
+ * Kernel of cuda_hopping_project_componentwise_body_PRECISION with half-precision links and buffers.
+ *
+ * @param args prn/prp buffers and links of the four directions
+ * @param phi input spinor field (GPU)
+ * @param neighbors neighbor table (4 per site)
+ * @param start first index
+ * @param num_sites number of sites (threads beyond it return)
+ */
 __global__ void cuda_hopping_project_componentwise_half_PRECISION(cuda_hopping_args_PRECISION args,
                                                              cu_cmplx_PRECISION const* phi,
                                                              int const* neighbors, size_t start,
@@ -407,12 +526,30 @@ __global__ void cuda_hopping_project_componentwise_half_PRECISION(cuda_hopping_a
   cuda_hopping_project_componentwise_body_PRECISION<true>(args, phi, neighbors, start, num_sites);
 }
 
+/**
+ * Kernel of cuda_hopping_gather_componentwise_body_PRECISION with single/double links and buffers.
+ *
+ * @param eta output spinor field (GPU)
+ * @param args prn/prp buffers and links of the four directions
+ * @param neighbors neighbor table (4 per site)
+ * @param start first index
+ * @param num_sites number of sites (threads beyond it return)
+ */
 __global__ void cuda_hopping_gather_componentwise_PRECISION(cu_cmplx_PRECISION* eta,
                                                             cuda_hopping_args_PRECISION args,
                                                             int const* neighbors, size_t start,
                                                             size_t num_sites) {
   cuda_hopping_gather_componentwise_body_PRECISION<false>(eta, args, neighbors, start, num_sites);
 }
+/**
+ * Kernel of cuda_hopping_gather_componentwise_body_PRECISION with half-precision links and buffers.
+ *
+ * @param eta output spinor field (GPU)
+ * @param args prn/prp buffers and links of the four directions
+ * @param neighbors neighbor table (4 per site)
+ * @param start first index
+ * @param num_sites number of sites (threads beyond it return)
+ */
 __global__ void cuda_hopping_gather_componentwise_half_PRECISION(cu_cmplx_PRECISION* eta,
                                                             cuda_hopping_args_PRECISION args,
                                                             int const* neighbors, size_t start,
@@ -420,32 +557,83 @@ __global__ void cuda_hopping_gather_componentwise_half_PRECISION(cu_cmplx_PRECIS
   cuda_hopping_gather_componentwise_body_PRECISION<true>(eta, args, neighbors, start, num_sites);
 }
 
-// clover term, D_ee and D_oo^-1 with float/double (scale 1) or half-precision clover data
+/**
+ * Clover term, D_ee and D_oo^-1 with float/double (scale 1) or half-precision clover data. This kernel:
+ * clover term eta = A phi with float/double data.
+ *
+ * @param eta output spinor field (GPU)
+ * @param phi input spinor field (GPU)
+ * @param clover clover data (componentwise layout)
+ * @param num_sites number of sites (threads beyond it return)
+ */
 __global__ void cuda_site_clover_componentwise_PRECISION(cuda_vector_PRECISION eta, cu_cmplx_PRECISION const* phi,
     cu_cmplx_PRECISION const* clover, size_t num_sites) {
   cuda_site_clover_componentwise_body_PRECISION(eta, phi, clover, 1.0f, num_sites);
 }
 
+/**
+ * Clover term eta = A phi with the half-precision clover data.
+ *
+ * @param eta output spinor field (GPU)
+ * @param phi input spinor field (GPU)
+ * @param clover clover data (componentwise layout)
+ * @param scale scale of the clover data (1 unless half precision)
+ * @param num_sites number of sites (threads beyond it return)
+ */
 __global__ void cuda_site_clover_componentwise_half_PRECISION(cuda_vector_PRECISION eta, cu_cmplx_PRECISION const* phi,
     __half2 const* clover, float scale, size_t num_sites) {
   cuda_site_clover_componentwise_body_PRECISION(eta, phi, clover, scale, num_sites);
 }
 
+/**
+ * eta = D_ee phi with float/double clover data.
+ *
+ * @param eta output spinor field (GPU)
+ * @param phi input spinor field (GPU)
+ * @param clover clover data (componentwise layout)
+ * @param num_sites number of sites (threads beyond it return)
+ */
 __global__ void cuda_site_diag_ee_componentwise_PRECISION(cuda_vector_PRECISION eta, cu_cmplx_PRECISION const* phi,
     cu_cmplx_PRECISION const* clover, size_t num_sites) {
   cuda_site_diag_ee_componentwise_body_PRECISION(eta, phi, clover, 1.0f, num_sites);
 }
 
+/**
+ * eta = D_ee phi with the half-precision clover data.
+ *
+ * @param eta output spinor field (GPU)
+ * @param phi input spinor field (GPU)
+ * @param clover clover data (componentwise layout)
+ * @param scale scale of the clover data (1 unless half precision)
+ * @param num_sites number of sites (threads beyond it return)
+ */
 __global__ void cuda_site_diag_ee_componentwise_half_PRECISION(cuda_vector_PRECISION eta, cu_cmplx_PRECISION const* phi,
     __half2 const* clover, float scale, size_t num_sites) {
   cuda_site_diag_ee_componentwise_body_PRECISION(eta, phi, clover, scale, num_sites);
 }
 
+/**
+ * eta = D_oo^-1 phi with float/double clover data.
+ *
+ * @param eta output spinor field (GPU)
+ * @param phi input spinor field (GPU)
+ * @param clover clover data (componentwise layout)
+ * @param num_sites number of sites (threads beyond it return)
+ */
 __global__ void cuda_site_diag_oo_inv_componentwise_PRECISION(cuda_vector_PRECISION eta, cu_cmplx_PRECISION const* phi,
     cu_cmplx_PRECISION const* clover, size_t num_sites) {
   cuda_site_diag_oo_inv_componentwise_body_PRECISION(eta, phi, clover, 1.0f, num_sites);
 }
 
+/**
+ * eta = D_oo^-1 phi with the half-precision clover data.
+ *
+ * @param eta output spinor field (GPU)
+ * @param phi input spinor field (GPU)
+ * @param clover clover data (componentwise layout)
+ * @param scale scale of the clover data (1 unless half precision)
+ * @param num_sites number of sites (threads beyond it return)
+ */
 __global__ void cuda_site_diag_oo_inv_componentwise_half_PRECISION(cuda_vector_PRECISION eta, cu_cmplx_PRECISION const* phi,
     __half2 const* clover, float scale, size_t num_sites) {
   cuda_site_diag_oo_inv_componentwise_body_PRECISION(eta, phi, clover, scale, num_sites);

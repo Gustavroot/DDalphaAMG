@@ -372,8 +372,8 @@ extern "C" int cuda_richardson_PRECISION_vectorwrapper( gmres_PRECISION_struct *
  * updates gamma (QR update of (F)GMRES on the host, used by the GPU GMRES).
  *
  * @param H Hessenberg matrix, column j updated
- * @param s Schwarz structure
- * @param c communication structure
+ * @param s sines of the Givens rotations
+ * @param c cosines of the Givens rotations
  * @param gamma Givens-rotated residual norms, updated
  * @param j current iteration
  * @param l level

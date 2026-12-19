@@ -1106,7 +1106,7 @@ static constexpr int coarse_half_threads = 256;
  * @param vh half-precision output
  * @param w input vector
  * @param alpha factor
- * @param s Schwarz structure
+ * @param s scale of the half-precision basis
  * @param n number of entries
  */
 static __global__ void coarse_gmres_scale_to_half_PRECISION( cu_cmplx_PRECISION *v, __half2 *vh, const cu_cmplx_PRECISION *w,
@@ -1154,7 +1154,7 @@ static __global__ void coarse_gmres_dots_half_PRECISION( const __half2 *Vh, int 
  * @param z output vector
  * @param Vh half-precision basis vectors
  * @param ld stride between basis vectors
- * @param c communication structure
+ * @param c coefficients (GPU)
  * @param nv number of basis vectors
  * @param inv_s 1/s, inverse scale of the basis
  * @param overwrite 1: z is overwritten, 0: z is updated

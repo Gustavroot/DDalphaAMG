@@ -60,7 +60,7 @@ static size_t interpolation_op_size_PRECISION( level_struct *l ) {
  * reads entry (row, j) of the interpolation operator, where row = ((i*agg_sites + k)*2 + k1)*npev + k2
  * (same index as the fine vector phi) j   = test vector index
  *
- * @param op operator
+ * @param op interpolation operator (GPU), in the layout selected by SSE_LAYOUT
  * @param row row of the operator (same index as the fine vector)
  * @param j test vector index
  * @param nev number of test vectors
@@ -96,7 +96,7 @@ __device__ __forceinline__ void restrict_op_entry_PRECISION( const cu_cmplx_PREC
  *
  * @param phi_c coarse vector (GPU), aggregates of this process
  * @param phi fine vector (GPU)
- * @param op operator
+ * @param op interpolation operator (GPU), in the layout selected by SSE_LAYOUT
  * @param nev number of test vectors
  * @param npev number of variables per spin half and site (= nev on the coarse levels, 6 on the finest)
  * @param agg_sites number of lattice sites per aggregate
@@ -159,7 +159,7 @@ __global__ void cuda_restrict_PRECISION_kernel( cuda_vector_PRECISION phi_c, con
  *
  * @param phi fine vector (GPU)
  * @param phi_c coarse vector (GPU), aggregates of this process
- * @param op operator
+ * @param op interpolation operator (GPU), in the layout selected by SSE_LAYOUT
  * @param nev number of test vectors
  * @param npev number of variables per spin half and site (= nev on the coarse levels, 6 on the finest)
  * @param agg_sites number of lattice sites per aggregate
@@ -876,7 +876,7 @@ static int cuda_interp_bench_cmp_PRECISION( const void *a, const void *b ) {
  * SSE layout of P is used, 0 otherwise.
  *
  * @param l level
- * @param op operator
+ * @param op 0 restriction, 1 interpolation phi += P phi_c, 2 interpolation phi = P phi_c
  * @param reps number of repetitions
  * @param t output: medians in ms of the host-to-device copies, the kernel and the device-to-host copy, and
  *          t[3] = 1 for the SSE layout

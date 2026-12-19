@@ -1,3 +1,8 @@
+/**
+ * @file
+ * CUDA kernels of the Wilson-Dirac operator in the site-by-site (chunked) layout: spin projections and
+ * reconstructions of the hopping term in the four directions.
+ */
 #include "cuda_dirac_kernels_PRECISION.h"
 #include "global_enums.h"
 #include "cuda_complex.h"
@@ -100,6 +105,14 @@ __global__ void cuda_site_clover_PRECISION(cuda_vector_PRECISION eta, cu_cmplx_P
     eta[11] += cu_conj_PRECISION(clover[41])*phi[10];
 }
 
+/**
+ * Spin projection (1 - gamma_T) phi on each site: the 6 independent entries of the projected spinor (as
+ * prp_T_PRECISION of the CPU code).
+ *
+ * @param prpT output/input: projected entries (6 per site)
+ * @param phi input spinor field (GPU)
+ * @param num_sites number of sites (threads beyond it return)
+ */
 __global__ void cuda_prp_T_PRECISION(cu_cmplx_PRECISION * prpT, cu_cmplx_PRECISION const * phi,
                                 size_t num_sites) {
   const size_t idx = threadIdx.x + blockDim.x * blockIdx.x;
@@ -117,6 +130,14 @@ __global__ void cuda_prp_T_PRECISION(cu_cmplx_PRECISION * prpT, cu_cmplx_PRECISI
   prpT[5] = phi[5] -GAMMA_T_SPIN1_VAL*phi[3*GAMMA_T_SPIN1_CO+2];
 }
 
+/**
+ * Spin projection (1 + gamma_T) phi on each site: the 6 independent entries of the projected spinor (as
+ * prn_T_PRECISION of the CPU code).
+ *
+ * @param prnT output: projected entries (6 per site)
+ * @param phi input spinor field (GPU)
+ * @param num_sites number of sites (threads beyond it return)
+ */
 __global__ void cuda_prn_T_PRECISION(cu_cmplx_PRECISION* prnT, cu_cmplx_PRECISION const* phi,
                                      size_t num_sites) {
   const size_t idx = threadIdx.x + blockDim.x * blockIdx.x;
@@ -134,6 +155,14 @@ __global__ void cuda_prn_T_PRECISION(cu_cmplx_PRECISION* prnT, cu_cmplx_PRECISIO
   prnT[5] = phi[5] +GAMMA_T_SPIN1_VAL*phi[3*GAMMA_T_SPIN1_CO+2];
 }
 
+/**
+ * Spin projection (1 - gamma_Z) phi on each site: the 6 independent entries of the projected spinor (as
+ * prp_Z_PRECISION of the CPU code).
+ *
+ * @param prpZ output/input: projected entries (6 per site)
+ * @param phi input spinor field (GPU)
+ * @param num_sites number of sites (threads beyond it return)
+ */
 __global__ void cuda_prp_Z_PRECISION(cu_cmplx_PRECISION * prpZ, cu_cmplx_PRECISION const * phi,
                                 size_t num_sites) {
   const size_t idx = threadIdx.x + blockDim.x * blockIdx.x;
@@ -151,6 +180,14 @@ __global__ void cuda_prp_Z_PRECISION(cu_cmplx_PRECISION * prpZ, cu_cmplx_PRECISI
   prpZ[5] = phi[5] - GAMMA_Z_SPIN1_VAL*phi[3*GAMMA_Z_SPIN1_CO+2];
 }
 
+/**
+ * Spin projection (1 + gamma_Z) phi on each site: the 6 independent entries of the projected spinor (as
+ * prn_Z_PRECISION of the CPU code).
+ *
+ * @param prnZ output: projected entries (6 per site)
+ * @param phi input spinor field (GPU)
+ * @param num_sites number of sites (threads beyond it return)
+ */
 __global__ void cuda_prn_Z_PRECISION(cu_cmplx_PRECISION* prnZ, cu_cmplx_PRECISION const* phi,
                                      size_t num_sites) {
   const size_t idx = threadIdx.x + blockDim.x * blockIdx.x;
@@ -168,6 +205,14 @@ __global__ void cuda_prn_Z_PRECISION(cu_cmplx_PRECISION* prnZ, cu_cmplx_PRECISIO
   prnZ[5] = phi[5] +GAMMA_Z_SPIN1_VAL*phi[3*GAMMA_Z_SPIN1_CO+2];
 }
 
+/**
+ * Spin projection (1 - gamma_Y) phi on each site: the 6 independent entries of the projected spinor (as
+ * prp_Y_PRECISION of the CPU code).
+ *
+ * @param prpY output/input: projected entries (6 per site)
+ * @param phi input spinor field (GPU)
+ * @param num_sites number of sites (threads beyond it return)
+ */
 __global__ void cuda_prp_Y_PRECISION(cu_cmplx_PRECISION* prpY, cu_cmplx_PRECISION const* phi,
                                      size_t num_sites) {
   const size_t idx = threadIdx.x + blockDim.x * blockIdx.x;
@@ -185,6 +230,14 @@ __global__ void cuda_prp_Y_PRECISION(cu_cmplx_PRECISION* prpY, cu_cmplx_PRECISIO
   prpY[5] = phi[5] -GAMMA_Y_SPIN1_VAL*phi[3*GAMMA_Y_SPIN1_CO+2];
 }
 
+/**
+ * Spin projection (1 + gamma_Y) phi on each site: the 6 independent entries of the projected spinor (as
+ * prn_Y_PRECISION of the CPU code).
+ *
+ * @param prnY output: projected entries (6 per site)
+ * @param phi input spinor field (GPU)
+ * @param num_sites number of sites (threads beyond it return)
+ */
 __global__ void cuda_prn_Y_PRECISION(cu_cmplx_PRECISION* prnY, cu_cmplx_PRECISION const* phi,
                                      size_t num_sites) {
   const size_t idx = threadIdx.x + blockDim.x * blockIdx.x;
@@ -202,6 +255,14 @@ __global__ void cuda_prn_Y_PRECISION(cu_cmplx_PRECISION* prnY, cu_cmplx_PRECISIO
   prnY[5] = phi[5] +GAMMA_Y_SPIN1_VAL*phi[3*GAMMA_Y_SPIN1_CO+2];
 }
 
+/**
+ * Spin projection (1 - gamma_X) phi on each site: the 6 independent entries of the projected spinor (as
+ * prp_X_PRECISION of the CPU code).
+ *
+ * @param prpX output/input: projected entries (6 per site)
+ * @param phi input spinor field (GPU)
+ * @param num_sites number of sites (threads beyond it return)
+ */
 __global__ void cuda_prp_X_PRECISION(cu_cmplx_PRECISION* prpX, cu_cmplx_PRECISION const* phi,
                                      size_t num_sites) {
   const size_t idx = threadIdx.x + blockDim.x * blockIdx.x;
@@ -219,6 +280,14 @@ __global__ void cuda_prp_X_PRECISION(cu_cmplx_PRECISION* prpX, cu_cmplx_PRECISIO
   prpX[5] = phi[5] -GAMMA_X_SPIN1_VAL*phi[3*GAMMA_X_SPIN1_CO+2];
 }
 
+/**
+ * Spin projection (1 + gamma_X) phi on each site: the 6 independent entries of the projected spinor (as
+ * prn_X_PRECISION of the CPU code).
+ *
+ * @param prnX output: projected entries (6 per site)
+ * @param phi input spinor field (GPU)
+ * @param num_sites number of sites (threads beyond it return)
+ */
 __global__ void cuda_prn_X_PRECISION(cu_cmplx_PRECISION* prnX, cu_cmplx_PRECISION const* phi,
                                      size_t num_sites) {
   const size_t idx = threadIdx.x + blockDim.x * blockIdx.x;
@@ -308,6 +377,14 @@ __global__ void cuda_pbp_su3_mvm_PRECISION(cu_cmplx_PRECISION* pbuf, cu_cmplx_PR
   cuda_mvm_PRECISION(pbuf, D, prn_buf);
 }
 
+/**
+ * Spin reconstruction of the hopping term in +T direction: subtracts from the 12 entries of eta at each site
+ * those rebuilt from the 6 projected entries of pbuf (as pbp_su3_T_PRECISION of the CPU code).
+ *
+ * @param eta output spinor field (GPU), updated
+ * @param pbuf projected entries (6 per site)
+ * @param num_sites number of sites (threads beyond it return)
+ */
 __global__ void cuda_pbp_su3_T_PRECISION(cu_cmplx_PRECISION* eta, cu_cmplx_PRECISION const * pbuf,
                                     size_t num_sites) {
   const size_t idx = threadIdx.x + blockDim.x * blockIdx.x;
@@ -331,6 +408,14 @@ __global__ void cuda_pbp_su3_T_PRECISION(cu_cmplx_PRECISION* eta, cu_cmplx_PRECI
   eta[11] += GAMMA_T_SPIN3_VAL*pbuf[3*GAMMA_T_SPIN3_CO+2];
 }
 
+/**
+ * Spin reconstruction of the hopping term in +Z direction: subtracts from the 12 entries of eta at each site
+ * those rebuilt from the 6 projected entries of pbuf (as pbp_su3_Z_PRECISION of the CPU code).
+ *
+ * @param eta output spinor field (GPU), updated
+ * @param pbuf projected entries (6 per site)
+ * @param num_sites number of sites (threads beyond it return)
+ */
 __global__ void cuda_pbp_su3_Z_PRECISION(cu_cmplx_PRECISION* eta, cu_cmplx_PRECISION const * pbuf,
                                     size_t num_sites) {
   const size_t idx = threadIdx.x + blockDim.x * blockIdx.x;
@@ -354,6 +439,14 @@ __global__ void cuda_pbp_su3_Z_PRECISION(cu_cmplx_PRECISION* eta, cu_cmplx_PRECI
   eta[11] += GAMMA_Z_SPIN3_VAL*pbuf[3*GAMMA_Z_SPIN3_CO+2];
 }
 
+/**
+ * Spin reconstruction of the hopping term in +Y direction: subtracts from the 12 entries of eta at each site
+ * those rebuilt from the 6 projected entries of pbuf (as pbp_su3_Y_PRECISION of the CPU code).
+ *
+ * @param eta output spinor field (GPU), updated
+ * @param pbuf projected entries (6 per site)
+ * @param num_sites number of sites (threads beyond it return)
+ */
 __global__ void cuda_pbp_su3_Y_PRECISION(cu_cmplx_PRECISION* eta, cu_cmplx_PRECISION const * pbuf,
                                     size_t num_sites) {
   const size_t idx = threadIdx.x + blockDim.x * blockIdx.x;
@@ -377,6 +470,14 @@ __global__ void cuda_pbp_su3_Y_PRECISION(cu_cmplx_PRECISION* eta, cu_cmplx_PRECI
   eta[11] += GAMMA_Y_SPIN3_VAL*pbuf[3*GAMMA_Y_SPIN3_CO+2];
 }
 
+/**
+ * Spin reconstruction of the hopping term in +X direction: subtracts from the 12 entries of eta at each site
+ * those rebuilt from the 6 projected entries of pbuf (as pbp_su3_X_PRECISION of the CPU code).
+ *
+ * @param eta output spinor field (GPU), updated
+ * @param pbuf projected entries (6 per site)
+ * @param num_sites number of sites (threads beyond it return)
+ */
 __global__ void cuda_pbp_su3_X_PRECISION(cu_cmplx_PRECISION* eta, cu_cmplx_PRECISION const * pbuf,
                                     size_t num_sites) {
   const size_t idx = threadIdx.x + blockDim.x * blockIdx.x;
@@ -400,6 +501,14 @@ __global__ void cuda_pbp_su3_X_PRECISION(cu_cmplx_PRECISION* eta, cu_cmplx_PRECI
   eta[11] += GAMMA_X_SPIN3_VAL*pbuf[3*GAMMA_X_SPIN3_CO+2];
 }
 
+/**
+ * Spin reconstruction of the hopping term in -T direction: subtracts from the 12 entries of eta at each site
+ * those rebuilt from the 6 projected entries of prpT (as pbn_su3_T_PRECISION of the CPU code).
+ *
+ * @param eta output spinor field (GPU), updated
+ * @param prpT output/input: projected entries (6 per site)
+ * @param num_sites number of sites (threads beyond it return)
+ */
 __global__ void cuda_pbn_su3_T_PRECISION(cu_cmplx_PRECISION* eta, cu_cmplx_PRECISION const * prpT,
                                          size_t num_sites) {
   const size_t idx = threadIdx.x + blockDim.x * blockIdx.x;
@@ -423,6 +532,14 @@ __global__ void cuda_pbn_su3_T_PRECISION(cu_cmplx_PRECISION* eta, cu_cmplx_PRECI
   eta[11] -= GAMMA_T_SPIN3_VAL*prpT[3*GAMMA_T_SPIN3_CO+2];
 }
 
+/**
+ * Spin reconstruction of the hopping term in -Z direction: subtracts from the 12 entries of eta at each site
+ * those rebuilt from the 6 projected entries of prpZ (as pbn_su3_Z_PRECISION of the CPU code).
+ *
+ * @param eta output spinor field (GPU), updated
+ * @param prpZ output/input: projected entries (6 per site)
+ * @param num_sites number of sites (threads beyond it return)
+ */
 __global__ void cuda_pbn_su3_Z_PRECISION(cu_cmplx_PRECISION* eta, cu_cmplx_PRECISION const * prpZ,
                                          size_t num_sites) {
   const size_t idx = threadIdx.x + blockDim.x * blockIdx.x;
@@ -446,6 +563,14 @@ __global__ void cuda_pbn_su3_Z_PRECISION(cu_cmplx_PRECISION* eta, cu_cmplx_PRECI
   eta[11] -= GAMMA_Z_SPIN3_VAL*prpZ[3*GAMMA_Z_SPIN3_CO+2];
 }
 
+/**
+ * Spin reconstruction of the hopping term in -Y direction: subtracts from the 12 entries of eta at each site
+ * those rebuilt from the 6 projected entries of prpY (as pbn_su3_Y_PRECISION of the CPU code).
+ *
+ * @param eta output spinor field (GPU), updated
+ * @param prpY output/input: projected entries (6 per site)
+ * @param num_sites number of sites (threads beyond it return)
+ */
 __global__ void cuda_pbn_su3_Y_PRECISION(cu_cmplx_PRECISION* eta, cu_cmplx_PRECISION const * prpY,
                                          size_t num_sites) {
   const size_t idx = threadIdx.x + blockDim.x * blockIdx.x;
@@ -469,6 +594,14 @@ __global__ void cuda_pbn_su3_Y_PRECISION(cu_cmplx_PRECISION* eta, cu_cmplx_PRECI
   eta[11] -= GAMMA_Y_SPIN3_VAL*prpY[3*GAMMA_Y_SPIN3_CO+2];
 }
 
+/**
+ * Spin reconstruction of the hopping term in -X direction: subtracts from the 12 entries of eta at each site
+ * those rebuilt from the 6 projected entries of prpX (as pbn_su3_X_PRECISION of the CPU code).
+ *
+ * @param eta output spinor field (GPU), updated
+ * @param prpX output/input: projected entries (6 per site)
+ * @param num_sites number of sites (threads beyond it return)
+ */
 __global__ void cuda_pbn_su3_X_PRECISION(cu_cmplx_PRECISION* eta, cu_cmplx_PRECISION const * prpX,
                                          size_t num_sites) {
   const size_t idx = threadIdx.x + blockDim.x * blockIdx.x;

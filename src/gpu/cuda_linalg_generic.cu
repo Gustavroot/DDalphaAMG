@@ -284,7 +284,7 @@ cuda_vector_PRECISION_multi_saxpy( cuda_vector_PRECISION z, cuda_vector_PRECISIO
  *
  * @param a first vector (GPU)
  * @param b second vector (GPU)
- * @param c communication structure
+ * @param c output: one partial sum per block
  * @param N number of entries
  */
 __global__ void _cuda_process_partial_inner_product_PRECISION( cuda_vector_PRECISION a,
@@ -438,7 +438,7 @@ extern "C" void *cuda_half_krylov_vector_PRECISION( gmres_PRECISION_struct *p, i
  * @param vh half-precision output
  * @param w input vector (GPU)
  * @param alpha factor
- * @param s Schwarz structure
+ * @param s scale of the half-precision basis
  * @param length number of entries
  */
 static __global__ void _cuda_vector_PRECISION_scale_to_half( cuda_vector_PRECISION v, __half2 *vh,
@@ -485,7 +485,7 @@ static __global__ void _cuda_vector_PRECISION_multi_saxpy_half( cuda_vector_PREC
  *
  * @param a first vector (GPU)
  * @param b second vector (GPU)
- * @param c communication structure
+ * @param c output: one partial sum per block
  * @param N number of entries
  */
 static __global__ void _cuda_process_partial_inner_product_half_PRECISION( __half2 const *a, cuda_vector_PRECISION b,
@@ -516,7 +516,7 @@ static __global__ void _cuda_process_partial_inner_product_half_PRECISION( __hal
  * @param vh half-precision output
  * @param w input vector (GPU)
  * @param alpha factor
- * @param s Schwarz structure
+ * @param s scale of the half-precision basis
  * @param start first entry
  * @param length number of entries
  * @param l level
@@ -566,7 +566,7 @@ extern "C" void cuda_vector_PRECISION_multi_saxpy_half( cuda_vector_PRECISION z,
  * @param n number of vectors
  * @param start first entry
  * @param end entry after the last
- * @param s Schwarz structure
+ * @param s scale of the half-precision basis
  * @param p solver structure
  * @param l level
  * @param threading thread information
