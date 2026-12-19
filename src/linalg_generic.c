@@ -675,8 +675,8 @@ void set_boundary_PRECISION( vector_PRECISION phi, complex_PRECISION alpha, leve
 
 
 /**
- * (Only thread safe if buffer is the same for all threads of a process.) Classical Gram-Schmidt with
- * reorthogonalization of V[begin..n-1] against the previous vectors, global inner products.
+ * (Only thread safe if buffer is the same for all threads of a process.) Classical Gram-Schmidt of
+ * V[begin..n-1] against the previous vectors (global inner products), then normalization.
  *
  * @param V vectors
  * @param buffer buffer for the inner products (the same for all threads of a process)
