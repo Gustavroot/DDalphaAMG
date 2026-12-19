@@ -994,8 +994,8 @@ int flgcrodr_PRECISION( gmres_PRECISION_struct *p, level_struct *l, struct Threa
 
 
 /**
- * build A and B for the generalized eigenvalue problem within FL-GCRO-DR : A = G^dagger G and B = G^dagger
- * [W_m^dagger Z_m] for the harmonic Ritz problem.
+ * build A and B for the generalized eigenvalue problem within FL-GCRO-DR (harmonic Ritz vectors of the
+ * last cycle, from G, W and Z).
  *
  * @param A matrix A of the generalized eigenproblem (output)
  * @param B matrix B of the generalized eigenproblem (output)
@@ -1502,7 +1502,7 @@ int arnoldix_step_PRECISION( vector_PRECISION *V, vector_PRECISION *Z, vector_PR
 }
 
 /**
- * Rescales the columns of U_k so that they have unit norm (with the matching scaling of the related data).
+ * Rescales the recycled vectors: U_k[i] = U_k[i] / Gc[i][i], i < k.
  *
  * @param p solver structure
  * @param l level
