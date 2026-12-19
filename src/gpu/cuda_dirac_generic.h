@@ -52,6 +52,9 @@ void cuda_d_plus_clover_PRECISION(cuda_vector_PRECISION eta,
  *
  *  \param[out] eta     CPU vector that the GPU result will be copied to.
  *  \param[in]  phi     Vector that will be copied to the GPU.
+ *  \param[in]  op      Operator.
+ *  \param[in]  l       Level.
+ *  \param[in]  threading Thread information.
  *
  *  \see d_plus_clover_PRECISION
  */
