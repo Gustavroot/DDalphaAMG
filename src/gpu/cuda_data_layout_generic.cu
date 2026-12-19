@@ -1,7 +1,21 @@
+/**
+ * @file
+ * GPU copies of the neighbor and boundary tables of the finest level.
+ */
 #include "cuda_data_layout_PRECISION.h"
 #include "miscellaneous.h"
 #include "util_macros.h"
 
+/**
+ * Copies the neighbor table (of the odd-even operator if g.oddeven_copy_nt_2_gpu, otherwise of op if it has
+ * a GPU copy) and the boundary tables to the GPU, after define_nt_bt_tt_PRECISION_cpu has built them. Only
+ * on the finest level.
+ *
+ * @param op operator
+ * @param bt boundary tables (may be NULL)
+ * @param dt dimension table (not used)
+ * @param l level
+ */
 extern "C" void cuda_define_nt_bt_tt_PRECISION(operator_PRECISION_struct *op, int **bt, int *dt,
                                     level_struct *l) {
   if(l->depth != 0){

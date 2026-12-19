@@ -1,3 +1,7 @@
+/**
+ * @file
+ * GPU data of the operator structure (finest level).
+ */
 #include "alloc_control.h"
 #include "miscellaneous.h"
 #include "cuda_ghost_PRECISION.h"
@@ -7,6 +11,12 @@ extern "C" {
 
 #include "operator.h"
 
+/**
+ * Sets all the GPU pointers of an operator structure to NULL (fine-level data, half-precision copies,
+ * coarse-level copies, communication buffers).
+ *
+ * @param op operator
+ */
 void cuda_operator_PRECISION_init(operator_PRECISION_struct *op) {
   op->clover_gpu = NULL;
   op->clover_componentwise_gpu = NULL;
@@ -65,14 +75,29 @@ void cuda_operator_PRECISION_init(operator_PRECISION_struct *op) {
   op->cuda_c.comm = 1;
 }
 
-// Only the fine-level operator g.op_double has a GPU copy: cuda_dirac_setup fills that one only, and it is
-// the one applied on the GPU (outer FGMRES, d_plus_clover_double). The other fine-level operators (e.g.
-// the single-precision operator of the Schwarz struct) were allocated on the GPU but never filled nor
-// used: 2.1 GB per GPU on 64x32^3 with 2 GPUs.
+/**
+ * Only the fine-level operator g.op_double has a GPU copy: cuda_dirac_setup fills that one only, and it is
+ * the one applied on the GPU (outer FGMRES, d_plus_clover_double). The other fine-level operators (e.g. the
+ * single-precision operator of the Schwarz struct) were allocated on the GPU but never filled nor used: 2.1
+ * GB per GPU on 64x32^3 with 2 GPUs.
+ *
+ * @param op operator
+ * @param l level
+ * @return 1 for g.op_double on the finest level, 0 otherwise
+ */
 static int cuda_operator_PRECISION_on_gpu(operator_PRECISION_struct *op, level_struct *l) {
   return l->depth == 0 && (void*)op == (void*)&(g.op_double);
 }
 
+/**
+ * Allocates the GPU copy of the finest-level operator g.op_double (other operators: nothing): clover term
+ * and links in the componentwise layout, work vectors, neighbor table, projection buffers and communication
+ * buffers.
+ *
+ * @param op operator
+ * @param type type
+ * @param l level
+ */
 void cuda_operator_PRECISION_alloc(operator_PRECISION_struct *op, const int type, level_struct *l) {
   if ( !cuda_operator_PRECISION_on_gpu(op, l) ) {
     return;
@@ -121,6 +146,13 @@ void cuda_operator_PRECISION_alloc(operator_PRECISION_struct *op, const int type
   }
 }
 
+/**
+ * Frees what cuda_operator_PRECISION_alloc allocated (and the half-precision copies).
+ *
+ * @param op operator
+ * @param type type
+ * @param l level
+ */
 void cuda_operator_PRECISION_free(operator_PRECISION_struct *op, const int type, level_struct *l) {
   if ( !cuda_operator_PRECISION_on_gpu(op, l) ) {
     return;

@@ -1,3 +1,8 @@
+/**
+ * @file
+ * Early GPU code of the coarse operator (self couplings in the triangular storage of the CPU code); not used
+ * by the coarse levels on the GPU, see cuda_coarse_oddeven_generic.cu.
+ */
 #include <mpi.h>
 
 extern "C"{
@@ -11,6 +16,15 @@ extern "C"{
 #ifdef CUDA_OPT
 
 
+/**
+ * Copies two GPU vectors of length l->vector_size to the host (synchronous).
+ *
+ * @param out host output, copy of out_gpu
+ * @param out_gpu GPU vector
+ * @param in host output, copy of in_gpu
+ * @param in_gpu GPU vector
+ * @param l level
+ */
 extern "C" void copy_2_cpu_PRECISION_v2( vector_PRECISION out, cuda_vector_PRECISION out_gpu, vector_PRECISION in, cuda_vector_PRECISION in_gpu, level_struct *l){
   cudaStream_t *streams_gmres = (l->p_PRECISION).streams;
 
@@ -21,6 +35,15 @@ extern "C" void copy_2_cpu_PRECISION_v2( vector_PRECISION out, cuda_vector_PRECI
 }
 
 
+/**
+ * eta = A phi for the self coupling of one coarse site per block, A stored as in the CPU code (upper
+ * triangles of the diagonal blocks A and D, then B, column by column; C = -B^dagger), through shared memory.
+ *
+ * @param eta output vector
+ * @param phi input vector
+ * @param clover self couplings
+ * @param num_lattice_site_var number of variables per site
+ */
 __global__ void coarse_self_couplings_PRECISION_CUDA_kernel( cuda_vector_PRECISION eta, cuda_vector_PRECISION phi, cuda_config_PRECISION clover, int num_lattice_site_var ) {
 
   int pipe_width;

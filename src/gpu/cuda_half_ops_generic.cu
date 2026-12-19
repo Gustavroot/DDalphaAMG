@@ -1,3 +1,8 @@
+/**
+ * @file
+ * Half-precision copies of the finest-level operator on the GPU (-DCUDA_HALF_OPERATORS) and the
+ * self-coupling launchers that use them.
+ */
 #include <mpi.h>
 
 extern "C" {
@@ -14,6 +19,11 @@ extern "C" {
 
 #ifdef CUDA_OPT
 
+/**
+ * Initializes the half-precision copies of an operator (none, scales 1, invalid).
+ *
+ * @param op operator
+ */
 extern "C" void cuda_half_ops_PRECISION_init( operator_PRECISION_struct *op ) {
   for ( int mu=0; mu<4; mu++ ) {
     op->Ds_half_gpu[mu] = NULL;
@@ -24,10 +34,22 @@ extern "C" void cuda_half_ops_PRECISION_init( operator_PRECISION_struct *op ) {
   op->half_valid = 0;
 }
 
+/**
+ * Marks the half-precision copies as outdated (after a change of the float data); they are rebuilt at the
+ * next use.
+ *
+ * @param op operator
+ */
 extern "C" void cuda_half_ops_PRECISION_invalidate( operator_PRECISION_struct *op ) {
   op->half_valid = 0;
 }
 
+/**
+ * Frees the half-precision copies of an operator.
+ *
+ * @param op operator
+ * @param l level
+ */
 extern "C" void cuda_half_ops_PRECISION_free( operator_PRECISION_struct *op, level_struct *l ) {
   const size_t n = l->num_inner_lattice_sites;
   const unsigned int css = clover_site_size( l->num_lattice_site_var, l->depth );
@@ -38,6 +60,16 @@ extern "C" void cuda_half_ops_PRECISION_free( operator_PRECISION_struct *op, lev
   op->half_valid = 0;
 }
 
+/**
+ * Tells whether the operator is to be read from its half-precision copies: only with -DCUDA_HALF_OPERATORS,
+ * in single precision, on the finest level, in the smoother (g.cuda_half_smoother) during the solve phase
+ * (g.cuda_half_solve). The copies of the links and of the clover term (same componentwise layout, one scale
+ * per array) are built here when missing or outdated.
+ *
+ * @param op operator
+ * @param l level
+ * @return 1 if the half-precision copies are used, 0 otherwise
+ */
 extern "C" int cuda_half_ops_PRECISION( operator_PRECISION_struct *op, level_struct *l ) {
 #ifdef CUDA_HALF_OPERATORS
   if ( sizeof(PRECISION) != sizeof(float) || l->depth != 0 || !g.cuda_half_solve || !g.cuda_half_smoother ) return 0;
@@ -76,18 +108,51 @@ extern "C" int cuda_half_ops_PRECISION( operator_PRECISION_struct *op, level_str
   } \
   cuda_safe_call( cudaDeviceSynchronize() ); } while(0)
 
+/**
+ * Self coupling (clover term) eta = A phi on num_sites sites from start, from the half-precision copy when
+ * cuda_half_ops_PRECISION allows it.
+ *
+ * @param eta output vector (GPU)
+ * @param phi input vector (GPU)
+ * @param op operator
+ * @param start first site
+ * @param num_sites number of sites
+ * @param l level
+ */
 void cuda_op_clover_PRECISION( cuda_vector_PRECISION eta, cuda_vector_PRECISION phi,
                                operator_PRECISION_struct *op, size_t start, int num_sites,
                                level_struct *l ) {
   CUDA_OP_CLOVER_LAUNCH( cuda_site_clover_componentwise );
 }
 
+/**
+ * Even-even block of the self coupling, eta = D_ee phi, on num_sites sites from start (half-precision copy
+ * when allowed).
+ *
+ * @param eta output vector (GPU)
+ * @param phi input vector (GPU)
+ * @param op operator
+ * @param start first site
+ * @param num_sites number of sites
+ * @param l level
+ */
 void cuda_op_diag_ee_PRECISION( cuda_vector_PRECISION eta, cuda_vector_PRECISION phi,
                                 operator_PRECISION_struct *op, size_t start, int num_sites,
                                 level_struct *l ) {
   CUDA_OP_CLOVER_LAUNCH( cuda_site_diag_ee_componentwise );
 }
 
+/**
+ * Inverse of the odd-odd block, eta = D_oo^-1 phi, on num_sites sites from start (half-precision copy when
+ * allowed).
+ *
+ * @param eta output vector (GPU)
+ * @param phi input vector (GPU)
+ * @param op operator
+ * @param start first site
+ * @param num_sites number of sites
+ * @param l level
+ */
 void cuda_op_diag_oo_inv_PRECISION( cuda_vector_PRECISION eta, cuda_vector_PRECISION phi,
                                     operator_PRECISION_struct *op, size_t start, int num_sites,
                                     level_struct *l ) {
@@ -95,7 +160,14 @@ void cuda_op_diag_oo_inv_PRECISION( cuda_vector_PRECISION eta, cuda_vector_PRECI
 }
 
 #ifdef CUDA_HALF_TEST
-// relative difference || a - b || / || b || of two GPU vectors of length n (all ranks)
+/**
+ * relative difference || a - b || / || b || of two GPU vectors of length n (all ranks)
+ *
+ * @param a_gpu first GPU vector
+ * @param b_gpu second GPU vector (reference)
+ * @param n number of entries
+ * @return the relative difference
+ */
 static double cuda_half_test_reldiff_PRECISION( cu_cmplx_PRECISION const *a_gpu, cu_cmplx_PRECISION const *b_gpu,
                                                 size_t n ) {
   cu_cmplx_PRECISION *a = (cu_cmplx_PRECISION*) malloc( n*sizeof(cu_cmplx_PRECISION) );
@@ -123,6 +195,13 @@ static double cuda_half_test_reldiff_PRECISION( cu_cmplx_PRECISION const *a_gpu,
   printf0( "CUDA_HALF_TEST: %-28s || half - float || / || float || = %e\n", name, \
            cuda_half_test_reldiff_PRECISION( y_h, y_f, n ) ); } while(0)
 
+/**
+ * With -DCUDA_HALF_TEST: prints the relative difference between the half-precision and the single-precision
+ * operator for D_oo^-1, D_ee, the hopping term D_eo and the Schur complement on a random vector (finest
+ * level, single precision).
+ *
+ * @param l level
+ */
 extern "C" void cuda_half_ops_PRECISION_test( level_struct *l ) {
   if ( sizeof(PRECISION) != sizeof(float) || l->depth != 0 ) return;
   const int save = g.cuda_half_solve, save_sm = g.cuda_half_smoother;
