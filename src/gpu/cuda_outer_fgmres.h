@@ -1,3 +1,7 @@
+/**
+ * @file
+ * Declarations of the outer FGMRES on the GPU (gpu/cuda_outer_fgmres.cu).
+ */
 #ifndef CUDA_OUTER_FGMRES_HEADER
 #define CUDA_OUTER_FGMRES_HEADER
 

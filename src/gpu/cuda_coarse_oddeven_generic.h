@@ -1,3 +1,7 @@
+/**
+ * @file
+ * Declarations of the coarse levels on the GPU (gpu/cuda_coarse_oddeven_generic.cu).
+ */
 #ifndef CUDA_COARSE_ODDEVEN_PRECISION_HEADER
 #define CUDA_COARSE_ODDEVEN_PRECISION_HEADER
 

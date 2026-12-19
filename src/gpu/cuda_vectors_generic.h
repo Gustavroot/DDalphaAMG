@@ -1,3 +1,7 @@
+/**
+ * @file
+ * Vector and configuration types of the GPU code: arrays of cu_cmplx_PRECISION in GPU memory.
+ */
 #ifndef CUDA_VECTORS_PRECISION_H
 #define CUDA_VECTORS_PRECISION_H
 

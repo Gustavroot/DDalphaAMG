@@ -1,3 +1,7 @@
+/**
+ * @file
+ * Declarations of the GPU Schwarz smoother (gpu/cuda_schwarz_generic.c).
+ */
 #ifdef CUDA_OPT
 #ifndef SCHWARZ_PRECISION_CUDA
 #define SCHWARZ_PRECISION_CUDA

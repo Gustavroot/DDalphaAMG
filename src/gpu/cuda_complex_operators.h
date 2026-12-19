@@ -1,3 +1,8 @@
+/**
+ * @file
+ * C++ arithmetic operators on the GPU complex types, including the mixed-precision ones (float promoted to
+ * double).
+ */
 #ifndef CUDA_COMPLEX_OPERATORS_H
 #define CUDA_COMPLEX_OPERATORS_H
 

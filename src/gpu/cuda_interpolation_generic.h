@@ -1,3 +1,7 @@
+/**
+ * @file
+ * Declarations of the interpolation and restriction on the GPU (gpu/cuda_interpolation_generic.cu).
+ */
 #ifndef CUDA_INTERPOLATION_PRECISION_HEADER
 #define CUDA_INTERPOLATION_PRECISION_HEADER
 

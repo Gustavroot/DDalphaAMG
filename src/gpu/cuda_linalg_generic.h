@@ -1,3 +1,8 @@
+/**
+ * @file
+ * Declarations of the vector operations and global inner products on GPU vectors
+ * (gpu/cuda_linalg_generic.cu).
+ */
 #ifndef LINALG_PRECISION_HEADER_CUDA
 #define LINALG_PRECISION_HEADER_CUDA
 

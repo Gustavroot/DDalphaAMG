@@ -1,3 +1,7 @@
+/**
+ * @file
+ * Declarations of the GPU part of the mixed-precision FGMRES structure (gpu/cuda_linsolve.cu).
+ */
 #ifndef CUDA_LINSOLVE_H
 #define CUDA_LINSOLVE_H
 

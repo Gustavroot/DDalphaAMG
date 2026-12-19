@@ -1,3 +1,8 @@
+/**
+ * @file
+ * Declarations of the odd-even operators and smoothers of the finest level on the GPU
+ * (gpu/cuda_oddeven_generic.cu).
+ */
 #ifdef CUDA_OPT
 #ifndef ODDEVEN_PRECISION_CUDA
   #define ODDEVEN_PRECISION_CUDA

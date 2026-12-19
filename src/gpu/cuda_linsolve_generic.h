@@ -1,3 +1,7 @@
+/**
+ * @file
+ * Declarations of the Krylov solvers on GPU vectors (gpu/cuda_linsolve_generic.cu).
+ */
 #ifndef LINSOLVE_PRECISION_HEADER_CUDA
 #define LINSOLVE_PRECISION_HEADER_CUDA
 

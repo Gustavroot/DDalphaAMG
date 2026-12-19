@@ -1,3 +1,7 @@
+/**
+ * @file
+ * Declarations of the GPU data of the operator structure (gpu/cuda_operator_generic.cu).
+ */
 #ifndef CUDA_OEPRATOR_PRECISION_H
 #define CUDA_OEPRATOR_PRECISION_H
 

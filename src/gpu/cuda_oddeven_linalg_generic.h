@@ -1,3 +1,8 @@
+/**
+ * @file
+ * Declarations of the vector operations on whole GPU vectors and on the blocks of the GPU Schwarz smoother
+ * (gpu/cuda_oddeven_linalg_generic.cu).
+ */
 #ifndef ODDEVEN_LINALG_PRECISION_HEADER_CUDA
   #define ODDEVEN_LINALG_PRECISION_HEADER_CUDA
 

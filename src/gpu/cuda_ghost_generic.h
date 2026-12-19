@@ -1,3 +1,7 @@
+/**
+ * @file
+ * Declarations of the ghost-site exchange of GPU vectors (gpu/cuda_ghost_generic.cu).
+ */
 #ifndef CUDA_GHOST_PRECISION_H
 #define CUDA_GHOST_PRECISION_H
 

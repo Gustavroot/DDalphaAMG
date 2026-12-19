@@ -1,3 +1,8 @@
+/**
+ * @file
+ * Complex types of the GPU code (cuComplex) and the macros of their arithmetic in single and double
+ * precision.
+ */
 #ifndef CUDA_COMPLEX_H
 #define CUDA_COMPLEX_H
 #include <cuComplex.h>

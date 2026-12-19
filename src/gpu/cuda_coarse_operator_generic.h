@@ -1,3 +1,7 @@
+/**
+ * @file
+ * Declarations of the early GPU code of the coarse operator (gpu/cuda_coarse_operator_generic.cu).
+ */
 #ifdef CUDA_OPT
 #ifndef COARSE_OPERATOR_PRECISION_HEADER_CUDA
   #define COARSE_OPERATOR_PRECISION_HEADER_CUDA
