@@ -1,3 +1,8 @@
+/**
+ * @file
+ * Krylov solvers on GPU vectors: GMRES of the depth-0 odd-even smoother, Richardson smoother,
+ * minimal-residual block solver of the GPU Schwarz smoother, and the GPU part of the FGMRES structure.
+ */
 #include <mpi.h>
 
 #include "gpu/cuda_componentwise.h"
@@ -16,11 +21,30 @@ extern "C"{
 
 #include "linsolve_PRECISION.h"
 
+/**
+ * Initializes the GPU part of an FGMRES structure (pointers to NULL).
+ *
+ * @param p solver structure
+ */
 void cuda_fgmres_PRECISION_struct_init(gmres_PRECISION_struct* p) {
   p->xtmp = NULL;
   p->streams = NULL;
 }
 
+/**
+ * Allocates the GPU part of an FGMRES structure: one CUDA stream per OpenMP thread.
+ *
+ * @param m restart length
+ * @param n number of restarts
+ * @param vl vector length
+ * @param tol relative tolerance
+ * @param type type
+ * @param prec_kind kind of preconditioning (_RIGHT, _LEFT or _NOTHING)
+ * @param precond preconditioner
+ * @param eval_op operator
+ * @param p solver structure
+ * @param l level
+ */
 void cuda_fgmres_PRECISION_struct_alloc(int m, int n, int vl, PRECISION tol, const int type,
                                    const int prec_kind, void (*precond)(), void (*eval_op)(),
                                    gmres_PRECISION_struct *p, level_struct *l) {
@@ -32,6 +56,12 @@ void cuda_fgmres_PRECISION_struct_alloc(int m, int n, int vl, PRECISION tol, con
 }
 
 
+/**
+ * Frees the GPU part of an FGMRES structure (streams; on the finest level also the pinned host buffer xtmp).
+ *
+ * @param p solver structure
+ * @param l level
+ */
 void cuda_fgmres_PRECISION_struct_free(gmres_PRECISION_struct *p, level_struct *l) {
   if( l->depth==0){
     cuda_safe_call( cudaFreeHost( l->p_PRECISION.xtmp ) );
@@ -39,7 +69,21 @@ void cuda_fgmres_PRECISION_struct_free(gmres_PRECISION_struct *p, level_struct *
   FREE( p->streams, cudaStream_t, g.nr_threads );
 }
 
-// sites_to_solve = {_EVEN_SITES, _ODD_SITES, _FULL_SYSTEM}
+ /**
+  * Minimal-residual iterations (l->block_iter steps) on the domain-decomposition blocks of the GPU Schwarz
+  * smoother: phi += approximate block inverse applied to eta, latest_iter = last correction.
+  *
+  * @param phi solution (GPU)
+  * @param eta right-hand side (GPU)
+  * @param latest_iter latest iterate (GPU)
+  * @param s Schwarz structure
+  * @param l level
+  * @param nr_DD_blocks_to_compute number of blocks to solve
+  * @param DD_blocks_to_compute indices of the domain-decomposition blocks to compute
+  * @param streams CUDA streams
+  * @param stream_id index of the stream
+  * @param sites_to_solve _EVEN_SITES, _ODD_SITES or _FULL_SYSTEM
+  */
  void local_minres_PRECISION_CUDA( cuda_vector_PRECISION phi, cuda_vector_PRECISION eta, cuda_vector_PRECISION latest_iter,
                                              schwarz_PRECISION_struct *s, level_struct *l, int nr_DD_blocks_to_compute,
                                              int* DD_blocks_to_compute, cudaStream_t *streams, int stream_id, int sites_to_solve ) {
@@ -204,6 +248,15 @@ void cuda_fgmres_PRECISION_struct_free(gmres_PRECISION_struct *p, level_struct *
 }
 
 #ifdef RICHARDSON_SMOOTHER
+/**
+ * Richardson iteration x = x + omega_i (b - A x) on the Schur complement, on GPU vectors (p->num_restart *
+ * p->restart_length steps, omega cycled over p->richardson_sub_degree values).
+ *
+ * @param p solver structure
+ * @param l level
+ * @param threading thread information
+ * @return number of iterations
+ */
 int cuda_richardson_PRECISION( gmres_PRECISION_struct *p, level_struct *l,
                                struct Thread *threading ) {
 
@@ -244,6 +297,15 @@ int cuda_richardson_PRECISION( gmres_PRECISION_struct *p, level_struct *l,
   return n;
 }
 
+/**
+ * Richardson smoother on host vectors: updates omega if requested, copies b (and x) to the GPU,
+ * cuda_richardson_PRECISION, copies x back.
+ *
+ * @param p solver structure
+ * @param l level
+ * @param threading thread information
+ * @return number of iterations
+ */
 extern "C" int cuda_richardson_PRECISION_vectorwrapper( gmres_PRECISION_struct *p, level_struct *l,
                                                         struct Thread *threading ) {
 
@@ -305,7 +367,18 @@ extern "C" int cuda_richardson_PRECISION_vectorwrapper( gmres_PRECISION_struct *
 }
 #endif
 
-// to be used from within GPU GMRES
+/**
+ * Applies the previous Givens rotations to column j of the Hessenberg matrix, computes the new rotation and
+ * updates gamma (QR update of (F)GMRES on the host, used by the GPU GMRES).
+ *
+ * @param H Hessenberg matrix, column j updated
+ * @param s Schwarz structure
+ * @param c communication structure
+ * @param gamma Givens-rotated residual norms, updated
+ * @param j current iteration
+ * @param l level
+ * @param threading thread information
+ */
 void cuda_qr_update_PRECISION( complex_PRECISION **H, complex_PRECISION *s,
                                complex_PRECISION *c, complex_PRECISION *gamma, int j,
                                level_struct *l, struct Thread *threading ) {
@@ -343,6 +416,21 @@ void cuda_qr_update_PRECISION( complex_PRECISION **H, complex_PRECISION *s,
   //PROF_PRECISION_STOP_UNTHREADED( _SMALL1, 6*j+6 );
 }
 
+/**
+ * Solves the small upper-triangular system H y = gamma (host) and updates x = x + V y on the GPU (with the
+ * half-precision basis when it is active).
+ *
+ * @param x solution (GPU)
+ * @param V Krylov basis (GPU)
+ * @param y coefficients (host)
+ * @param gamma right-hand side of the least-squares problem (Givens-rotated residual norms)
+ * @param H Hessenberg matrix (host, column j at H[j])
+ * @param j current iteration
+ * @param ol outer iteration (restart) index
+ * @param p solver structure
+ * @param l level
+ * @param threading thread information
+ */
 void cuda_compute_solution_PRECISION( cuda_vector_PRECISION x, cuda_vector_PRECISION *V, complex_PRECISION *y,
                                       complex_PRECISION *gamma, complex_PRECISION **H, int j, int ol,
                                       gmres_PRECISION_struct *p, level_struct *l, struct Thread *threading ) {
@@ -400,6 +488,24 @@ void cuda_compute_solution_PRECISION( cuda_vector_PRECISION x, cuda_vector_PRECI
   }
 }
 
+/**
+ * One Arnoldi step on GPU vectors: w = A V_j (preconditioned if prec), classical Gram-Schmidt against
+ * V_0..V_j (inner products reduced over the processes, update in one pass over w), H_{j+1,j} = ||w||,
+ * V_{j+1} = w / H_{j+1,j}; with the half-precision basis when it is active.
+ *
+ * @param V Krylov basis (GPU)
+ * @param Z preconditioned vectors (GPU)
+ * @param w work vector (GPU), the new basis vector before normalization
+ * @param H Hessenberg matrix (host, column j at H[j])
+ * @param buffer host buffer for the inner products
+ * @param j current iteration
+ * @param prec preconditioner (NULL: none)
+ * @param shift shift of the operator
+ * @param p solver structure
+ * @param l level
+ * @param threading thread information
+ * @return always 1
+ */
 int cuda_arnoldi_step_PRECISION( cuda_vector_PRECISION *V, cuda_vector_PRECISION *Z, cuda_vector_PRECISION w,
                                  complex_PRECISION **H, complex_PRECISION* buffer, int j, void (*prec)(),
                                  complex_PRECISION shift, gmres_PRECISION_struct *p, level_struct *l, struct Thread *threading ) {
@@ -468,6 +574,15 @@ int cuda_arnoldi_step_PRECISION( cuda_vector_PRECISION *V, cuda_vector_PRECISION
   return 1;
 }
 
+/**
+ * GMRES of the depth-0 odd-even smoother on GPU vectors (same algorithm as fgmres_PRECISION: restarts,
+ * classical Gram-Schmidt, stop on the estimated relative residual).
+ *
+ * @param p solver structure
+ * @param l level
+ * @param threading thread information
+ * @return number of iterations
+ */
 int cuda_fgmres_PRECISION( gmres_PRECISION_struct *p, level_struct *l, struct Thread *threading ) {
 
   // start and end indices for vector functions depending on thread

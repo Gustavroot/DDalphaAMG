@@ -1,16 +1,17 @@
-// Outer FGMRES of the solve on the GPU.
-//
-// Same algorithm as fgmres_double for the outer solver (right preconditioning with the float
-// V-cycle, classical Gram-Schmidt, restarts, stop on the estimated relative residual), with the
-// fine vectors kept on the GPU: V, x, b, w in double, lexicographic ordering of g.op_double.
-// Z is kept in float: Z_j is the output of the float V-cycle converted to double, so its float copy
-// holds exactly the same values with half of the memory.
-// The V-cycle takes its right-hand side from the GPU (eta_gpu of the depth-0 interpolation struct,
-// written here, see eta_preloaded_host in cuda_restrict_PRECISION_vectorwrapper) and the depth-0
-// smoother leaves its result there (phi_gpu, see keep_phi_on_gpu in
-// cuda_solve_oddeven_PRECISION_resident). Only scalars go through the host: the MPI reductions of
-// the dot products, the Hessenberg matrix and the Givens rotations.
-// Vector operations: the GPU linear algebra of the depth-0 smoother (cuda_linalg_double).
+/**
+ * @file
+ * Outer FGMRES of the solve on the GPU.
+ *
+ * Same algorithm as fgmres_double for the outer solver (right preconditioning with the float V-cycle,
+ * classical Gram-Schmidt, restarts, stop on the estimated relative residual), with the fine vectors kept on
+ * the GPU: V, x, b, w in double, lexicographic ordering of g.op_double. Z is kept in float: Z_j is the
+ * output of the float V-cycle converted to double, so its float copy holds exactly the same values with half
+ * of the memory. The V-cycle takes its right-hand side from the GPU (eta_gpu of the depth-0 interpolation
+ * struct, written here, see eta_preloaded_host in cuda_restrict_PRECISION_vectorwrapper) and the depth-0
+ * smoother leaves its result there (phi_gpu, see keep_phi_on_gpu in cuda_solve_oddeven_PRECISION_resident).
+ * Only scalars go through the host: the MPI reductions of the dot products, the Hessenberg matrix and the
+ * Givens rotations. Vector operations: the GPU linear algebra of the depth-0 smoother (cuda_linalg_double).
+ */
 #include <mpi.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -56,7 +57,15 @@ static struct {
 } og = { NULL, NULL, NULL, NULL, NULL, NULL, 0, 0, 0, 0 };
 
 
-// double, lexicographic ordering -> float, Schwarz ordering (trans_float on the GPU)
+/**
+ * double, lexicographic ordering -> float, Schwarz ordering (trans_float on the GPU)
+ *
+ * @param out output vector (GPU)
+ * @param in input vector (GPU)
+ * @param tt translation table, lexicographic site -> Schwarz site (GPU)
+ * @param n_sites number of sites
+ * @param nsv number of variables per site
+ */
 __global__ void outer_trans_float_kernel( cu_cmplx_float *out, const cu_cmplx_double *in, const int *tt,
                                           size_t n_sites, int nsv ) {
   size_t i = (size_t)blockIdx.x*blockDim.x + threadIdx.x;
@@ -66,8 +75,17 @@ __global__ void outer_trans_float_kernel( cu_cmplx_float *out, const cu_cmplx_do
   out[(size_t)tt[site]*nsv + c] = make_cuFloatComplex( (float)v.x, (float)v.y );
 }
 
-// float, Schwarz ordering -> lexicographic ordering (trans_back_float on the GPU), written both in
-// float (Z_j, kept for the update of x) and in double (input of D Z_j)
+/**
+ * float, Schwarz ordering -> lexicographic ordering (trans_back_float on the GPU), written both in float
+ * (Z_j, kept for the update of x) and in double (input of D Z_j)
+ *
+ * @param out_f float output
+ * @param out_d double output
+ * @param in input vector (GPU)
+ * @param tt translation table, lexicographic site -> Schwarz site (GPU)
+ * @param n_sites number of sites
+ * @param nsv number of variables per site
+ */
 __global__ void outer_trans_back_float_kernel( cu_cmplx_float *out_f, cu_cmplx_double *out_d, const cu_cmplx_float *in,
                                                const int *tt, size_t n_sites, int nsv ) {
   size_t i = (size_t)blockIdx.x*blockDim.x + threadIdx.x;
@@ -85,6 +103,15 @@ typedef struct {
   cu_cmplx_double alpha[CUDA_MULTI_SAXPY_MAX];
 } outer_zsaxpy_args;
 
+/**
+ * x = x + sum_i alpha[i] Z[i], i < n <= CUDA_MULTI_SAXPY_MAX, with Z in float and the arithmetic in double
+ * (same operations as cuda_vector_double_multi_saxpy).
+ *
+ * @param x vector (GPU), updated
+ * @param args float vectors and double factors
+ * @param n number of vectors
+ * @param length number of entries
+ */
 __global__ void outer_multi_saxpy_float_kernel( cu_cmplx_double *x, outer_zsaxpy_args args, int n, size_t length ) {
   for ( size_t k = threadIdx.x + (size_t)blockDim.x*blockIdx.x; k < length; k += (size_t)blockDim.x*gridDim.x ) {
     cu_cmplx_double acc = x[k];
@@ -97,9 +124,15 @@ __global__ void outer_multi_saxpy_float_kernel( cu_cmplx_double *x, outer_zsaxpy
 }
 
 
-// 1 if the outer FGMRES of this solve can run on the GPU: depth-0 FGMRES in double precision with
-// the mixed-precision V-cycle (method 4, odd-even, one cycle) as right preconditioner, and the
-// GPU buffers of the depth-0 operator, smoother and interpolation in place
+/**
+ * Tells whether the outer FGMRES of this solve can run on the GPU: depth-0 FGMRES in double precision with
+ * the mixed-precision V-cycle (method 4, odd-even, one cycle) as right preconditioner, and the GPU buffers
+ * of the depth-0 operator, smoother and interpolation in place.
+ *
+ * @param p solver structure
+ * @param l level
+ * @return 1 if applicable
+ */
 extern "C" int cuda_outer_fgmres_applicable( gmres_double_struct *p, level_struct *l ) {
 #if defined( OUTER_FGMRES_ON_CPU ) || defined( GCR_SMOOTHER ) || defined( HALF_PREC_STORAGE )
   return 0;
@@ -115,6 +148,13 @@ extern "C" int cuda_outer_fgmres_applicable( gmres_double_struct *p, level_struc
 }
 
 
+/**
+ * (Re)allocates the GPU vectors of the outer solver when the vector length or the restart length changes,
+ * and copies the translation table to the GPU.
+ *
+ * @param p solver structure
+ * @param l level
+ */
 static void outer_buffers( gmres_double_struct *p, level_struct *l ) {
   int vl = l->inner_vector_size, m = p->restart_length;
   if ( og.vl != vl || og.m != m ) {
@@ -145,7 +185,16 @@ static void outer_buffers( gmres_double_struct *p, level_struct *l ) {
   }
 }
 
-// out = D in, D = g.op_double on the GPU (as cuda_d_plus_clover_double_vectorwrapper, without the host copies)
+/**
+ * out = D in, D = g.op_double on the GPU (as cuda_d_plus_clover_double_vectorwrapper, without the host
+ * copies)
+ *
+ * @param out output vector (GPU)
+ * @param in input vector (GPU)
+ * @param op operator
+ * @param l level
+ * @param threading thread information
+ */
 static void outer_apply_D( cuda_vector_double out, cuda_vector_double in, operator_double_struct *op,
                            level_struct *l, struct Thread *threading ) {
   const size_t n = (size_t)l->num_inner_lattice_sites, nsv = (size_t)l->num_lattice_site_var;
@@ -157,7 +206,14 @@ static void outer_apply_D( cuda_vector_double out, cuda_vector_double in, operat
   cuda_safe_call( cudaDeviceSynchronize() );
 }
 
-// x += sum_i alpha[i] Z[i], i < n, Z in float, in groups of CUDA_MULTI_SAXPY_MAX vectors
+/**
+ * x += sum_i alpha[i] Z[i], i < n, Z in float, in groups of CUDA_MULTI_SAXPY_MAX vectors
+ *
+ * @param x vector (GPU), updated
+ * @param Z float vectors (GPU)
+ * @param alpha factors
+ * @param n number of vectors
+ */
 static void outer_multi_saxpy_float( cuda_vector_double x, cuda_vector_float *Z, const cd_outer *alpha, int n ) {
   const int threads = 256;
   const int blocks = (int)( ( (size_t)og.vl + threads - 1 ) / threads < 1024 ? ( (size_t)og.vl + threads - 1 ) / threads : 1024 );
@@ -174,14 +230,31 @@ static void outer_multi_saxpy_float( cuda_vector_double x, cuda_vector_float *Z,
   cuda_safe_call( cudaDeviceSynchronize() );
 }
 
-// global 2-norm (MPI reduction inside cuda_global_inner_product_double)
+/**
+ * global 2-norm (MPI reduction inside cuda_global_inner_product_double)
+ *
+ * @param v vector (GPU)
+ * @param p solver structure
+ * @param l level
+ * @param threading thread information
+ * @return the norm
+ */
 static double outer_norm( cuda_vector_double v, gmres_double_struct *p, level_struct *l, struct Thread *threading ) {
   complex_double d;
   cuda_global_inner_product_double( &v, v, &d, 1, 0, og.vl, p, l, threading );
   return sqrt( creal_double(d) );
 }
 
-// z += sum_i alpha[i] V[i], i < n, in groups of CUDA_MULTI_SAXPY_MAX vectors
+/**
+ * z += sum_i alpha[i] V[i], i < n, in groups of CUDA_MULTI_SAXPY_MAX vectors
+ *
+ * @param z vector (GPU), updated
+ * @param V vectors (GPU)
+ * @param alpha factors
+ * @param n number of vectors
+ * @param l level
+ * @param streams CUDA streams
+ */
 static void outer_multi_saxpy( cuda_vector_double z, cuda_vector_double *V, const cd_outer *alpha, int n,
                                level_struct *l, cudaStream_t *streams ) {
   cu_cmplx_double a[CUDA_MULTI_SAXPY_MAX];
@@ -193,6 +266,15 @@ static void outer_multi_saxpy( cuda_vector_double z, cuda_vector_double *V, cons
 }
 
 
+/**
+ * Outer FGMRES on the GPU (see the description of the file). Called by all threads: the master runs the
+ * solver, all threads take part in the V-cycle.
+ *
+ * @param p solver structure
+ * @param l level
+ * @param threading thread information
+ * @return number of iterations
+ */
 extern "C" int cuda_outer_fgmres_double( gmres_double_struct *p, level_struct *l, struct Thread *threading ) {
 
   // master-only state (the other threads only take part in the V-cycle)
