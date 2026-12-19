@@ -19,6 +19,12 @@
  * 
  */
 
+/**
+ * @file
+ * Library interface of DDalphaAMG (dd_alpha_amg.h): initialization, configuration, setup, setup update,
+ * Wilson solve and finalization, with internal or external threading.
+ */
+
 #include "main.h"
 #include "dd_alpha_amg.h"
 #include "proxies/operator_proxy_double.h"
@@ -33,6 +39,13 @@ static struct common_thread_data *commonthreaddata;
 static struct Thread **threading;
 struct Thread *no_threading;
 
+/**
+ * Index of the thread structure for a core and a hyperthread of the external threading.
+ *
+ * @param core index of the core
+ * @param thread index of the hyperthread
+ * @return the thread index
+ */
 int get_thread_id( int core, int thread ) {
 #ifdef FLAT_OMP
   return core+60*thread;
@@ -41,11 +54,23 @@ int get_thread_id( int core, int thread ) {
 #endif
 }
 
+/**
+ * Stores the external barrier in the thread structure of a thread.
+ *
+ * @param thread_id thread id
+ * @param thread_barrier_data data of the external barrier
+ * @param thread_barrier external barrier function
+ */
 void update_threading_struct_with_barrier_info( int thread_id, void *thread_barrier_data, void (*thread_barrier)(void *, int) ) {
   threading[thread_id]->thread_barrier_data = thread_barrier_data;
   threading[thread_id]->thread_barrier      = thread_barrier;
 }
 
+/**
+ * Runs the setup (the previous hierarchy is freed first) and counts the coarsest-level iterations.
+ *
+ * @param threading thread information
+ */
 void run_setup( struct Thread *threading ) {
 
   START_LOCKED_MASTER(threading)
@@ -65,6 +90,11 @@ void run_setup( struct Thread *threading ) {
   END_LOCKED_MASTER(threading)
 }
 
+/**
+ * Runs a setup update: re-setup after a configuration change, then additional setup iterations.
+ *
+ * @param threading thread information
+ */
 void run_setup_update( struct Thread *threading ) {
 
   if ( g.conf_flag == 1 ) {
@@ -83,6 +113,12 @@ void run_setup_update( struct Thread *threading ) {
   method_update( g.setup_iter[0], &l, threading );
 }
 
+/**
+ * Runs a new setup or a setup update depending on the number of gauge updates since the last one
+ * (discard_setup_after, update_setup_after).
+ *
+ * @param threading thread information
+ */
 void run_dd_alpha_amg_setup_if_necessary( struct Thread *threading ) {
   if( g.mg_setup_status.gauge_updates_since_last_setup >= g.amg_params.discard_setup_after )
     run_setup( threading );
@@ -93,6 +129,12 @@ void run_dd_alpha_amg_setup_if_necessary( struct Thread *threading ) {
     shift_update( (complex_double)g.mass_for_next_solve, &l, threading );
 }
 
+/**
+ * Initializes the library: MPI communicator and process grid, parameters from p, threading (OpenMP inside
+ * the library), global and level structures.
+ *
+ * @param p initialization parameters (communicator, process grid, index functions, input file)
+ */
 void dd_alpha_amg_init( dd_alpha_amg_par p ) {
   
   predefine_rank();
@@ -133,6 +175,14 @@ void dd_alpha_amg_init( dd_alpha_amg_par p ) {
 }
 
 
+/**
+ * Initializes the library with external threading: n_core cores with n_thread hyperthreads each are provided
+ * by the caller.
+ *
+ * @param p initialization parameters (communicator, process grid, index functions, input file)
+ * @param n_core number of cores
+ * @param n_thread number of hyperthreads per core
+ */
 void dd_alpha_amg_init_external_threading( dd_alpha_amg_par p, int n_core, int n_thread ) {
 
   predefine_rank();
@@ -174,18 +224,36 @@ void dd_alpha_amg_init_external_threading( dd_alpha_amg_par p, int n_core, int n
 }
 
 
+/**
+ * Pointer to the gauge field of the double-precision operator.
+ * @return pointer (double)
+ */
 double *dd_alpha_amg_get_gauge_pointer() {
   return dirac_setup_get_gauge_pointer();
 }
+/**
+ * Pointer to the clover term of the double-precision operator.
+ * @return pointer (double)
+ */
 double *dd_alpha_amg_get_clover_pointer() {
   return dirac_setup_get_clover_pointer();
 }
+/**
+ * Notifies the library of a gauge-field update (counters for the automatic setup / setup update).
+ */
 void dd_alpha_amg_fields_updated() {
   g.mg_setup_status.gauge_updates_since_last_setup++;
   g.mg_setup_status.gauge_updates_since_last_setup_update++;
 }
 
 
+/**
+ * Sets the configuration from the caller's gauge field (index function of the caller): hopping terms, clover
+ * term, plaquette.
+ *
+ * @param gauge_field gauge field in the layout of the caller
+ * @return the plaquette
+ */
 double dd_alpha_amg_set_conf( double *gauge_field ) {
   
   int t, z, y, x, mu, i, j, k, *ll = l.local_lattice, ifail=0, tg;
@@ -251,11 +319,22 @@ double dd_alpha_amg_set_conf( double *gauge_field ) {
 }
 
 
+/**
+ * Updates the parameters that can change after the initial setup.
+ *
+ * @param amg_params DDalphaAMG parameters of the interface
+ */
 void dd_alpha_amg_update_parameters( const struct dd_alpha_amg_parameters *amg_params ) {
   update_dd_alpha_amg_parameters( amg_params, &l );
 }
 
 
+/**
+ * Runs the multigrid setup with internal threading.
+ *
+ * @param iterations number of setup iterations
+ * @param status output: status[0] = 1, status[1] = number of coarsest-level iterations
+ */
 void dd_alpha_amg_setup( int iterations, int *status ) {
   
   g.coarse_iter_count = 0;
@@ -273,6 +352,16 @@ void dd_alpha_amg_setup( int iterations, int *status ) {
   status[0] = 1;
   g.conf_flag = 0;
 }
+/**
+ * Runs the multigrid setup, called by every thread of the external threading.
+ *
+ * @param iterations number of setup iterations
+ * @param status output: status[0] = 1, status[1] = number of coarsest-level iterations
+ * @param core index of the core (external threading)
+ * @param thread index of the hyperthread on the core (external threading)
+ * @param thread_barrier_data data of the external barrier
+ * @param thread_barrier external barrier function
+ */
 void dd_alpha_amg_setup_external_threading( int iterations, int *status,
     int core, int thread, void *thread_barrier_data, void (*thread_barrier)(void *, int) ) {
 
@@ -286,6 +375,13 @@ void dd_alpha_amg_setup_external_threading( int iterations, int *status,
 }
 
 
+/**
+ * Updates the setup with additional iterations (re-setup first after a configuration change), internal
+ * threading.
+ *
+ * @param iterations number of setup iterations
+ * @param status output: status[0] = 1, status[1] = number of coarsest-level iterations
+ */
 void dd_alpha_amg_setup_update( int iterations, int *status ) {
 
   if ( g.conf_flag == 1 ) {
@@ -309,6 +405,16 @@ void dd_alpha_amg_setup_update( int iterations, int *status ) {
   status[1] = g.coarse_iter_count;
   status[0] = 1;
 }
+/**
+ * Setup update, called by every thread of the external threading.
+ *
+ * @param iterations number of setup iterations
+ * @param status output: status[0] = 1, status[1] = number of coarsest-level iterations
+ * @param core index of the core (external threading)
+ * @param thread index of the hyperthread on the core (external threading)
+ * @param thread_barrier_data data of the external barrier
+ * @param thread_barrier external barrier function
+ */
 void dd_alpha_amg_setup_update_external_threading( int iterations, int *status,
     int core, int thread, void *thread_barrier_data, void (*thread_barrier)(void *, int) ) {
 
@@ -322,6 +428,18 @@ void dd_alpha_amg_setup_update_external_threading( int iterations, int *status,
 }
 
 
+/**
+ * Solves the Wilson-clover system for vector_in (layout of the caller), with the clover term scaled by
+ * scale_even / scale_odd on the even / odd sites for this solve.
+ *
+ * @param vector_out output: the solution (layout of the caller)
+ * @param vector_in right-hand side (layout of the caller)
+ * @param tol relative tolerance
+ * @param scale_even scale of the clover term on the even sites
+ * @param scale_odd scale of the clover term on the odd sites
+ * @param status output: status[0] = outer iterations, status[1] = coarsest-level iterations
+ * @return the relative residual norm
+ */
 double dd_alpha_amg_wilson_solve( double *vector_out, double *vector_in, double tol, double scale_even, double scale_odd, int *status ) {
   
   int t, z, y, x, i, j, k, clover_size, *ll = l.local_lattice;
@@ -396,6 +514,9 @@ double dd_alpha_amg_wilson_solve( double *vector_out, double *vector_in, double 
 }
 
 
+/**
+ * Frees all the memory of the library.
+ */
 void dd_alpha_amg_free( void ) {
   
   finalize_common_thread_data(commonthreaddata);

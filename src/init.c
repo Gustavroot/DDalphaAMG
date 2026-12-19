@@ -19,6 +19,12 @@
  * 
  */
 
+/**
+ * @file
+ * Initialization of the method: reading of the input file, parameter validation, global and level
+ * structures, setup and update of the hierarchy, and finalization.
+ */
+
 #include "main.h"
 
 // seed of the per-thread random generators of vector_*_define_random (set after srand)
@@ -34,6 +40,14 @@ unsigned long long dd_rng_seed = 0;
 #include "proxies/operator_proxy_float.h"
 
 
+/**
+ * Sets up the next levels recursively: level structures, interpolation from the vectors V (or from scratch),
+ * coarse operators, smoothers and coarse-grid solvers.
+ *
+ * @param V initial vectors for the interpolation (NULL: random test vectors)
+ * @param l level
+ * @param threading thread information
+ */
 void next_level_setup( vector_double *V, level_struct *l, struct Thread *threading ) {
   
   if ( l->level > 0 ) {
@@ -123,6 +137,11 @@ void next_level_setup( vector_double *V, level_struct *l, struct Thread *threadi
 }
 
 
+/**
+ * Frees the next levels recursively (mixed precision: the float structures).
+ *
+ * @param l level
+ */
 void next_level_free( level_struct *l ) {
   
   if ( l->level > 0 ) {
@@ -138,6 +157,15 @@ void next_level_free( level_struct *l ) {
 }
 
 
+/**
+ * Sets up the method: smoother and solver structures of the finest level and, for g.method > 0 with
+ * g.interpolation, the hierarchy of the next levels (initial setup from the vectors V, NULL for random test
+ * vectors), then the setup iterations.
+ *
+ * @param V initial vectors for the interpolation (NULL: random test vectors)
+ * @param l level
+ * @param threading thread information
+ */
 void method_setup( vector_double *V, level_struct *l, struct Thread *threading ) {
   
   double t0=0, t1=0;
@@ -305,6 +333,11 @@ void method_setup( vector_double *V, level_struct *l, struct Thread *threading )
 }
 
 
+/**
+ * Frees the structures of the method (smoother, odd-even structures, next levels, outer solver).
+ *
+ * @param l level
+ */
 void method_free( level_struct *l ) {
 
   if ( g.method>=0 ) {
@@ -349,6 +382,12 @@ void method_free( level_struct *l ) {
 }
 
 
+/**
+ * Frees and sets up the method again (from random test vectors).
+ *
+ * @param l level
+ * @param threading thread information
+ */
 void method_re_setup( level_struct *l, struct Thread *threading ) {
   START_LOCKED_MASTER(threading)
   method_free( l );
@@ -359,7 +398,13 @@ void method_re_setup( level_struct *l, struct Thread *threading ) {
 
 
 #ifdef HALF_TEST_VECTORS
-// test vectors of every level with an interpolation to half precision (to_half = 1) or back (0)
+/**
+ * test vectors of every level with an interpolation to half precision (to_half = 1) or back (0)
+ *
+ * @param to_half 1: to half precision, 0: back
+ * @param l level
+ * @param threading thread information
+ */
 static void test_vectors_convert( int to_half, level_struct *l, struct Thread *threading ) {
   if ( !( g.method > 0 && g.interpolation && g.num_levels > 1 ) ) return;
   for ( level_struct *lv = l; lv != NULL && lv->level > 0; lv = lv->next_level ) {
@@ -372,6 +417,13 @@ static void test_vectors_convert( int to_half, level_struct *l, struct Thread *t
 }
 #endif
 
+/**
+ * Additional setup iterations (setup_iter) on top of the existing hierarchy, then the hierarchy is rebuilt.
+ *
+ * @param setup_iter number of setup iterations
+ * @param l level
+ * @param threading thread information
+ */
 void method_update( int setup_iter, level_struct *l, struct Thread *threading ) {
 
 #ifdef HALF_TEST_VECTORS
@@ -434,6 +486,15 @@ void method_update( int setup_iter, level_struct *l, struct Thread *threading ) 
 
 
 
+/**
+ * Sets up the global and level struct for the method and assigns values according to the input file (argv[1]
+ * if given, otherwise sample.ini). CAUTION: changes in this function have no influence on the interface
+ * library, cf. dd_alpha_amg_init.
+ *
+ * @param argc number of command-line arguments
+ * @param argv command-line arguments
+ * @param l level
+ */
 void method_init( int *argc, char ***argv, level_struct *l ) {
   
 /********************************************************************************* 
@@ -560,6 +621,11 @@ void method_init( int *argc, char ***argv, level_struct *l ) {
 }
 
 
+/**
+ * Frees the global structures of the method (operators, tables, parameter arrays) and closes the log file.
+ *
+ * @param l level
+ */
 void method_finalize( level_struct *l ) {
   
   int ls = MAX(g.num_desired_levels,2);
@@ -603,6 +669,18 @@ void method_finalize( level_struct *l ) {
 }
 
 
+/**
+ * Reads input parameters from the provided input file (for examples, see lg_in(...) further below).
+ *
+ * @param save_at points to the variable where the parameters are stored
+ * @param search_pattern name of the parameter to be read
+ * @param read_format data type of the parameter (scanf format)
+ * @param number how many numbers need to be read
+ * @param read_from the input file
+ * @param set_default _NO_DEFAULT_SET: no default value, the parameter MUST be set in the input file;
+ *                    _DEFAULT_SET: a default value is assigned
+ * @return 1 if the parameter was found, 0 otherwise
+ */
 int read_parameter( void **save_at, char *search_pattern, char *read_format, int number, FILE *read_from, int set_default ) {
 
 /********************************************************************************* 
@@ -689,6 +767,11 @@ int read_parameter( void **save_at, char *search_pattern, char *read_format, int
 }
 
 
+/**
+ * Initializes all the pointers of the level structure with NULL.
+ *
+ * @param l level
+ */
 void l_init( level_struct *l ) {
 
   level_double_init( l );
@@ -704,6 +787,11 @@ void l_init( level_struct *l ) {
 }
 
 
+/**
+ * Initializes the pointers of the global structure with NULL (variable table, operators, solver structures).
+ *
+ * @param l level
+ */
 void g_init( level_struct *l ) {
 
   var_table_init( &(g.vt) );
@@ -732,6 +820,12 @@ void g_init( level_struct *l ) {
 }
 
 
+/**
+ * Copies the level-dependent parameters of the global structure (iteration counts, sizes, tolerances) into
+ * the level structure, for this level and recursively the coarser ones.
+ *
+ * @param l level
+ */
 void parameter_update( level_struct *l ) {
   
   l->level = g.num_levels-1-l->depth;
@@ -745,6 +839,9 @@ void parameter_update( level_struct *l ) {
 }
 
 
+/**
+ * Default values of the general parameters (configuration, right-hand side, propagator coordinates).
+ */
 void set_default_global_info() {
 
   g.in[0] = '\0';
@@ -756,6 +853,12 @@ void set_default_global_info() {
   g.anti_pbc = 1;
 }
 
+/**
+ * Reads the general parameters from the input file: configuration, format, number of levels, right-hand
+ * side, solver tolerance, etc.
+ *
+ * @param in input file
+ */
 void read_global_info( FILE *in ) {
 
   void *save_pt;
@@ -798,12 +901,23 @@ void read_global_info( FILE *in ) {
   read_parameter( &save_pt, "number of openmp threads:", "%d", 1, in, _DEFAULT_SET );
 }
 
+/**
+ * General parameters from the interface parameters.
+ *
+ * @param amg_params DDalphaAMG parameters of the interface
+ */
 void set_global_info( struct dd_alpha_amg_parameters *amg_params ) {
   g.num_levels = amg_params->number_of_levels;
   g.anti_pbc = 0;
 }
 
 
+/**
+ * Index of the smallest entry of a four-component array.
+ *
+ * @param data four-component array
+ * @return the direction mu with the smallest data[mu]
+ */
 int shortest_dir( int* data ) {
   int min=0, mu;
   for ( mu=1; mu<4; mu++ )
@@ -813,16 +927,37 @@ int shortest_dir( int* data ) {
 }
 
 
+/**
+ * Greatest common divisor (Euclid).
+ *
+ * @param a first integer
+ * @param b second integer
+ * @return gcd(a, b)
+ */
 int gcd( int a, int b ) {
   if ( b==0 )
     return a;
   return gcd( b, a%b );
 }
+/**
+ * Least common multiple.
+ *
+ * @param a first integer
+ * @param b second integer
+ * @return lcm(a, b)
+ */
 int lcm( int a, int b ) {
   return ( a*b / gcd( a, b ) );
 }
 
 
+/**
+ * Reads the lattice, process grid and block sizes of every level from the input file (defaults for the
+ * coarse levels derived from the finer ones).
+ *
+ * @param in input file
+ * @param ls number of levels
+ */
 void read_geometry_data( FILE *in, int ls ) {
 
   void *save_pt;
@@ -1022,6 +1157,12 @@ void read_geometry_data( FILE *in, int ls ) {
   }
 }
 
+/**
+ * Lattice, process grid and block sizes of every level from the interface parameters (x, y, z, t order
+ * reversed).
+ *
+ * @param amg_params DDalphaAMG parameters of the interface
+ */
 void set_geometry_data( struct dd_alpha_amg_parameters *amg_params ) {
   int ls = MAX(g.num_levels, 2);
   for ( int i=0; i<ls; i++ ) {
@@ -1034,6 +1175,13 @@ void set_geometry_data( struct dd_alpha_amg_parameters *amg_params ) {
   }
 }
 
+/**
+ * Reads the solver parameters: mixed precision, method, odd-even, interpolation, setup, smoother and
+ * coarse-grid iterations, tolerances, etc.
+ *
+ * @param in input file
+ * @param l level
+ */
 void read_solver_parameters( FILE *in, level_struct *l ) {
 
   void *save_pt;
@@ -1144,6 +1292,12 @@ void read_solver_parameters( FILE *in, level_struct *l ) {
   dd_rng_seed = (unsigned long long) rand();
 }
 
+/**
+ * Solver parameters from the interface parameters.
+ *
+ * @param amg_params DDalphaAMG parameters of the interface
+ * @param l level
+ */
 void set_solver_parameters( struct dd_alpha_amg_parameters *amg_params, level_struct *l ) {
 
   g.mixed_precision = 1;
@@ -1172,6 +1326,11 @@ void set_solver_parameters( struct dd_alpha_amg_parameters *amg_params, level_st
 }
 
 
+/**
+ * Reads the test-vector file parameters if the test vectors are read from file (g.interpolation = 4).
+ *
+ * @param in input file
+ */
 void read_testvector_io_data_if_necessary( FILE *in ) {
 
   void *save_pt;
@@ -1182,6 +1341,11 @@ void read_testvector_io_data_if_necessary( FILE *in ) {
     read_parameter( &save_pt, "test vector io file name:", "%s", 1, in, _NO_DEFAULT_SET );
   }
 }
+/**
+ * Reads the parameter scan settings of the variable table (evaluation mode).
+ *
+ * @param in input file
+ */
 void read_evaluation_parameters_if_necessary( FILE *in ) {
 
   void *save_pt;
@@ -1211,6 +1375,11 @@ void read_evaluation_parameters_if_necessary( FILE *in ) {
   }
 }
 
+/**
+ * Reads the K-cycle parameters (on/off, restart length, number of restarts, tolerance).
+ *
+ * @param in input file
+ */
 void read_kcycle_data( FILE *in ) {
 
   void *save_pt;
@@ -1224,6 +1393,9 @@ void read_kcycle_data( FILE *in ) {
   read_parameter( &save_pt, "kcycle tolerance:", "%le", 1, in, _DEFAULT_SET );
 }
 
+/**
+ * Default K-cycle parameters of the interface (K-cycle on, restart 5, 2 restarts, tolerance 1e-1).
+ */
 void set_kcycle_data() {
 
   g.kcycle = 1;
@@ -1232,6 +1404,13 @@ void set_kcycle_data() {
   g.kcycle_tol = 1e-1;
 }
 
+/**
+ * Checks the consistency of the parameters (lattice, process grid, block and aggregate sizes, number of test
+ * vectors, SSE restrictions) and stops with an error message if they are inconsistent.
+ *
+ * @param ls number of levels
+ * @param l level
+ */
 void validate_parameters( int ls, level_struct *l ) {
 
   int i;
@@ -1321,6 +1500,11 @@ void validate_parameters( int ls, level_struct *l ) {
 #endif
 }
 
+/**
+ * Allocates the level-dependent parameter arrays of the global structure once the number of levels is known.
+ *
+ * @param ls number of levels
+ */
 void allocate_for_global_struct_after_read_global_info( int ls ) {
 
   int i;
@@ -1353,6 +1537,12 @@ void allocate_for_global_struct_after_read_global_info( int ls ) {
   }
 }
 
+/**
+ * Sets the finest level structure and the derived global values (lattice sizes, process grid, splittings,
+ * number of processes) from the parameters.
+ *
+ * @param l level
+ */
 void set_level_and_global_structs_according_to_global_struct( level_struct *l ) {
 
   int mu;
@@ -1387,6 +1577,12 @@ void set_level_and_global_structs_according_to_global_struct( level_struct *l ) 
   g.setup_m0 = l->dirac_shift;
 }
 
+/**
+ * Reads all the parameters from the input file, validates them and sets the global and level structures.
+ *
+ * @param inputfile name of the input file
+ * @param l level
+ */
 void lg_in( char *inputfile, level_struct *l ) {
 
   FILE *in;
@@ -1418,6 +1614,12 @@ void lg_in( char *inputfile, level_struct *l ) {
   fclose(in);
 }
 
+/**
+ * Changes only the parameters that can also be changed after the initial setup (smoothing and setup
+ * iterations, tolerances).
+ *
+ * @param amg_params DDalphaAMG parameters of the interface
+ */
 void update_parameters_in_global_struct( const struct dd_alpha_amg_parameters *amg_params ) {
   // changes only parameters that can also be changed after initial setup
   int ls = MAX(g.num_levels, 2);
@@ -1428,6 +1630,11 @@ void update_parameters_in_global_struct( const struct dd_alpha_amg_parameters *a
   }
   g.mass_for_next_solve = amg_params->solver_mass;
 }
+/**
+ * Copies the parameters that can change after the initial setup into the level structures (all levels).
+ *
+ * @param l level
+ */
 void update_parameters_in_level_structs( level_struct *l ) {
 
   l->post_smooth_iter = g.post_smooth_iter[l->depth];
@@ -1439,6 +1646,12 @@ void update_parameters_in_level_structs( level_struct *l ) {
     update_parameters_in_level_structs( l->next_level );
 }
 
+/**
+ * Sets all the parameters from the interface parameters (library use, instead of the input file).
+ *
+ * @param amg_params DDalphaAMG parameters of the interface
+ * @param l level
+ */
 void set_dd_alpha_amg_parameters( struct dd_alpha_amg_parameters *amg_params, level_struct *l ) {
 
   g.amg_params = *amg_params;
@@ -1458,6 +1671,12 @@ void set_dd_alpha_amg_parameters( struct dd_alpha_amg_parameters *amg_params, le
   validate_parameters( ls, l );
 }
 
+/**
+ * Updates the parameters that can change after the initial setup (library use).
+ *
+ * @param amg_params DDalphaAMG parameters of the interface
+ * @param l level
+ */
 void update_dd_alpha_amg_parameters( const struct dd_alpha_amg_parameters *amg_params, level_struct *l ) {
   update_parameters_in_global_struct( amg_params );
   update_parameters_in_level_structs( l );

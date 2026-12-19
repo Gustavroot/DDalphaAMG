@@ -19,9 +19,25 @@
  * 
  */
 
+/**
+ * @file
+ * Application of the Wilson-clover operator on the finest level: clover term, full operator, block operator
+ * for the Schwarz smoother, gamma5, aggregate operators for the coarse-operator setup, and operator updates.
+ */
+
 #include "main.h"
 #include "profiling.h"
 
+/**
+ * eta = clover term applied to phi, for length entries (the diagonal shift only if csw = 0).
+ *
+ * @param eta output vector
+ * @param phi input vector
+ * @param clover clover term
+ * @param length number of entries
+ * @param l level
+ * @param threading thread information
+ */
 void clover_PRECISION( vector_PRECISION eta, vector_PRECISION phi, config_PRECISION clover, int length,
                        level_struct *l, struct Thread *threading ) {
   
@@ -45,6 +61,14 @@ void clover_PRECISION( vector_PRECISION eta, vector_PRECISION phi, config_PRECIS
 }
 
 
+/**
+ * eta = the spin 0, 1 diagonal block of the clover term applied to phi on all the sites (zero on spin 2, 3).
+ *
+ * @param eta output vector
+ * @param phi input vector
+ * @param clover clover term
+ * @param l level
+ */
 static void spin0and1_clover_PRECISION( vector_PRECISION eta, vector_PRECISION phi, config_PRECISION clover, level_struct *l ) {
   
   vector_PRECISION eta_end = eta + l->inner_vector_size;
@@ -63,6 +87,14 @@ static void spin0and1_clover_PRECISION( vector_PRECISION eta, vector_PRECISION p
 }
 
 
+/**
+ * eta = the spin 2, 3 diagonal block of the clover term applied to phi on all the sites (zero on spin 0, 1).
+ *
+ * @param eta output vector
+ * @param phi input vector
+ * @param clover clover term
+ * @param l level
+ */
 static void spin2and3_clover_PRECISION( vector_PRECISION eta, vector_PRECISION phi, config_PRECISION clover, level_struct *l ) {
   
   vector_PRECISION eta_end = eta + l->inner_vector_size;
@@ -81,6 +113,17 @@ static void spin2and3_clover_PRECISION( vector_PRECISION eta, vector_PRECISION p
 }
 
 #if !defined(OPTIMIZED_NEIGHBOR_COUPLING_PRECISION) && !defined(OPTIMIZED_SELF_COUPLING_PRECISION)
+/**
+ * eta = (D + clover) phi restricted to a Schwarz block starting at entry start (hopping terms inside the
+ * block only).
+ *
+ * @param eta output vector
+ * @param phi input vector
+ * @param start first index
+ * @param s Schwarz structure
+ * @param l level
+ * @param threading thread information
+ */
 void block_d_plus_clover_PRECISION( vector_PRECISION eta, vector_PRECISION phi, int start, schwarz_PRECISION_struct *s, level_struct *l, struct Thread *threading ) {
 
   START_UNTHREADED_FUNCTION(threading)
@@ -157,6 +200,15 @@ void block_d_plus_clover_PRECISION( vector_PRECISION eta, vector_PRECISION phi, 
 
 
 #if !defined(OPTIMIZED_NEIGHBOR_COUPLING_PRECISION) && !defined(OPTIMIZED_SELF_COUPLING_PRECISION)
+/**
+ * eta = (D + clover) phi on the finest level (CPU), with the ghost exchange overlapped with the computation.
+ *
+ * @param eta output vector
+ * @param phi input vector
+ * @param op operator
+ * @param l level
+ * @param threading thread information
+ */
 void d_plus_clover_PRECISION_cpu( vector_PRECISION eta, vector_PRECISION phi, operator_PRECISION_struct *op, level_struct *l, struct Thread *threading ) {
 
   RangeHandleType profilingRangeOperator = startProfilingRange("d_plus_clover_PRECISION (CPU)");
@@ -285,6 +337,15 @@ void d_plus_clover_PRECISION_cpu( vector_PRECISION eta, vector_PRECISION phi, op
 #endif
 
 
+/**
+ * eta = (D + clover)^dagger phi = gamma5 (D + clover) gamma5 phi.
+ *
+ * @param eta output vector
+ * @param phi input vector
+ * @param op operator
+ * @param l level
+ * @param threading thread information
+ */
 void d_plus_clover_dagger_PRECISION( vector_PRECISION eta, vector_PRECISION phi, operator_PRECISION_struct *op, level_struct *l, struct Thread *threading ) {  
   gamma5_PRECISION( l->vbuf_PRECISION[6], phi, l, threading );
   d_plus_clover_PRECISION_cpu( l->vbuf_PRECISION[7], l->vbuf_PRECISION[6], op, l, threading );
@@ -292,6 +353,14 @@ void d_plus_clover_dagger_PRECISION( vector_PRECISION eta, vector_PRECISION phi,
 }
 
 
+/**
+ * eta = gamma5 phi on start..end-1.
+ *
+ * @param eta output vector
+ * @param phi input vector
+ * @param l level
+ * @param threading thread information
+ */
 void gamma5_PRECISION( vector_PRECISION eta, vector_PRECISION phi, level_struct *l, struct Thread *threading ) {
   
   vector_PRECISION eta_end = eta + threading->end_index[l->depth];
@@ -304,6 +373,15 @@ void gamma5_PRECISION( vector_PRECISION eta, vector_PRECISION phi, level_struct 
 }
 
 
+/**
+ * eta = gamma5 (D + clover) phi.
+ *
+ * @param eta output vector
+ * @param phi input vector
+ * @param op operator
+ * @param l level
+ * @param threading thread information
+ */
 void g5D_plus_clover_PRECISION( vector_PRECISION eta, vector_PRECISION phi, operator_PRECISION_struct *op, level_struct *l, struct Thread *threading ) {
   d_plus_clover_PRECISION_cpu( eta, phi, op, l, threading );
   SYNC_CORES(threading)
@@ -312,6 +390,16 @@ void g5D_plus_clover_PRECISION( vector_PRECISION eta, vector_PRECISION phi, oper
 }
 
 
+/**
+ * Spinwise application of (D + clover) within the aggregates (couplings inside the aggregate), for the setup
+ * of the coarse operator: eta1 spin 0, 1, eta2 spin 2, 3.
+ *
+ * @param eta1 output: spin 0, 1 part
+ * @param eta2 output: spin 2, 3 part
+ * @param phi input vector
+ * @param s Schwarz structure
+ * @param l level
+ */
 void d_plus_clover_aggregate_PRECISION( vector_PRECISION eta1, vector_PRECISION eta2, vector_PRECISION phi, schwarz_PRECISION_struct *s, level_struct *l ) {
   
   int i, length, index1, index2, *index_dir, *neighbor = s->op.neighbor_table;
@@ -405,6 +493,17 @@ void d_plus_clover_aggregate_PRECISION( vector_PRECISION eta1, vector_PRECISION 
 }
 
 
+/**
+ * Spinwise application of the hopping terms across the aggregate boundary in direction mu, for the setup of
+ * the coarse operator.
+ *
+ * @param eta1 output: spin 0, 1 part
+ * @param eta2 output: spin 2, 3 part
+ * @param phi input vector
+ * @param mu direction (0..3)
+ * @param s Schwarz structure
+ * @param l level
+ */
 void d_neighbor_aggregate_PRECISION( vector_PRECISION eta1, vector_PRECISION eta2, vector_PRECISION phi, const int mu, schwarz_PRECISION_struct *s, level_struct *l ) {
   
   int i, length, index1, index2, *index_dir, *neighbor;
@@ -469,6 +568,12 @@ void d_neighbor_aggregate_PRECISION( vector_PRECISION eta1, vector_PRECISION eta
 }
 
 
+/**
+ * Propagates a change of the finest-level operator to the Schwarz and odd-even copies and, with a hierarchy,
+ * rebuilds the coarse operators.
+ *
+ * @param l level
+ */
 void operator_updates_PRECISION( level_struct *l ) {
   
   if ( !l->idle ) {
@@ -511,6 +616,14 @@ void operator_updates_PRECISION( level_struct *l ) {
 }
 
 
+/**
+ * Changes the shift of operator op: the diagonal of the clover term changes by the difference of the shifts.
+ *
+ * @param op operator
+ * @param shift new shift
+ * @param l level
+ * @param threading thread information
+ */
 void shift_update_PRECISION( operator_PRECISION_struct *op, complex_PRECISION shift, level_struct *l, struct Thread *threading ) {
   
   // no hyperthreading in this function
@@ -561,6 +674,15 @@ void shift_update_PRECISION( operator_PRECISION_struct *op, complex_PRECISION sh
 }
 
 
+/**
+ * Changes the shift of operator op in the gamma5 D formulation (the difference of the shifts is subtracted on spin 0, 1
+ * and added on spin 2, 3).
+ *
+ * @param op operator
+ * @param shift new shift
+ * @param l level
+ * @param threading thread information
+ */
 void g5D_shift_update_PRECISION( operator_PRECISION_struct *op, complex_PRECISION shift, level_struct *l, struct Thread *threading ) {
   
   // no hyperthreading in this function

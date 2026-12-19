@@ -19,8 +19,21 @@
  * 
  */
 
+/**
+ * @file
+ * Wilson-clover Dirac operator on the finest level: gauge field setup, clover term, plaquette, odd-even
+ * table and shifts.
+ */
+
 #include "main.h"
 
+/**
+ * Computes the clover term of the double-precision operator from the gauge links U (only the shift if csw =
+ * 0).
+ *
+ * @param U gauge links with ghost cells
+ * @param l level
+ */
 void compute_clover_term ( SU3_storage U, level_struct *l ) {
   int i, j, t, z, y, x, mu, nu;
   // generate clover term
@@ -58,6 +71,14 @@ void compute_clover_term ( SU3_storage U, level_struct *l ) {
   }
 }
 
+/**
+ * Sets up the gauge matrices + clover term for the Dirac operator and calculates the plaquette of the
+ * configuration.
+ *
+ * @param hopp all entries of the hopping terms
+ * @param clover clover term
+ * @param l level
+ */
 void cpu_dirac_setup( config_double hopp, config_double clover, level_struct *l ) {
 
 /*********************************************************************************
@@ -169,25 +190,49 @@ void cpu_dirac_setup( config_double hopp, config_double clover, level_struct *l 
 }
 
 
+/**
+ * Pointer to the gauge field of the double-precision operator.
+ */
 double *dirac_setup_get_gauge_pointer() {
   return (double *)g.op_double.D;
 }
+/**
+ * Pointer to the clover term of the double-precision operator.
+ */
 double *dirac_setup_get_clover_pointer() {
   return (double *)g.op_double.clover;
 }
 
 
+/**
+ * Allocates an n x n complex matrix.
+ *
+ * @param A output: the matrix
+ * @param n number of entries
+ */
 void mat_alloc( complex_double **A, int n )  {
   *A = NULL;
   MALLOC( (*A), complex_double, n*n );
 }
 
 
+/**
+ * Frees an n x n complex matrix.
+ *
+ * @param A the matrix
+ * @param n number of entries
+ */
 void mat_free( complex_double **A, int n ) {
   FREE( (*A), complex_double, n*n );
 }
 
 
+/**
+ * Allocates the gamma matrices g.gamma (num_spin matrices of size n x n).
+ *
+ * @param num_spin number of gamma matrices
+ * @param n number of entries
+ */
 void spin_alloc( int num_spin, int n ) {
   int i;
   MALLOC( g.gamma, complex_double*, num_spin );
@@ -196,6 +241,12 @@ void spin_alloc( int num_spin, int n ) {
 }
 
 
+/**
+ * Frees the gamma matrices g.gamma.
+ *
+ * @param num_spin number of gamma matrices
+ * @param n number of entries
+ */
 void spin_free( int num_spin, int n ) {
   int i;
   for ( i=0; i<num_spin; i++ )
@@ -204,6 +255,9 @@ void spin_free( int num_spin, int n ) {
 }
 
 
+/**
+ * Defines the gamma matrices in the chiral basis, gamma5 = diag( -1, -1, 1, 1 ) (up to the sign).
+ */
 void spin_define( void ) {
   
   // assertion: gamma5 = (+/-)diag( -1, -1, 1, 1 )
@@ -234,7 +288,16 @@ void spin_define( void ) {
   g.gamma[X][12+GAMMA_X_SPIN3_CO] = GAMMA_X_SPIN3_VAL;
 }
 
-// tensor += lambda * A (x) B --- where A n times n and B m times m
+/**
+ * tensor += lambda * A (x) B --- where A n times n and B m times m
+ *
+ * @param tensor output: tensor product, updated
+ * @param lambda factor
+ * @param A n x n matrix
+ * @param n number of entries
+ * @param B m x m matrix
+ * @param m number of entries
+ */
 static inline void mat_tensor( complex_double *tensor, complex_double lambda, complex_double *A, int n, complex_double *B, int m ) {
   int i1, i2, j1, j2;
   for ( i1=0; i1<n; i1++ )
@@ -244,7 +307,14 @@ static inline void mat_tensor( complex_double *tensor, complex_double lambda, co
           tensor[n*m*(i1*m+j1)+i2*m+j2] += lambda*A[n*i1+i2]*B[m*j1+j2];
 }
 
-// C += A*B
+/**
+ * C += A*B
+ *
+ * @param C output matrix
+ * @param A matrix
+ * @param B second matrix
+ * @param n number of entries
+ */
 static inline void addMatMul( complex_double *C, complex_double *A, complex_double *B, int n ) {
   int i, j, k;
   for ( i=0; i<n; i++ )
@@ -254,6 +324,14 @@ static inline void addMatMul( complex_double *C, complex_double *A, complex_doub
 }
 
 
+/**
+ * C += A*B^dagger.
+ *
+ * @param C output matrix
+ * @param A matrix
+ * @param B second matrix
+ * @param n number of entries
+ */
 static inline void addMatMulHermit2( complex_double *C, complex_double *A, complex_double *B, int n ) {
   int i, j, k;
   for ( i=0; i<n; i++ )
@@ -263,6 +341,14 @@ static inline void addMatMulHermit2( complex_double *C, complex_double *A, compl
 }
 
 
+/**
+ * C += A^dagger*B.
+ *
+ * @param C output matrix
+ * @param A matrix
+ * @param B second matrix
+ * @param n number of entries
+ */
 static inline void addMatMulHermit1( complex_double *C, complex_double *A, complex_double *B, int n ) {
   int i, j, k;
   for ( i=0; i<n; i++ )
@@ -272,6 +358,14 @@ static inline void addMatMulHermit1( complex_double *C, complex_double *A, compl
 }
 
 
+/**
+ * C += A^dagger*B^dagger.
+ *
+ * @param C output matrix
+ * @param A matrix
+ * @param B second matrix
+ * @param n number of entries
+ */
 static inline void addMatMulHermit12( complex_double *C, complex_double *A, complex_double *B, int n ) {
   int i, j, k;
   for ( i=0; i<n; i++ )
@@ -280,21 +374,40 @@ static inline void addMatMulHermit12( complex_double *C, complex_double *A, comp
         C[n*i+j] += conj(A[n*k+i])*conj(B[n*j+k]);
 }
 
-// C := alpha*A
+/**
+ * C := alpha*A
+ *
+ * @param C output matrix
+ * @param A matrix
+ * @param alpha factor
+ * @param n number of entries
+ */
 static inline void scaleMat( complex_double *C, complex_double *A, complex_double alpha, int n ) {
   int i, m=n*n;
   for ( i=0; i<m; i++ )
     C[i] = alpha*A[i];
 }
 
-// C := A-B
+/**
+ * C := A-B
+ *
+ * @param C output matrix
+ * @param A matrix
+ * @param B second matrix
+ * @param n number of entries
+ */
 static inline void subtMat( complex_double *C, complex_double *A, complex_double *B, int n ) {
   int i, m=n*n;
   for ( i=0; i<m; i++ )
     C[i] = A[i]-B[i];
 }
 
-// A := 0
+/**
+ * A := 0
+ *
+ * @param A matrix
+ * @param n number of entries
+ */
 void zeroMat( complex_double *A, int n ) {
   int i, m=n*n;
   for ( i=0; i<m; i++ )
@@ -302,6 +415,18 @@ void zeroMat( complex_double *A, int n ) {
 }
 
 
+/**
+ * Sum of the four plaquettes in the mu-nu plane around site (t, z, y, x) (clover leaf).
+ *
+ * @param Qstore output: 3x3 matrix
+ * @param mu direction (0..3)
+ * @param nu second direction
+ * @param t time coordinate
+ * @param z z coordinate
+ * @param y y coordinate
+ * @param x x coordinate
+ * @param U gauge links
+ */
 void Q( complex_double *Qstore, int mu, int nu, int t, int z, int y, int x, SU3_storage U ) {
     
   complex_double *tmp1 = NULL, *tmp2 = NULL;
@@ -356,6 +481,18 @@ void Q( complex_double *Qstore, int mu, int nu, int t, int z, int y, int x, SU3_
 }
 
 
+/**
+ * Qstore = Q_{mu nu} - Q_{nu mu}, the clover-leaf field strength (up to a factor).
+ *
+ * @param Qstore output: 3x3 matrix
+ * @param mu direction (0..3)
+ * @param nu second direction
+ * @param t time coordinate
+ * @param z z coordinate
+ * @param y y coordinate
+ * @param x x coordinate
+ * @param U gauge links
+ */
 void Qdiff( complex_double *Qstore, int mu, int nu, int t, int z, int y, int x, SU3_storage U ) {
   
   complex_double *tmp1 = NULL, *tmp2 = NULL;
@@ -372,6 +509,16 @@ void Qdiff( complex_double *Qstore, int mu, int nu, int t, int z, int y, int x, 
 }
 
 
+/**
+ * Adds -csw gamma_mu gamma_nu (x) Qstore to the clover term of site index (42 entries: diagonal, then the
+ * upper triangles of the two 6x6 blocks).
+ *
+ * @param Qstore output: 3x3 matrix
+ * @param mu direction (0..3)
+ * @param nu second direction
+ * @param index site index
+ * @param clover clover term, updated
+ */
 void set_clover( complex_double *Qstore, int mu, int nu, int index, config_double clover ) {
   
   complex_double *gamma_mu_gamma_nu = NULL, *tmp = NULL;
@@ -403,6 +550,12 @@ void set_clover( complex_double *Qstore, int mu, int nu, int index, config_doubl
 }
 
 
+/**
+ * Updates ghost cells of a gauge matrix U.
+ *
+ * @param U current gauge matrix which sends and receives ghost cells
+ * @param l level
+ */
 void SU3_ghost_update( SU3_storage *U, level_struct *l ) {
   
 /*********************************************************************************
@@ -497,6 +650,12 @@ void SU3_ghost_update( SU3_storage *U, level_struct *l ) {
 }
 
 
+/**
+ * Allocates the gauge links U[t][z][y][x][mu] with one ghost layer in every direction.
+ *
+ * @param U gauge links
+ * @param l level
+ */
 void SU3_storage_alloc( SU3_storage *U, level_struct *l ) {
 
   int t, z, y, x, mu, lsize[4];
@@ -531,6 +690,12 @@ void SU3_storage_alloc( SU3_storage *U, level_struct *l ) {
 }
 
 
+/**
+ * Frees the gauge links allocated with SU3_storage_alloc.
+ *
+ * @param U gauge links
+ * @param l level
+ */
 void SU3_storage_free( SU3_storage *U, level_struct *l ) {
 
   int t,z,y,x,mu;
@@ -554,6 +719,13 @@ void SU3_storage_free( SU3_storage *U, level_struct *l ) {
   free((*U));
 }
 
+/**
+ * Antiperiodic boundary conditions in time: the time links of the last time slice are multiplied by -1 (on
+ * the processes at the end of the time direction).
+ *
+ * @param U gauge links, updated
+ * @param l level
+ */
 void apply_anti_pbc( SU3_storage U, level_struct *l ) {
   int t, z, y, x;
   if(g.my_coords[0]==(l->global_lattice[T]/l->local_lattice[T]-1)) {
@@ -566,6 +738,12 @@ void apply_anti_pbc( SU3_storage U, level_struct *l ) {
   SU3_ghost_update( &U, l );
 }
 
+/**
+ * Computes the average plaquette of the configuration and stores it in g.plaq.
+ *
+ * @param U gauge links
+ * @param l level
+ */
 void calc_plaq( SU3_storage U, level_struct *l ) {
   
   int t, z, y, x, mu, nu, ls[4], mH[4][4]  = {{ 1,0,0,0 },{ 0,1,0,0 },{ 0,0,1,0 },{ 0,0,0,1 }};  
@@ -623,6 +801,11 @@ void calc_plaq( SU3_storage U, level_struct *l ) {
 }
 
 
+/**
+ * Defines g.odd_even_table: _EVEN or _ODD for every local site (global parity t+z+y+x).
+ *
+ * @param l level
+ */
 void define_odd_even_table( level_struct *l ) {
   
   int t, z, y, x, mu, i, oe_offset = 0, *le = l->local_lattice, *odd_even_table = g.odd_even_table;
@@ -644,6 +827,14 @@ void define_odd_even_table( level_struct *l ) {
 }
 
 
+/**
+ * Multiplies the clover term by scale_even on the even sites and scale_odd on the odd sites.
+ *
+ * @param op operator
+ * @param scale_even factor on the even sites
+ * @param scale_odd factor on the odd sites
+ * @param l level
+ */
 void scale_clover( operator_double_struct *op, double scale_even, double scale_odd, level_struct *l ) {
   
   int i, j, n = l->num_inner_lattice_sites, *odd_even_table = g.odd_even_table;
@@ -668,6 +859,14 @@ void scale_clover( operator_double_struct *op, double scale_even, double scale_o
 }
 
 
+/**
+ * Changes the shift (mass term) of all the operators of the finest level (double and float, Schwarz and
+ * odd-even) and of the coarse levels.
+ *
+ * @param shift new shift
+ * @param l level
+ * @param threading thread information
+ */
 void shift_update( complex_double shift, level_struct *l, struct Thread *threading ) {
 
   ASSERT(l->depth == 0);
@@ -692,6 +891,13 @@ void shift_update( complex_double shift, level_struct *l, struct Thread *threadi
 }
 
 
+/**
+ * Changes the shift of all the operators for the gamma5 D formulation.
+ *
+ * @param shift new shift
+ * @param l level
+ * @param threading thread information
+ */
 void g5D_shift_update( complex_double shift, level_struct *l, struct Thread *threading ) {
   
   ASSERT(l->depth == 0);
