@@ -19,6 +19,12 @@
  * 
  */
 
+/**
+ * @file
+ * Polynomial preconditioner of the coarsest level: harmonic Ritz values of a GMRES run, their Leja ordering,
+ * and the application of the polynomial (-DPOLYPREC).
+ */
+
 #include "main.h"
 
 #ifdef POLYPREC
@@ -26,6 +32,13 @@
 
 /*-----------------------------------------------*/
 
+/**
+ * Debugging helper: prints an mv x mh matrix (output commented out).
+ *
+ * @param A matrix
+ * @param mv number of rows
+ * @param mh number of columns
+ */
 void print_matrix_PRECISION(complex_PRECISION* A, int mv, int mh )
 {
   int i,j;
@@ -55,6 +68,13 @@ void print_matrix_PRECISION(complex_PRECISION* A, int mv, int mh )
 }
 
 
+/**
+ * Debugging helper: prints a vector with a description.
+ *
+ * @param desc description
+ * @param w vector
+ * @param n number of entries
+ */
 void print_vector_PRECISION( char* desc, vector_PRECISION w, int n)
 {
   int j;
@@ -64,6 +84,12 @@ void print_vector_PRECISION( char* desc, vector_PRECISION w, int n)
 }
 
 
+/**
+ * Computes the harmonic Ritz values of the Hessenberg matrix of the last GMRES run (roots of the
+ * polynomial).
+ *
+ * @param p solver structure
+ */
 void harmonic_ritz_PRECISION( gmres_PRECISION_struct *p )
 {
   int i, j, d;
@@ -92,6 +118,11 @@ void harmonic_ritz_PRECISION( gmres_PRECISION_struct *p )
 
 
 
+/**
+ * Orders the harmonic Ritz values in the Leja order (numerically stable product form of the polynomial).
+ *
+ * @param p solver structure
+ */
 void leja_ordering_PRECISION( gmres_PRECISION_struct *p )
 {
 
@@ -154,6 +185,15 @@ void leja_ordering_PRECISION( gmres_PRECISION_struct *p )
 
 
 
+/**
+ * Rebuilds the polynomial: GMRES on a random right-hand side for d_poly steps, harmonic Ritz values, Leja
+ * ordering.
+ *
+ * @param p solver structure
+ * @param l level
+ * @param threading thread information
+ * @return number of GMRES iterations
+ */
 int update_lejas_PRECISION( gmres_PRECISION_struct *p, level_struct *l, struct Thread *threading )
 {
   int start, end;
@@ -236,6 +276,13 @@ int update_lejas_PRECISION( gmres_PRECISION_struct *p, level_struct *l, struct T
 
 
 
+/**
+ * Rebuilds the polynomial of the coarsest level (update_lejas_PRECISION on l->p_PRECISION).
+ *
+ * @param l level
+ * @param threading thread information
+ * @return number of GMRES iterations
+ */
 int re_construct_lejas_PRECISION( level_struct *l, struct Thread *threading ) {
 
   //printf0("UPDATED LEJAS\n");
@@ -245,6 +292,17 @@ int re_construct_lejas_PRECISION( level_struct *l, struct Thread *threading ) {
 }
 
 
+/**
+ * Applies the polynomial preconditioner, phi = p(A) eta, in the product form over the Leja-ordered roots
+ * (complex conjugate pairs combined).
+ *
+ * @param phi output vector
+ * @param Dphi not used
+ * @param eta input vector
+ * @param res not used
+ * @param l level
+ * @param threading thread information
+ */
 void apply_polyprec_PRECISION( vector_PRECISION phi, vector_PRECISION Dphi, vector_PRECISION eta,
                                int res, level_struct *l, struct Thread *threading )
 {

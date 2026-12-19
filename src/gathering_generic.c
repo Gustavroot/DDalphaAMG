@@ -19,8 +19,20 @@
  * 
  */
 
+/**
+ * @file
+ * Gathering of the coarse levels onto fewer processes: the data of several processes are merged on a parent
+ * process (the others idle on that level).
+ */
+
 #include "main.h"
 
+/**
+ * Initializes the gathering structure of the next level (pointers to NULL, communicator).
+ *
+ * @param gs gathering structure
+ * @param l level
+ */
 void gathering_PRECISION_next_level_init( gathering_PRECISION_struct *gs, level_struct *l ) {
   
   int mu;
@@ -41,6 +53,13 @@ void gathering_PRECISION_next_level_init( gathering_PRECISION_struct *gs, level_
 }
 
 
+/**
+ * Sets up the gathering of level l: the list of processes gathered on each parent, the permutation of the
+ * gathered sites into the lexicographic order of the parent, and the communicator of the level.
+ *
+ * @param gs gathering structure
+ * @param l level
+ */
 void gathering_PRECISION_setup( gathering_PRECISION_struct *gs, level_struct *l ) {
   
   // define data merging
@@ -194,6 +213,12 @@ void gathering_PRECISION_setup( gathering_PRECISION_struct *gs, level_struct *l 
 }
 
 
+/**
+ * Frees the gathering structure of a level.
+ *
+ * @param gs gathering structure
+ * @param l level
+ */
 void gathering_PRECISION_free( gathering_PRECISION_struct *gs, level_struct *l ) {
   
   if ( !l->idle ) {
@@ -209,6 +234,14 @@ void gathering_PRECISION_free( gathering_PRECISION_struct *gs, level_struct *l )
 }
 
 
+/**
+ * Gathers the couplings (hopping terms and self couplings) of the operator of the distributed processes on
+ * their parent process.
+ *
+ * @param out operator on the parent process
+ * @param in distributed operator
+ * @param l level
+ */
 void conf_PRECISION_gather( operator_PRECISION_struct *out, operator_PRECISION_struct *in, level_struct *l ) {
   
   int send_size_hopp = l->gs_PRECISION.dist_inner_lattice_sites * 4 * SQUARE( l->num_lattice_site_var ),
@@ -282,6 +315,13 @@ void conf_PRECISION_gather( operator_PRECISION_struct *out, operator_PRECISION_s
 }
 
 
+/**
+ * Gathers a distributed vector on the parent process (inner sites, permuted into its order).
+ *
+ * @param gath gathered vector (parent process)
+ * @param dist distributed vector
+ * @param l level
+ */
 void vector_PRECISION_gather( vector_PRECISION gath, vector_PRECISION dist, level_struct *l ) {
   
   int send_size = l->gs_PRECISION.dist_inner_lattice_sites * l->num_lattice_site_var;
@@ -314,6 +354,14 @@ void vector_PRECISION_gather( vector_PRECISION gath, vector_PRECISION dist, leve
 }
 
 
+/**
+ * Distributes a vector of the parent process to the processes gathered on it (inverse of
+ * vector_PRECISION_gather).
+ *
+ * @param dist distributed vector
+ * @param gath gathered vector (parent process)
+ * @param l level
+ */
 void vector_PRECISION_distribute( vector_PRECISION dist, vector_PRECISION gath, level_struct *l ) {
   
   int send_size = l->gs_PRECISION.dist_inner_lattice_sites * l->num_lattice_site_var;

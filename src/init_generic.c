@@ -19,10 +19,21 @@
  * 
  */
 
+/**
+ * @file
+ * Initialization of the levels in each precision: profiling, buffers of the finest level, setup and release
+ * of the next level, timing of the V-cycle.
+ */
+
 #include "main.h"
 #include "proxies/linsolve_proxy_PRECISION.h"
 #include "proxies/operator_proxy_PRECISION.h"
 
+/**
+ * Initializes the profiling structure of a level (names and counters of every entry).
+ *
+ * @param l level
+ */
 void prof_PRECISION_init( level_struct *l ) {
 
 /*********************************************************************************
@@ -92,6 +103,12 @@ void prof_PRECISION_init( level_struct *l ) {
 }
 
 
+/**
+ * Prints the profiling entries of a level that were used (time, count) and returns their flop count.
+ *
+ * @param l level
+ * @return flop count of the entries
+ */
 double prof_PRECISION_print( level_struct *l ) {
   double flop = 0;
   for ( int i=0; i<_NUM_PROF; i++ )
@@ -106,6 +123,11 @@ double prof_PRECISION_print( level_struct *l ) {
 }
 
 
+/**
+ * Allocates the vector buffers of the finest level.
+ *
+ * @param l level
+ */
 void fine_level_PRECISION_alloc( level_struct *l ) {
   
   int n = 8;
@@ -118,6 +140,11 @@ void fine_level_PRECISION_alloc( level_struct *l ) {
 }
 
 
+/**
+ * Frees the vector buffers of the finest level.
+ *
+ * @param l level
+ */
 void fine_level_PRECISION_free( level_struct *l ) {
   
   int n = 8;
@@ -130,6 +157,12 @@ void fine_level_PRECISION_free( level_struct *l ) {
 }
 
 
+/**
+ * Sets up the next (coarser) level: profiling, gathering, data layout, operator, ghost buffers, solver
+ * structures, and recursively the following levels.
+ *
+ * @param l level
+ */
 void next_level_PRECISION_setup( level_struct *l ) {
     
   prof_float_init( l->next_level );
@@ -204,6 +237,11 @@ void next_level_PRECISION_setup( level_struct *l ) {
 }
 
 
+/**
+ * Frees the next level (and recursively the following ones).
+ *
+ * @param l level
+ */
 void next_level_PRECISION_free( level_struct *l ) {
   
   coarse_grid_correction_PRECISION_free( l );
@@ -234,6 +272,11 @@ void next_level_PRECISION_free( level_struct *l ) {
 }
 
 
+/**
+ * Initializes the PRECISION data of a level (pointers to NULL).
+ *
+ * @param l level
+ */
 void level_PRECISION_init( level_struct *l ) {
 
   for ( int i=0; i<9; i++ )
@@ -263,6 +306,13 @@ void level_PRECISION_init( level_struct *l ) {
 }
 
 
+/**
+ * Times n applications of the V-cycle in mixed precision (prints the average time).
+ *
+ * @param n number of V-cycles
+ * @param l level
+ * @param threading thread information
+ */
 void vcycle_timing_PRECISION( int n, level_struct *l, struct Thread *threading ) {
   
   ASSERT( g.mixed_precision );

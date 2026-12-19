@@ -19,10 +19,22 @@
  * 
  */
 
+/**
+ * @file
+ * Interpolation and restriction on the CPU with the SSE layout of the interpolation operator (test vectors
+ * in blocks of SIMD length).
+ */
+
 #include "main.h"
 
 #if defined( SSE ) && defined( INTERPOLATION_OPERATOR_LAYOUT_OPTIMIZED_PRECISION )
 
+/**
+ * Allocates the interpolation data of level l on the CPU: test vectors (or their half-precision copies with
+ * -DHALF_TEST_VECTORS), interpolation vectors, eigenvalues and the interpolation operator in the SSE layout.
+ *
+ * @param l level
+ */
 void cpu_interpolation_PRECISION_alloc( level_struct *l ) {
   
   int k, n = l->num_eig_vect;
@@ -49,6 +61,12 @@ void cpu_interpolation_PRECISION_alloc( level_struct *l ) {
 }
 
 
+/**
+ * Allocates only the arrays of pointers to the test and interpolation vectors (levels that read them from
+ * elsewhere).
+ *
+ * @param l level
+ */
 void interpolation_PRECISION_dummy_alloc( level_struct *l ) {
   
   MALLOC( l->is_PRECISION.test_vector, complex_PRECISION*, l->num_eig_vect );
@@ -56,6 +74,11 @@ void interpolation_PRECISION_dummy_alloc( level_struct *l ) {
 }
 
 
+/**
+ * Frees what interpolation_PRECISION_dummy_alloc allocated.
+ *
+ * @param l level
+ */
 void interpolation_PRECISION_dummy_free( level_struct *l ) {
   
   FREE( l->is_PRECISION.test_vector, complex_PRECISION*, l->num_eig_vect );
@@ -63,6 +86,11 @@ void interpolation_PRECISION_dummy_free( level_struct *l ) {
 }
 
 
+/**
+ * Frees the interpolation data of level l on the CPU.
+ *
+ * @param l level
+ */
 void cpu_interpolation_PRECISION_free( level_struct *l ) {
   
   int n = l->num_eig_vect;
@@ -85,6 +113,12 @@ void cpu_interpolation_PRECISION_free( level_struct *l ) {
 }
 
 
+/**
+ * Swaps the halves of each group of 8 reals (conversion between the plain and the SSE layout of complex
+ * blocks).
+ *
+ * @param data array of 8 reals, modified in place
+ */
 void swap8_PRECISION( PRECISION* data ) {
   
   int i;
@@ -101,6 +135,14 @@ void swap8_PRECISION( PRECISION* data ) {
 }
 
 
+/**
+ * Copies the interpolation vectors into the interpolation operator l->is_PRECISION.op (SSE layout) and
+ * copies it to the GPU when the interpolation runs there.
+ *
+ * @param interpolation interpolation vectors
+ * @param l level
+ * @param threading thread information
+ */
 void define_interpolation_PRECISION_operator( complex_PRECISION **interpolation, level_struct *l, struct Thread *threading ) {
   
   int j, num_eig_vect = l->num_eig_vect;
@@ -138,6 +180,15 @@ void define_interpolation_PRECISION_operator( complex_PRECISION **interpolation,
 }
 
 
+/**
+ * Interpolation phi += P phi_c on the CPU (SSE layout of P); phi on level l, phi_c on l->next_level
+ * (distributed from the coarse-level processes first).
+ *
+ * @param phi fine vector (level l)
+ * @param phi_c coarse vector (level l->next_level)
+ * @param l level
+ * @param threading thread information
+ */
 void interpolate_PRECISION_cpu( vector_PRECISION phi, vector_PRECISION phi_c, level_struct *l, struct Thread *threading ) {
   
   PROF_PRECISION_START( _PR, threading );
@@ -229,6 +280,14 @@ void interpolate_PRECISION_cpu( vector_PRECISION phi, vector_PRECISION phi_c, le
 
 
 
+/**
+ * Interpolation phi = P phi_c on the CPU (SSE layout of P).
+ *
+ * @param phi fine vector (level l)
+ * @param phi_c coarse vector (level l->next_level)
+ * @param l level
+ * @param threading thread information
+ */
 void interpolate3_PRECISION_cpu( vector_PRECISION phi, vector_PRECISION phi_c, level_struct *l, struct Thread *threading ) {
   
   PROF_PRECISION_START( _PR, threading );
@@ -321,6 +380,14 @@ void interpolate3_PRECISION_cpu( vector_PRECISION phi, vector_PRECISION phi_c, l
 }
 
 
+/**
+ * Restriction phi_c = P^dagger phi on the CPU (SSE layout of P), then gather to the coarse-level processes.
+ *
+ * @param phi_c coarse vector (level l->next_level)
+ * @param phi fine vector (level l)
+ * @param l level
+ * @param threading thread information
+ */
 void restrict_PRECISION_cpu( vector_PRECISION phi_c, vector_PRECISION phi, level_struct *l, struct Thread *threading ) {
   
   SYNC_CORES(threading)

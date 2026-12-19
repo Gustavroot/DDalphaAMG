@@ -19,10 +19,20 @@
  * 
  */
 
+/**
+ * @file
+ * Operator data structure on the CPU: allocation, index tables and test routine.
+ */
+
 #include "main.h"
 #include "operator.h"
 #include "proxies/data_layout_proxy_PRECISION.h"
 
+/**
+ * Initializes an operator structure on the CPU (pointers to NULL).
+ *
+ * @param op operator
+ */
 void cpu_operator_PRECISION_init( operator_PRECISION_struct *op ) {
   
   op->prnT = NULL;
@@ -56,6 +66,13 @@ void cpu_operator_PRECISION_init( operator_PRECISION_struct *op ) {
 }
 
 
+/**
+ * Allocates the projection buffers of the finest-level operator (needed by the odd-even setup of method >= 4
+ * even when the operator is a preconditioner).
+ *
+ * @param op operator
+ * @param l level
+ */
 void operator_PRECISION_alloc_projection_buffers( operator_PRECISION_struct *op, level_struct *l ) {
 
   // when used as preconditioner we usually do not need the projection buffers, unless
@@ -67,6 +84,12 @@ void operator_PRECISION_alloc_projection_buffers( operator_PRECISION_struct *op,
     op->prpT = op->prnX + its; op->prpZ = op->prpT + its; op->prpY = op->prpZ + its; op->prpX = op->prpY + its;
   }
 }
+/**
+ * Frees the projection buffers of the finest-level operator.
+ *
+ * @param op operator
+ * @param l level
+ */
 void operator_PRECISION_free_projection_buffers( operator_PRECISION_struct *op, level_struct *l ) {
 
   if ( l->depth == 0 ) {
@@ -75,6 +98,14 @@ void operator_PRECISION_free_projection_buffers( operator_PRECISION_struct *op, 
   }
 }
 
+/**
+ * Allocates an operator on the CPU: couplings (links or coarse hopping terms, self couplings), index,
+ * neighbor and translation tables, communication buffers; type _SCHWARZ adds the data of the Schwarz blocks.
+ *
+ * @param op operator
+ * @param type type
+ * @param l level
+ */
 void cpu_operator_PRECISION_alloc( operator_PRECISION_struct *op, const int type, level_struct *l ) {
   
 /*********************************************************************************
@@ -142,6 +173,13 @@ void cpu_operator_PRECISION_alloc( operator_PRECISION_struct *op, const int type
 }
 
 
+/**
+ * Frees what cpu_operator_PRECISION_alloc allocated.
+ *
+ * @param op operator
+ * @param type type
+ * @param l level
+ */
 void cpu_operator_PRECISION_free( operator_PRECISION_struct *op, const int type, level_struct *l ) {
   
   int mu, nu, its = 1, coupling_site_size;
@@ -201,6 +239,13 @@ void cpu_operator_PRECISION_free( operator_PRECISION_struct *op, const int type,
 }
 
 
+/**
+ * Defines the index table of an operator (lexicographic sites of the extended local lattice -> storage
+ * index) and the table dimensions.
+ *
+ * @param op operator
+ * @param l level
+ */
 void operator_PRECISION_define( operator_PRECISION_struct *op, level_struct *l ) {
   
    int i, mu, t, z, y, x, *it = op->index_table,
@@ -250,6 +295,14 @@ void operator_PRECISION_define( operator_PRECISION_struct *op, level_struct *l )
 }
 
 
+/**
+ * Checks the data layout of an operator: applies D_W in double precision to a random vector and compares
+ * with the application in PRECISION after the translations.
+ *
+ * @param op operator
+ * @param l level
+ * @param threading thread information
+ */
 void operator_PRECISION_test_routine( operator_PRECISION_struct *op, level_struct *l, struct Thread *threading ) {
 
 /*********************************************************************************

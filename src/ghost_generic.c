@@ -19,8 +19,22 @@
  * 
  */
 
+/**
+ * @file
+ * Ghost-site exchange between neighboring processes for CPU vectors.
+ */
+
 #include "main.h"
 
+/**
+ * Sends the sites touching the boundary in -mu direction to the -mu neighbor and receives the ghost sites in
+ * +mu direction (one vector, non-blocking; completed by negative_wait_PRECISION).
+ *
+ * @param phi vector
+ * @param mu direction (0..3)
+ * @param c communication structure
+ * @param l level
+ */
 void negative_sendrecv_PRECISION( vector_PRECISION phi, const int mu, comm_PRECISION_struct *c, level_struct *l ) {
   // send dir = -1
   if( l->global_splitting[mu] > 1 ) {    
@@ -51,6 +65,16 @@ void negative_sendrecv_PRECISION( vector_PRECISION phi, const int mu, comm_PRECI
 }
 
 
+/**
+ * As negative_sendrecv_PRECISION for count vectors interleaved in the vectorized layout, packed into buffer.
+ *
+ * @param phi vector
+ * @param mu direction (0..3)
+ * @param c communication structure
+ * @param l level
+ * @param count number of vectors interleaved in phi (vectorized layout)
+ * @param buffer send buffer of count * boundary entries
+ */
 void negative_sendrecv_PRECISION_vectorized( complex_PRECISION *phi, const int mu, comm_PRECISION_struct *c,
                                              level_struct *l, int count, complex_PRECISION *buffer ) {
   // send dir = -1
@@ -82,6 +106,13 @@ void negative_sendrecv_PRECISION_vectorized( complex_PRECISION *phi, const int m
 }
 
 
+/**
+ * Completes the exchange started by negative_sendrecv_PRECISION(_vectorized) in direction mu.
+ *
+ * @param mu direction (0..3)
+ * @param c communication structure
+ * @param l level
+ */
 void negative_wait_PRECISION( const int mu, comm_PRECISION_struct *c, level_struct *l ) {
  
   if( l->global_splitting[mu] > 1 ) {
@@ -91,6 +122,14 @@ void negative_wait_PRECISION( const int mu, comm_PRECISION_struct *c, level_stru
 }
 
 
+/**
+ * Allocates the communication buffers of a level.
+ *
+ * @param buffer_size buffer length (<= 0: sized for the boundary of each direction, with the ghost layout
+ *                    c->comm_start)
+ * @param c communication structure
+ * @param l level
+ */
 void ghost_alloc_PRECISION( int buffer_size, comm_PRECISION_struct *c, level_struct *l ) {
   
   int mu, nu, factor=1;
@@ -145,6 +184,12 @@ void ghost_alloc_PRECISION( int buffer_size, comm_PRECISION_struct *c, level_str
 }
 
 
+/**
+ * Frees the communication buffers of a level.
+ *
+ * @param c communication structure
+ * @param l level
+ */
 void ghost_free_PRECISION( comm_PRECISION_struct *c, level_struct *l ) {
   
   int mu;
@@ -164,6 +209,14 @@ void ghost_free_PRECISION( comm_PRECISION_struct *c, level_struct *l ) {
 }
 
 
+/**
+ * Prepares a global exchange: for type _COARSE_GLOBAL marks the structure as communicating and checks that
+ * no direction is still in use.
+ *
+ * @param type type
+ * @param c communication structure
+ * @param l level
+ */
 void ghost_sendrecv_init_PRECISION( const int type, comm_PRECISION_struct *c, level_struct *l ) {
   
   int mu; 
@@ -178,6 +231,19 @@ void ghost_sendrecv_init_PRECISION( const int type, comm_PRECISION_struct *c, le
 }
 
 
+/**
+ * Starts the ghost exchange of direction mu (non-blocking): dir = -1 sends the sites touching the -mu
+ * boundary and receives the +mu ghost sites; dir = 1 sends the ghost sites (their contributions) and
+ * receives a buffer to be added to the boundary sites by ghost_wait_PRECISION. Does not allow sending in
+ * both directions at the same time.
+ *
+ * @param phi vector
+ * @param mu direction (0..3)
+ * @param dir direction of the communication (1 or -1)
+ * @param c communication structure
+ * @param amount _FULL_SYSTEM, _EVEN_SITES or _ODD_SITES
+ * @param l level
+ */
 void ghost_sendrecv_PRECISION( vector_PRECISION phi, const int mu, const int dir,
                                comm_PRECISION_struct *c, const int amount, level_struct *l ) {
   // does not allow sending in both directions at the same time
@@ -273,6 +339,17 @@ void ghost_sendrecv_PRECISION( vector_PRECISION phi, const int mu, const int dir
 }
 
 
+/**
+ * Completes the exchange started by ghost_sendrecv_PRECISION; for dir = 1 adds the received buffer to the
+ * boundary sites.
+ *
+ * @param phi vector
+ * @param mu direction (0..3)
+ * @param dir direction of the communication (1 or -1)
+ * @param c communication structure
+ * @param amount _FULL_SYSTEM, _EVEN_SITES or _ODD_SITES
+ * @param l level
+ */
 void ghost_wait_PRECISION( vector_PRECISION phi, const int mu, const int dir,
                            comm_PRECISION_struct *c, const int amount, level_struct *l ) {
   
@@ -354,6 +431,15 @@ void ghost_wait_PRECISION( vector_PRECISION phi, const int mu, const int dir,
 }
 
 
+/**
+ * Starts the update of the ghost sites of a full vector (all sites, all variables) in direction mu.
+ *
+ * @param phi vector
+ * @param mu direction (0..3)
+ * @param dir direction of the communication (1 or -1)
+ * @param c communication structure
+ * @param l level
+ */
 void ghost_update_PRECISION( vector_PRECISION phi, const int mu, const int dir, comm_PRECISION_struct *c, level_struct *l ) {
   
   if( l->global_splitting[mu] > 1 ) {
@@ -406,6 +492,15 @@ void ghost_update_PRECISION( vector_PRECISION phi, const int mu, const int dir, 
 }
 
 
+/**
+ * Completes the update started by ghost_update_PRECISION.
+ *
+ * @param phi vector
+ * @param mu direction (0..3)
+ * @param dir direction of the communication (1 or -1)
+ * @param c communication structure
+ * @param l level
+ */
 void ghost_update_wait_PRECISION( vector_PRECISION phi, const int mu, const int dir, comm_PRECISION_struct *c, level_struct *l ) {
   
   if( l->global_splitting[mu] > 1 ) {

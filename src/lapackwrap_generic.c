@@ -19,6 +19,12 @@
  * 
  */
 
+/**
+ * @file
+ * Wrappers of the LAPACK routines used by GCRO-DR and the polynomial preconditioner (QR, inversion of
+ * triangular matrices, eigenproblems, linear systems, least squares).
+ */
+
 #include "main.h"
 
 #if defined(GCRODR) || defined(POLYPREC)
@@ -40,7 +46,11 @@ int indxg2p_(int*, int*, int*, int*, int*);
 */
 
 
-// inversion of a triangular matrix
+/**
+ * Inversion of a triangular matrix: R = R^-1 for the upper-triangular k x k matrix qr_R (trtri).
+ *
+ * @param eigen_struct eigensolver data (matrices, sizes, outputs)
+ */
 void inv_tri_PRECISION(eigslvr_PRECISION_struct* eigen_struct)
 {
 
@@ -49,6 +59,11 @@ void inv_tri_PRECISION(eigslvr_PRECISION_struct* eigen_struct)
                    eigen_struct->qr_k);
 }
 
+/**
+ * QR factorization of qr_QR (geqr2): R in the upper triangle, Householder reflectors below.
+ *
+ * @param eigen_struct eigensolver data (matrices, sizes, outputs)
+ */
 void qr_PRECISION(eigslvr_PRECISION_struct* eigen_struct)
 {
 
@@ -58,6 +73,11 @@ void qr_PRECISION(eigslvr_PRECISION_struct* eigen_struct)
 
 }
 
+/**
+ * Builds the explicit Q of the QR factorization in qr_QR (ungqr).
+ *
+ * @param eigen_struct eigensolver data (matrices, sizes, outputs)
+ */
 void q_from_qr_PRECISION(eigslvr_PRECISION_struct* eigen_struct)
 {
 
@@ -67,6 +87,11 @@ void q_from_qr_PRECISION(eigslvr_PRECISION_struct* eigen_struct)
 
 }
 
+/**
+ * Generalized eigenproblem A v = lambda B v (ggev), eigenvalues w / beta.
+ *
+ * @param eigen_struct eigensolver data (matrices, sizes, outputs)
+ */
 void gen_eigslvr_PRECISION(eigslvr_PRECISION_struct* eigen_struct)
 {
 
@@ -76,6 +101,11 @@ void gen_eigslvr_PRECISION(eigslvr_PRECISION_struct* eigen_struct)
                                        eigen_struct->vl, eigen_struct->ldvl, eigen_struct->vr, eigen_struct->ldvr );
 }
 
+/**
+ * Eigenproblem A v = lambda v (geev).
+ *
+ * @param eigen_struct eigensolver data (matrices, sizes, outputs)
+ */
 void eigslvr_PRECISION(eigslvr_PRECISION_struct* eigen_struct)
 {
 
@@ -84,6 +114,11 @@ void eigslvr_PRECISION(eigslvr_PRECISION_struct* eigen_struct)
                                       eigen_struct->vl, eigen_struct->ldvl, eigen_struct->vr, eigen_struct->ldvr );       
 }
 
+/**
+ * Solves Hcc x = b (gesv), x initialized with b.
+ *
+ * @param dirctslvr direct-solver data (Hcc, b, x, N)
+ */
 void dirctslvr_PRECISION(dirctslvr_PRECISION_struct* dirctslvr)
 {
 
@@ -95,7 +130,21 @@ void dirctslvr_PRECISION(dirctslvr_PRECISION_struct* dirctslvr)
 
 #ifdef GCRODR
 
-// c is the solution, b is ultimately the output
+/**
+ * (c is the solution, b is ultimately the output.) Least-squares solution of the (ida x idb) upper
+ * Hessenberg system a c = b with Givens rotations, as in GMRES.
+ *
+ * @param ida number of rows
+ * @param idb number of columns
+ * @param a Hessenberg matrix, overwritten
+ * @param lda leading dimension of a
+ * @param b right-hand side, overwritten
+ * @param ldb leading dimension of b
+ * @param c solution (output)
+ * @param k number of columns of the recycling space (GCRO-DR)
+ * @param m number of rows of the Arnoldi part
+ * @param p solver structure
+ */
 void gels_via_givens_PRECISION( int ida, int idb, complex_PRECISION* a, int lda, complex_PRECISION* b, int ldb, complex_PRECISION* c, int k, int m, gmres_PRECISION_struct *p ) {
 
   int i,j;
@@ -170,7 +219,19 @@ void gels_via_givens_PRECISION( int ida, int idb, complex_PRECISION* a, int lda,
   memcpy( b, x, sizeof(complex_PRECISION)*ldb );
 }
 
-// IMPORTANT NOTE : not a general call to p?geqr2(...)
+/**
+ * (Not a general call to p?geqr2.) Parallel QR factorization of the mx x nx distributed matrix Ax (columns
+ * as vectors) by classical Gram-Schmidt with global inner products: Ax is overwritten by Q, R gets the
+ * triangular factor.
+ *
+ * @param mx number of rows (local vector length)
+ * @param nx number of columns
+ * @param Ax matrix, overwritten by Q
+ * @param R triangular factor (output)
+ * @param p solver structure
+ * @param l level
+ * @param threading thread information
+ */
 void pqr_PRECISION( int mx, int nx, complex_PRECISION **Ax, complex_PRECISION **R, gmres_PRECISION_struct *p, level_struct *l, struct Thread *threading )
 {
 
