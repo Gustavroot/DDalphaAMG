@@ -1,3 +1,9 @@
+/**
+ * @file
+ * Interpolation P and restriction P^dagger on the GPU, for both memory layouts of the operator (plain, and
+ * the SSE layout with the test vectors in blocks of SIMD length), with unit tests against the CPU loops and
+ * an optional benchmark (-DCUDA_INTERP_BENCHMARK).
+ */
 #include <mpi.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -22,7 +28,10 @@ static constexpr bool restrict_sse_layout_PRECISION = false;
 #endif
 
 
-// SIMD block length of the SSE layout (unused for the plain layout)
+/**
+ * SIMD block length of the SSE layout (unused for the plain layout)
+ * @return the block length
+ */
 static int restrict_simd_length_PRECISION( void ) {
 #ifdef SSE
   return SIMD_LENGTH_PRECISION;
@@ -32,7 +41,12 @@ static int restrict_simd_length_PRECISION( void ) {
 }
 
 
-// number of complex entries of l->is_PRECISION.op, depending on its memory layout
+/**
+ * number of complex entries of l->is_PRECISION.op, depending on its memory layout
+ *
+ * @param l level
+ * @return the number of complex entries
+ */
 static size_t interpolation_op_size_PRECISION( level_struct *l ) {
 #if defined( SSE ) && defined( INTERPOLATION_OPERATOR_LAYOUT_OPTIMIZED_PRECISION )
   return (size_t)OPERATOR_COMPONENT_OFFSET_PRECISION * (size_t)l->vector_size;
@@ -42,9 +56,19 @@ static size_t interpolation_op_size_PRECISION( level_struct *l ) {
 }
 
 
-// reads entry (row, j) of the interpolation operator, where
-//   row = ((i*agg_sites + k)*2 + k1)*npev + k2   (same index as the fine vector phi)
-//   j   = test vector index
+/**
+ * reads entry (row, j) of the interpolation operator, where row = ((i*agg_sites + k)*2 + k1)*npev + k2
+ * (same index as the fine vector phi) j   = test vector index
+ *
+ * @param op operator
+ * @param row row of the operator (same index as the fine vector)
+ * @param j test vector index
+ * @param nev number of test vectors
+ * @param vector_size stride of the test vectors in the SSE layout
+ * @param S SIMD block length of the SSE layout
+ * @param re output: real part
+ * @param im output: imaginary part
+ */
 template<bool SSE_LAYOUT>
 __device__ __forceinline__ void restrict_op_entry_PRECISION( const cu_cmplx_PRECISION *op, size_t row, int j, int nev,
                                                              size_t vector_size, int S, PRECISION *re, PRECISION *im ) {
@@ -64,10 +88,21 @@ __device__ __forceinline__ void restrict_op_entry_PRECISION( const cu_cmplx_PREC
 }
 
 
-// One CUDA block per (aggregate i, spin half k1): blockIdx.x = 2*i + k1 (= output offset / nev).
-// threadIdx.x = test vector j (nev padded to a multiple of 32), threadIdx.y = slice of the rows of the aggregate:
-// each thread sums rows y, y+Y, y+2Y, ...; the Y partial sums are then reduced in shared memory
-// with a fixed tree order (deterministic result).
+/**
+ * One CUDA block per (aggregate i, spin half k1): blockIdx.x = 2*i + k1 (= output offset / nev). threadIdx.x
+ * = test vector j (nev padded to a multiple of 32), threadIdx.y = slice of the rows of the aggregate: each
+ * thread sums rows y, y+Y, y+2Y, ...; the Y partial sums are then reduced in shared memory with a fixed tree
+ * order (deterministic result).
+ *
+ * @param phi_c coarse vector (GPU), aggregates of this process
+ * @param phi fine vector (GPU)
+ * @param op operator
+ * @param nev number of test vectors
+ * @param npev number of variables per spin half and site (= nev on the coarse levels, 6 on the finest)
+ * @param agg_sites number of lattice sites per aggregate
+ * @param vector_size stride of the test vectors in the SSE layout
+ * @param S SIMD block length of the SSE layout
+ */
 template<bool SSE_LAYOUT>
 __global__ void cuda_restrict_PRECISION_kernel( cuda_vector_PRECISION phi_c, const cu_cmplx_PRECISION *phi,
                                                 const cu_cmplx_PRECISION *op, int nev, int npev,
@@ -116,11 +151,23 @@ __global__ void cuda_restrict_PRECISION_kernel( cuda_vector_PRECISION phi_c, con
 }
 
 
-// Interpolation phi (+)= P phi_c. One thread per row of the fine vector:
-//   phi[row] (+)= sum_j op(row, j) * phi_c[(2*i + k1)*nev + j]      (no complex conjugate)
-// with row = ((i*agg_sites + k)*2 + k1)*npev + k2 (aggregate i, site k, spin half k1).
-// add = 0: phi = P phi_c (interpolate3_PRECISION), add = 1: phi += P phi_c (interpolate_PRECISION).
-// The sum over j runs in increasing j, as in the plain CPU loop.
+/**
+ * Interpolation phi (+)= P phi_c. One thread per row of the fine vector: phi[row] (+)= sum_j op(row, j) *
+ * phi_c[(2*i + k1)*nev + j]      (no complex conjugate) with row = ((i*agg_sites + k)*2 + k1)*npev + k2
+ * (aggregate i, site k, spin half k1). add = 0: phi = P phi_c (interpolate3_PRECISION), add = 1: phi += P
+ * phi_c (interpolate_PRECISION). The sum over j runs in increasing j, as in the plain CPU loop.
+ *
+ * @param phi fine vector (GPU)
+ * @param phi_c coarse vector (GPU), aggregates of this process
+ * @param op operator
+ * @param nev number of test vectors
+ * @param npev number of variables per spin half and site (= nev on the coarse levels, 6 on the finest)
+ * @param agg_sites number of lattice sites per aggregate
+ * @param n_rows number of rows of the fine vector
+ * @param vector_size stride of the test vectors in the SSE layout
+ * @param S SIMD block length of the SSE layout
+ * @param add 0: phi = P phi_c, 1: phi += P phi_c
+ */
 template<bool SSE_LAYOUT>
 __global__ void cuda_interpolate_PRECISION_kernel( cuda_vector_PRECISION phi, const cu_cmplx_PRECISION *phi_c,
                                                    const cu_cmplx_PRECISION *op, int nev, int npev,
@@ -172,7 +219,10 @@ __global__ void cuda_interpolate_PRECISION_kernel( cuda_vector_PRECISION phi, co
 }
 
 
-// number of SMs of the current device (queried once)
+/**
+ * number of SMs of the current device (queried once)
+ * @return the number of SMs
+ */
 static int restrict_num_sms_PRECISION( void ) {
   static int num_sms = 0;
   if ( num_sms == 0 ) {
@@ -184,7 +234,14 @@ static int restrict_num_sms_PRECISION( void ) {
 }
 
 
-// launches the restriction kernel for the given operator layout
+/**
+ * launches the restriction kernel for the given operator layout
+ *
+ * @param phi_c_gpu coarse vector (GPU)
+ * @param phi_gpu fine vector (GPU)
+ * @param op_gpu interpolation operator (GPU)
+ * @param l level
+ */
 template<bool SSE_LAYOUT>
 static void cuda_restrict_PRECISION_launch( cuda_vector_PRECISION phi_c_gpu, const cu_cmplx_PRECISION *phi_gpu,
                                             const cu_cmplx_PRECISION *op_gpu, level_struct *l ) {
@@ -218,7 +275,15 @@ static void cuda_restrict_PRECISION_launch( cuda_vector_PRECISION phi_c_gpu, con
 }
 
 
-// launches the interpolation kernel for the given operator layout (one thread per fine row)
+/**
+ * launches the interpolation kernel for the given operator layout (one thread per fine row)
+ *
+ * @param phi_gpu fine vector (GPU)
+ * @param phi_c_gpu coarse vector (GPU)
+ * @param op_gpu interpolation operator (GPU)
+ * @param l level
+ * @param add 0: phi = P phi_c, 1: phi += P phi_c
+ */
 template<bool SSE_LAYOUT>
 static void cuda_interpolate_PRECISION_launch( cuda_vector_PRECISION phi_gpu, const cu_cmplx_PRECISION *phi_c_gpu,
                                                const cu_cmplx_PRECISION *op_gpu, level_struct *l, int add ) {
@@ -241,7 +306,18 @@ static void cuda_interpolate_PRECISION_launch( cuda_vector_PRECISION phi_gpu, co
 
 #if defined( CUDA_RESTRICT_TEST ) || defined( CUDA_INTERP_TEST )
 
-// entry (row, j) of the host operator, read in the native layout of this build
+/**
+ * entry (row, j) of the host operator, read in the native layout of this build
+ *
+ * @param opf host operator, as reals
+ * @param row row of the operator (same index as the fine vector)
+ * @param j test vector index
+ * @param nev number of test vectors
+ * @param vector_size stride of the test vectors in the SSE layout
+ * @param S SIMD block length of the SSE layout
+ * @param re output: real part
+ * @param im output: imaginary part
+ */
 static void host_op_entry_PRECISION( const PRECISION *opf, size_t row, int j, int nev, size_t vector_size, int S,
                                      PRECISION *re, PRECISION *im ) {
   if ( restrict_sse_layout_PRECISION ) {
@@ -254,7 +330,12 @@ static void host_op_entry_PRECISION( const PRECISION *opf, size_t row, int j, in
   }
 }
 
-// host copy of the operator in the plain layout op_plain[row*nev + j] (2 reals per entry)
+/**
+ * host copy of the operator in the plain layout op_plain[row*nev + j] (2 reals per entry)
+ *
+ * @param l level
+ * @return the plain copy (to be freed by the caller)
+ */
 static PRECISION *host_op_plain_PRECISION( level_struct *l ) {
   size_t n_rows = (size_t)l->inner_vector_size;
   int nev = l->num_eig_vect, S = restrict_simd_length_PRECISION();
@@ -279,12 +360,16 @@ static PRECISION *host_op_plain_PRECISION( level_struct *l ) {
 // one test per level (indexed by depth)
 static int restrict_tested_PRECISION[64] = {0};
 
-// Unit test of the plain-layout kernel (the one used in builds without SSE):
-//   1. converts the host operator to the plain layout of interpolation_generic.c
-//   2. computes the restriction on the CPU with the loop of interpolation_generic.c
-//   3. runs the plain-layout instance of the GPU kernel
-//   4. compares both GPU results (plain-layout test and production) with the CPU reference
-// Expects phi already uploaded to l->is_PRECISION.eta_gpu and the production result in the transfer buffer.
+/**
+ * Unit test of the plain-layout kernel (the one used in builds without SSE): 1. converts the host operator
+ * to the plain layout of interpolation_generic.c 2. computes the restriction on the CPU with the loop of
+ * interpolation_generic.c 3. runs the plain-layout instance of the GPU kernel 4. compares both GPU results
+ * (plain-layout test and production) with the CPU reference Expects phi already uploaded to
+ * l->is_PRECISION.eta_gpu and the production result in the transfer buffer.
+ *
+ * @param phi fine vector (host) of the call
+ * @param l level
+ */
 static void cuda_restrict_PRECISION_plain_layout_test( vector_PRECISION phi, level_struct *l ) {
 
   int num_agg   = l->is_PRECISION.num_agg,
@@ -385,12 +470,18 @@ static void cuda_restrict_PRECISION_plain_layout_test( vector_PRECISION phi, lev
 // one test per level and variant (indexed by depth, add)
 static int interp_tested_PRECISION[64][2] = {{0}};
 
-// Unit test of the interpolation (once per depth and variant):
-//   1. CPU reference with the loop of interpolation_generic.c (plain layout, double accumulation)
-//   2. plain-layout instance of the GPU kernel
-//   3. compares both GPU results (plain-layout test and production, phi_out) with the reference
-// phi_in: copy of phi before the call (used when add = 1); phi_c: distributed coarse vector
-// (transfer buffer), already on the GPU in l->is_PRECISION.phi_c_gpu.
+/**
+ * Unit test of the interpolation (once per depth and variant): 1. CPU reference with the loop of
+ * interpolation_generic.c (plain layout, double accumulation) 2. plain-layout instance of the GPU kernel 3.
+ * compares both GPU results (plain-layout test and production, phi_out) with the reference phi_in: copy of
+ * phi before the call (used when add = 1); phi_c: distributed coarse vector (transfer buffer), already on
+ * the GPU in l->is_PRECISION.phi_c_gpu.
+ *
+ * @param phi_in copy of phi before the call (used when add = 1)
+ * @param phi_out result of the production call
+ * @param add 0: phi = P phi_c, 1: phi += P phi_c
+ * @param l level
+ */
 static void cuda_interpolate_PRECISION_test( const cu_cmplx_PRECISION *phi_in, vector_PRECISION phi_out,
                                              int add, level_struct *l ) {
 
@@ -468,8 +559,12 @@ static void cuda_interpolate_PRECISION_test( const cu_cmplx_PRECISION *phi_in, v
 #endif // CUDA_INTERP_TEST
 
 
-// GPU part of interpolation_PRECISION_alloc: the device buffers are allocated at the first copy
-// of the operator (cuda_interpolation_PRECISION_op_to_gpu), when their sizes are final
+/**
+ * GPU part of interpolation_PRECISION_alloc: the device buffers are allocated at the first copy of the
+ * operator (cuda_interpolation_PRECISION_op_to_gpu), when their sizes are final
+ *
+ * @param l level
+ */
 extern "C" void cuda_interpolation_PRECISION_alloc( level_struct *l ) {
   l->is_PRECISION.op_gpu    = NULL;
   l->is_PRECISION.phi_gpu   = NULL;
@@ -487,8 +582,12 @@ extern "C" void cuda_interpolation_PRECISION_alloc( level_struct *l ) {
 }
 
 
-// copies l->is_PRECISION.op to the GPU (allocates device buffers at first call)
-// to be called by one thread only, once the operator is final
+/**
+ * copies l->is_PRECISION.op to the GPU (allocates device buffers at first call) to be called by one thread
+ * only, once the operator is final
+ *
+ * @param l level
+ */
 extern "C" void cuda_interpolation_PRECISION_op_to_gpu( level_struct *l ) {
 
   size_t op_size  = interpolation_op_size_PRECISION( l ),
@@ -512,6 +611,11 @@ extern "C" void cuda_interpolation_PRECISION_op_to_gpu( level_struct *l ) {
 }
 
 
+/**
+ * Frees the device buffers of the interpolation of level l.
+ *
+ * @param l level
+ */
 extern "C" void cuda_interpolation_PRECISION_free( level_struct *l ) {
 
   if ( l->is_PRECISION.op_gpu != NULL ) {
@@ -539,26 +643,46 @@ extern "C" void cuda_interpolation_PRECISION_free( level_struct *l ) {
 }
 
 
-// Restriction on GPU vectors: phi_c_gpu = P^dagger phi_gpu, for the aggregates of this process
-// (before the gather to the coarse-level processes). phi_gpu in the ordering of the host vectors
-// of level l. Kernel on the default stream, not synchronised. One thread only.
+/**
+ * Restriction on GPU vectors: phi_c_gpu = P^dagger phi_gpu, for the aggregates of this process (before the
+ * gather to the coarse-level processes). phi_gpu in the ordering of the host vectors of level l. Kernel on
+ * the default stream, not synchronised. One thread only.
+ *
+ * @param phi_c_gpu coarse vector (GPU)
+ * @param phi_gpu fine vector (GPU)
+ * @param l level
+ */
 extern "C" void cuda_restrict_PRECISION( cuda_vector_PRECISION phi_c_gpu, cuda_vector_PRECISION phi_gpu, level_struct *l ) {
   cuda_restrict_PRECISION_launch<restrict_sse_layout_PRECISION>( phi_c_gpu, phi_gpu, l->is_PRECISION.op_gpu, l );
 }
 
 
-// Interpolation on GPU vectors: phi_gpu = P phi_c_gpu (add = 0) or phi_gpu += P phi_c_gpu (add = 1),
-// phi_c_gpu for the aggregates of this process (after the distribution from the coarse-level
-// processes). Kernel on the default stream, not synchronised. One thread only.
+/**
+ * Interpolation on GPU vectors: phi_gpu = P phi_c_gpu (add = 0) or phi_gpu += P phi_c_gpu (add = 1),
+ * phi_c_gpu for the aggregates of this process (after the distribution from the coarse-level processes).
+ * Kernel on the default stream, not synchronised. One thread only.
+ *
+ * @param phi_gpu fine vector (GPU)
+ * @param phi_c_gpu coarse vector (GPU)
+ * @param l level
+ * @param add 0: phi = P phi_c, 1: phi += P phi_c
+ */
 extern "C" void cuda_interpolate_PRECISION( cuda_vector_PRECISION phi_gpu, cuda_vector_PRECISION phi_c_gpu, level_struct *l,
                                             int add ) {
   cuda_interpolate_PRECISION_launch<restrict_sse_layout_PRECISION>( phi_gpu, phi_c_gpu, l->is_PRECISION.op_gpu, l, add );
 }
 
 
-// GPU version of restrict_PRECISION for host vectors (called by restrict_PRECISION in
-// proxies/interpolation_proxy_generic.c): copy of phi to the GPU, cuda_restrict_PRECISION,
-// copy of the result to the host, gather to the coarse-level processes (MPI, on the CPU)
+/**
+ * GPU version of restrict_PRECISION for host vectors (called by restrict_PRECISION in
+ * proxies/interpolation_proxy_generic.c): copy of phi to the GPU, cuda_restrict_PRECISION, copy of the
+ * result to the host, gather to the coarse-level processes (MPI, on the CPU)
+ *
+ * @param phi_c coarse vector (host), result on the coarse-level processes
+ * @param phi fine vector (host)
+ * @param l level
+ * @param threading thread information
+ */
 extern "C" void cuda_restrict_PRECISION_vectorwrapper( vector_PRECISION phi_c, vector_PRECISION phi, level_struct *l,
                                                        struct Thread *threading ) {
 
@@ -612,9 +736,17 @@ extern "C" void cuda_restrict_PRECISION_vectorwrapper( vector_PRECISION phi_c, v
 }
 
 
-// GPU version of interpolate_PRECISION (add = 1, phi += P phi_c) and interpolate3_PRECISION
-// (add = 0, phi = P phi_c) for host vectors: distribution from the coarse-level processes (MPI, on
-// the CPU), copies to the GPU, cuda_interpolate_PRECISION, copy of the result to the host
+/**
+ * GPU version of interpolate_PRECISION (add = 1, phi += P phi_c) and interpolate3_PRECISION (add = 0, phi =
+ * P phi_c) for host vectors: distribution from the coarse-level processes (MPI, on the CPU), copies to the
+ * GPU, cuda_interpolate_PRECISION, copy of the result to the host
+ *
+ * @param phi fine vector (host)
+ * @param phi_c coarse vector (host)
+ * @param l level
+ * @param threading thread information
+ * @param add 0: phi = P phi_c, 1: phi += P phi_c
+ */
 static void cuda_interpolate_PRECISION_host( vector_PRECISION phi, vector_PRECISION phi_c, level_struct *l,
                                              struct Thread *threading, int add ) {
 
@@ -692,12 +824,29 @@ static void cuda_interpolate_PRECISION_host( vector_PRECISION phi, vector_PRECIS
 }
 
 
-// called by interpolate_PRECISION and interpolate3_PRECISION in proxies/interpolation_proxy_generic.c
+/**
+ * called by interpolate_PRECISION and interpolate3_PRECISION in proxies/interpolation_proxy_generic.c : phi
+ * += P phi_c on host vectors (cuda_interpolate_PRECISION_host with add = 1).
+ *
+ * @param phi fine vector (host), updated
+ * @param phi_c coarse vector (host)
+ * @param l level
+ * @param threading thread information
+ */
 extern "C" void cuda_interpolate_PRECISION_vectorwrapper( vector_PRECISION phi, vector_PRECISION phi_c, level_struct *l,
                                                           struct Thread *threading ) {
   cuda_interpolate_PRECISION_host( phi, phi_c, l, threading, 1 );   // phi += P phi_c
 }
 
+/**
+ * called by interpolate3_PRECISION in proxies/interpolation_proxy_generic.c: phi = P phi_c on host vectors
+ * (cuda_interpolate_PRECISION_host with add = 0).
+ *
+ * @param phi fine vector (host), output
+ * @param phi_c coarse vector (host)
+ * @param l level
+ * @param threading thread information
+ */
 extern "C" void cuda_interpolate3_PRECISION_vectorwrapper( vector_PRECISION phi, vector_PRECISION phi_c, level_struct *l,
                                                            struct Thread *threading ) {
   cuda_interpolate_PRECISION_host( phi, phi_c, l, threading, 0 );   // phi = P phi_c
@@ -707,16 +856,31 @@ extern "C" void cuda_interpolate3_PRECISION_vectorwrapper( vector_PRECISION phi,
 
 #ifdef CUDA_INTERP_BENCHMARK
 
+/**
+ * qsort comparison of two floats (ascending).
+ *
+ * @param a first value
+ * @param b second value
+ * @return -1, 0 or 1
+ */
 static int cuda_interp_bench_cmp_PRECISION( const void *a, const void *b ) {
   double x = *(const double*)a, y = *(const double*)b;
   return (x > y) - (x < y);
 }
 
-// Benchmark of the GPU parts of one call (called by one thread): median over reps of the
-// host-to-device copies, the kernel and the device-to-host copy, in ms, with CUDA events.
-// op: 0 restriction, 1 interpolation phi += P phi_c, 2 interpolation phi = P phi_c.
-// Uses the device buffers of the interpolation and pageable host buffers, as the vectorwrappers.
-// t[0] = HtoD, t[1] = kernel, t[2] = DtoH, t[3] = 1 if the SSE layout of P is used, 0 otherwise.
+/**
+ * Benchmark of the GPU parts of one call (called by one thread): median over reps of the host-to-device
+ * copies, the kernel and the device-to-host copy, in ms, with CUDA events. op: 0 restriction, 1
+ * interpolation phi += P phi_c, 2 interpolation phi = P phi_c. Uses the device buffers of the interpolation
+ * and pageable host buffers, as the vectorwrappers. t[0] = HtoD, t[1] = kernel, t[2] = DtoH, t[3] = 1 if the
+ * SSE layout of P is used, 0 otherwise.
+ *
+ * @param l level
+ * @param op operator
+ * @param reps number of repetitions
+ * @param t output: medians in ms of the host-to-device copies, the kernel and the device-to-host copy, and
+ *          t[3] = 1 for the SSE layout
+ */
 extern "C" void cuda_interpolation_PRECISION_bench( level_struct *l, int op, int reps, double *t ) {
 
   size_t n_fine   = (size_t)l->inner_vector_size,

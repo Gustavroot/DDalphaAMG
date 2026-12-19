@@ -1,17 +1,31 @@
+/**
+ * @file
+ * Schwarz alternating procedure (SAP) smoother of method 2 on the GPU: data of the domain-decomposition
+ * blocks, setup from the fine-level operator and the smoother iterations.
+ */
 #include "main.h"
 
 #ifdef CUDA_OPT
 #include "cuda_ghost_PRECISION.h"
 
-// The GPU Schwarz (SAP) smoother is only used with method 2 (see smoother_PRECISION in vcycle_generic.c):
-// for the other methods its GPU data (block operators, clover copies, buffers: about 3 kB per lattice
-// site in single precision) is neither allocated nor set up.
+/**
+ * The GPU Schwarz (SAP) smoother is only used with method 2 (see smoother_PRECISION in vcycle_generic.c):
+ * for the other methods its GPU data (block operators, clover copies, buffers: about 3 kB per lattice site
+ * in single precision) is neither allocated nor set up.  Here: allocation and setup for method 2.
+ *
+ * @param l level
+ */
 void smoother_PRECISION_def_CUDA( level_struct *l ) {
   if ( g.method == 2 )
     schwarz_PRECISION_def_CUDA( &(l->s_PRECISION), &(g.op_double), l );
 }
 
 
+/**
+ * Frees the GPU data of the Schwarz smoother (finest level, odd-even, method 2).
+ *
+ * @param l level
+ */
 void smoother_PRECISION_free_CUDA( level_struct *l ) {
   
   if( l->depth==0 && g.odd_even && g.method == 2 ){
@@ -20,6 +34,12 @@ void smoother_PRECISION_free_CUDA( level_struct *l ) {
 }
 
 
+/**
+ * Initializes the GPU part of a Schwarz structure (pointers to NULL).
+ *
+ * @param s Schwarz structure
+ * @param l level
+ */
 void schwarz_PRECISION_init_CUDA( schwarz_PRECISION_struct *s, level_struct *l ) {
 
   int i;
@@ -137,6 +157,13 @@ void schwarz_PRECISION_init_CUDA( schwarz_PRECISION_struct *s, level_struct *l )
 }
 
 
+/**
+ * Allocates the GPU part of a Schwarz structure: block operator, clover terms and their inverses, block
+ * tables, work vectors, streams and the copy of the structure on the GPU.
+ *
+ * @param s Schwarz structure
+ * @param l level
+ */
 void schwarz_PRECISION_alloc_CUDA( schwarz_PRECISION_struct *s, level_struct *l ) {
 
   int vs, i;
@@ -247,6 +274,12 @@ void schwarz_PRECISION_alloc_CUDA( schwarz_PRECISION_struct *s, level_struct *l 
 }
 
 
+/**
+ * Frees what schwarz_PRECISION_alloc_CUDA allocated.
+ *
+ * @param s Schwarz structure
+ * @param l level
+ */
 void schwarz_PRECISION_free_CUDA( schwarz_PRECISION_struct *s, level_struct *l ) {
 
   int i, color;
@@ -390,6 +423,14 @@ void schwarz_PRECISION_free_CUDA( schwarz_PRECISION_struct *s, level_struct *l )
 }
 
 
+/**
+ * Copies the operator of the blocks (links and clover term, from the double-precision fine-level operator),
+ * the block tables and the colors of the blocks to the GPU, and inverts the odd-odd clover blocks.
+ *
+ * @param s Schwarz structure
+ * @param op_in double-precision fine-level operator
+ * @param l level
+ */
 void schwarz_PRECISION_setup_CUDA( schwarz_PRECISION_struct *s, operator_double_struct *op_in, level_struct *l ) {
 
   int color, comms_ctr, noncomms_ctr, color_ctr, i, j, k;
@@ -1050,6 +1091,21 @@ void schwarz_PRECISION_setup_CUDA( schwarz_PRECISION_struct *s, operator_double_
 }
 
 
+/**
+ * Red-black multiplicative Schwarz smoother on the GPU: cycles sweeps over the colors of the blocks, each
+ * block solved approximately by minimal-residual iterations, with the boundary communication of the blocks
+ * overlapped with the blocks not involved in it (the blocks are distributed over the OpenMP threads, one
+ * CUDA stream each).
+ *
+ * @param phi approximation (host), updated
+ * @param D_phi D phi (host), if requested
+ * @param eta right-hand side (host)
+ * @param cycles number of Schwarz cycles
+ * @param res _RES (initial guess phi given, the residual is formed) or _NO_RES (zero initial guess)
+ * @param s Schwarz structure
+ * @param l level
+ * @param threading thread information
+ */
 void schwarz_PRECISION_CUDA( vector_PRECISION phi, vector_PRECISION D_phi, vector_PRECISION eta, const int cycles, int res,
                              schwarz_PRECISION_struct *s, level_struct *l, struct Thread *threading ) {
 
@@ -1469,6 +1525,13 @@ void schwarz_PRECISION_CUDA( vector_PRECISION phi, vector_PRECISION D_phi, vecto
   END_NO_HYPERTHREADS(threading)
 }
 
+/**
+ * Allocates and sets up the GPU Schwarz smoother (finest level, odd-even).
+ *
+ * @param s Schwarz structure
+ * @param op operator
+ * @param l level
+ */
 void schwarz_PRECISION_def_CUDA( schwarz_PRECISION_struct *s, operator_double_struct *op, level_struct *l ) {
 
   if( l->depth==0 && g.odd_even ){

@@ -1,3 +1,8 @@
+/**
+ * @file
+ * Wilson-Dirac operator with clover term on the GPU: whole finest level (componentwise layout) and
+ * domain-decomposition blocks of the Schwarz smoother.
+ */
 #include <mpi.h>
 
 extern "C"{
@@ -25,6 +30,15 @@ __constant__ cu_cmplx_PRECISION gamma_info_vals_PRECISION[16];
 __constant__ int gamma_info_coo_PRECISION[16];
 
 
+/**
+ * Copies two GPU vectors of length l->vector_size to the host (synchronous).
+ *
+ * @param out host output, copy of out_gpu
+ * @param out_gpu GPU vector
+ * @param in host output, copy of in_gpu
+ * @param in_gpu GPU vector
+ * @param l level
+ */
 extern "C" void copy_2_cpu_PRECISION_v3( vector_PRECISION out, cuda_vector_PRECISION out_gpu, vector_PRECISION in, cuda_vector_PRECISION in_gpu, level_struct *l){
   cudaStream_t *streams_gmres = (l->p_PRECISION).streams;
 
@@ -35,6 +49,19 @@ extern "C" void copy_2_cpu_PRECISION_v3( vector_PRECISION out, cuda_vector_PRECI
 }
 
 
+/**
+ * Hopping term of the blocks in direction ext_dir for one site, 6 threads per site: the spin projection of
+ * the neighbor, the multiplication with the link (or its adjoint) and the accumulation into eta, through the
+ * shared buffer buf.
+ *
+ * @param eta output of the block (GPU), already shifted to the block
+ * @param phi input of the block (GPU), already shifted
+ * @param start first entry of the block
+ * @param s Schwarz structure
+ * @param idx thread index
+ * @param buf shared-memory buffer
+ * @param ext_dir direction of the hopping term (0..3)
+ */
 __forceinline__ __device__ void
 _cuda_block_d_plus_clover_PRECISION_6threads_naive(		cu_cmplx_PRECISION *eta, cu_cmplx_PRECISION *phi, int start,
                                                                 schwarz_PRECISION_struct_on_gpu *s, int idx,
@@ -121,7 +148,21 @@ _cuda_block_d_plus_clover_PRECISION_6threads_naive(		cu_cmplx_PRECISION *eta, cu
 }
 
 
-// gamma_val and gamma_coo are both loaded into shared memory for this kernel
+/**
+ * gamma_val and gamma_coo are both loaded into shared memory for this kernel . Hopping term of the blocks in
+ * direction ext_dir (one CUDA thread per 6 entries of a site).
+ *
+ * @param out output (GPU)
+ * @param in input (GPU)
+ * @param s Schwarz structure
+ * @param thread_id thread id
+ * @param csw clover coefficient
+ * @param nr_threads_per_DD_block number of threads per domain-decomposition block
+ * @param DD_blocks_to_compute indices of the domain-decomposition blocks to compute
+ * @param num_latt_site_var number of variables per lattice site
+ * @param block block structure
+ * @param ext_dir direction of the hopping term (0..3)
+ */
 __global__ void
 cuda_block_d_plus_clover_PRECISION_6threads_naive(		cu_cmplx_PRECISION* out, cu_cmplx_PRECISION* in,
                                                                 schwarz_PRECISION_struct_on_gpu *s, int thread_id,
@@ -168,6 +209,22 @@ cuda_block_d_plus_clover_PRECISION_6threads_naive(		cu_cmplx_PRECISION* out, cu_
 }
 
 
+/**
+ * eta = D phi on the given domain-decomposition blocks (self coupling and the hopping terms inside the
+ * blocks), on a stream.
+ *
+ * @param eta output vector
+ * @param phi input vector
+ * @param nr_DD_blocks_to_compute number of blocks to compute
+ * @param s Schwarz structure
+ * @param l level
+ * @param threading thread information
+ * @param stream_id index of the CUDA stream
+ * @param streams CUDA streams
+ * @param color color of the blocks (not used)
+ * @param DD_blocks_to_compute_gpu indices of the blocks to compute (GPU)
+ * @param DD_blocks_to_compute_cpu indices of the blocks to compute (host)
+ */
 extern "C" void
 cuda_block_d_plus_clover_PRECISION(				cuda_vector_PRECISION eta, cuda_vector_PRECISION phi,
 	                                                        int nr_DD_blocks_to_compute, schwarz_PRECISION_struct *s,
@@ -261,6 +318,17 @@ extern "C" void _cuda_clover_PRECISION(cuda_vector_PRECISION eta, cuda_vector_PR
 }
 
 
+/**
+ * eta = D phi for the whole finest level on GPU vectors in the componentwise layout: self coupling, spin
+ * projection and communication of the boundaries, hopping terms (half-precision copies of the operator when
+ * cuda_half_ops_PRECISION allows it).
+ *
+ * @param eta output vector
+ * @param phi input vector
+ * @param op operator
+ * @param l level
+ * @param threading thread information
+ */
 void cuda_d_plus_clover_PRECISION(
   cuda_vector_PRECISION eta, cuda_vector_PRECISION phi,
   operator_PRECISION_struct *op, level_struct *l, struct Thread *threading ) {
@@ -344,6 +412,16 @@ void cuda_d_plus_clover_PRECISION(
 }
 
 
+/**
+ * eta = D phi for host vectors in the lexicographic layout (finest level only): copy to the GPU, reordering
+ * into the componentwise layout, cuda_d_plus_clover_PRECISION, reordering back and copy to the host.
+ *
+ * @param eta output vector
+ * @param phi input vector
+ * @param op operator
+ * @param l level
+ * @param threading thread information
+ */
 extern "C" void cuda_d_plus_clover_PRECISION_vectorwrapper(vector_PRECISION eta, complex_PRECISION const *phi, operator_PRECISION_struct *op,
                                          level_struct *l, struct Thread *threading){
   // Performance is achieved through GPU acceleration and not multi-threading.
