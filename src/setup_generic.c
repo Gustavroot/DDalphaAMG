@@ -19,6 +19,13 @@
  * 
  */
 
+/**
+ * @file
+ * Adaptive multigrid setup: test vectors (inverse iteration, setup iterations, reading from file),
+ * interpolation, coarse-grid correction, and the half-precision storage of the test vectors
+ * (-DHALF_TEST_VECTORS).
+ */
+
 #include "main.h"
 #include "proxies/interpolation_proxy_PRECISION.h"
 #include "proxies/linsolve_proxy_PRECISION.h"
@@ -41,11 +48,25 @@
 #define TV_HALF_BLOCK 256                         // real entries converted at a time (local buffer)
 #define TV_HALF_FIRST ( (size_t)1 << 16 )         // real entries of the first, sequential round
 
+/**
+ * Number of scales of the half-precision storage for a given number of complex entries (one per
+ * TV_HALF_CHUNK entries).
+ *
+ * @param entries number of complex entries
+ */
 static size_t tv_half_scales( size_t entries ) { return ( entries + TV_HALF_CHUNK - 1 ) / TV_HALF_CHUNK; }
 
-// real entries [a, b) of x (PRECISION) -> h (_Float16, same index), one scale per 2*TV_HALF_CHUNK reals.
-// Each block is read completely before it is written, so h may overlap x as long as the bytes written
-// belong to entries already read (see vectors_to_half_PRECISION)
+/**
+ * real entries [a, b) of x (PRECISION) -> h (_Float16, same index), one scale per 2*TV_HALF_CHUNK reals.
+ * Each block is read completely before it is written, so h may overlap x as long as the bytes written belong
+ * to entries already read (see vectors_to_half_PRECISION)
+ *
+ * @param x input real entries
+ * @param h output half entries (may overlap x, see above)
+ * @param scale scales, one per 2*TV_HALF_CHUNK reals
+ * @param a first real entry
+ * @param b end of the real entries (exclusive)
+ */
 static void tv_half_convert_PRECISION( const PRECISION *x, _Float16 *h, const float *scale, size_t a, size_t b ) {
   float buf[TV_HALF_BLOCK];
   for ( size_t i=a; i<b; i+=TV_HALF_BLOCK ) {
@@ -55,12 +76,21 @@ static void tv_half_convert_PRECISION( const PRECISION *x, _Float16 *h, const fl
   }
 }
 
-// vectors v[0..n-1] (contiguous, length len each, v[0] allocated with MALLOC_HUGEPAGES) -> half precision,
-// in place: the half entries are written into the same buffer, which is then shrunk, so that the memory
-// in use never exceeds the float/double vectors. The half entry i takes the bytes [2i, 2i+2), i.e. part
-// of real entry 2i/sizeof(PRECISION) <= i/2. After a sequential first round on [0, F), the rounds convert
-// [lo, 2 lo) in parallel: they write only entries < lo, all read in the previous rounds, and read only
-// entries >= lo, which no thread of the round writes.
+/**
+ * vectors v[0..n-1] (contiguous, length len each, v[0] allocated with MALLOC_HUGEPAGES) -> half precision,
+ * in place: the half entries are written into the same buffer, which is then shrunk, so that the memory in
+ * use never exceeds the float/double vectors. The half entry i takes the bytes [2i, 2i+2), i.e. part of real
+ * entry 2i/sizeof(PRECISION) <= i/2. After a sequential first round on [0, F), the rounds convert [lo, 2 lo)
+ * in parallel: they write only entries < lo, all read in the previous rounds, and read only entries >= lo,
+ * which no thread of the round writes.
+ *
+ * @param v vectors (v[0] is shrunk in place, the pointers become invalid)
+ * @param n number of vectors
+ * @param len length of each vector (complex entries)
+ * @param half output: the half-precision copy
+ * @param scale output: the scales
+ * @param threading thread information
+ */
 static void vectors_to_half_PRECISION( complex_PRECISION **v, int n, size_t len, void **half, float **scale,
                                        struct Thread *threading ) {
   const size_t E = 2*(size_t)n*len, ns = tv_half_scales( (size_t)n*len );
@@ -101,7 +131,16 @@ static void vectors_to_half_PRECISION( complex_PRECISION **v, int n, size_t len,
   END_LOCKED_MASTER(threading)
 }
 
-// half copy -> vectors v[0..n-1] (allocated again with MALLOC_HUGEPAGES, aligned), the half copy is freed
+/**
+ * half copy -> vectors v[0..n-1] (allocated again with MALLOC_HUGEPAGES, aligned), the half copy is freed
+ *
+ * @param v output: the vectors, allocated again
+ * @param n number of vectors
+ * @param len length of each vector (complex entries)
+ * @param half half-precision copy, freed
+ * @param scale scales, freed
+ * @param threading thread information
+ */
 static void vectors_to_float_PRECISION( complex_PRECISION **v, int n, size_t len, void **half, float **scale,
                                         struct Thread *threading ) {
   const size_t E = 2*(size_t)n*len, ns = tv_half_scales( (size_t)n*len );
@@ -122,7 +161,12 @@ static void vectors_to_float_PRECISION( complex_PRECISION **v, int n, size_t len
   END_LOCKED_MASTER(threading)
 }
 
-// after a setup: test vectors (and interpolation vectors, if allocated) of level l to half precision
+/**
+ * after a setup: test vectors (and interpolation vectors, if allocated) of level l to half precision
+ *
+ * @param l level
+ * @param threading thread information
+ */
 void test_vectors_PRECISION_to_half( level_struct *l, struct Thread *threading ) {
   interpolation_PRECISION_struct *is = &(l->is_PRECISION);
   if ( is->test_vector != NULL && is->test_vector[0] != NULL )
@@ -133,7 +177,12 @@ void test_vectors_PRECISION_to_half( level_struct *l, struct Thread *threading )
                                &(is->ip_half), &(is->ip_half_scale), threading );
 }
 
-// before a setup: back to single/double precision (nothing to do if they are not in half precision)
+/**
+ * before a setup: back to single/double precision (nothing to do if they are not in half precision)
+ *
+ * @param l level
+ * @param threading thread information
+ */
 void test_vectors_PRECISION_to_float( level_struct *l, struct Thread *threading ) {
   interpolation_PRECISION_struct *is = &(l->is_PRECISION);
   if ( is->tv_half != NULL )
@@ -144,7 +193,11 @@ void test_vectors_PRECISION_to_float( level_struct *l, struct Thread *threading 
                                 &(is->ip_half), &(is->ip_half_scale), threading );
 }
 
-// with the interpolation freed: frees the half copies (one thread)
+/**
+ * with the interpolation freed: frees the half copies (one thread)
+ *
+ * @param l level
+ */
 void test_vectors_PRECISION_half_free( level_struct *l ) {
   interpolation_PRECISION_struct *is = &(l->is_PRECISION);
   const int n = l->num_eig_vect;
@@ -166,6 +219,13 @@ void inv_iter_inv_fcycle_PRECISION( int setup_iter, level_struct *l, struct Thre
 void testvector_analysis_PRECISION( vector_PRECISION *test_vectors, level_struct *l, struct Thread *threading );
 void read_tv_from_file_PRECISION( level_struct *l, struct Thread *threading );
 
+/**
+ * Sets up the coarse-grid correction of level l: coarse operator, Schwarz or coarsest-level structures and
+ * the gathering of the next level, then the next level recursively (or the coarsest-level solver).
+ *
+ * @param l level
+ * @param threading thread information
+ */
 void coarse_grid_correction_PRECISION_setup( level_struct *l, struct Thread *threading ) {
   
   if ( !l->idle ) {
@@ -248,6 +308,15 @@ void coarse_grid_correction_PRECISION_setup( level_struct *l, struct Thread *thr
 }
 
 
+/**
+ * Iterative setup phase: improves the test vectors with setup_iter iterations of the method selected by
+ * g.interpolation (inverse iteration with F-cycles, 2-level extension or test vectors from a file), then
+ * rebuilds the hierarchy.
+ *
+ * @param setup_iter number of setup iterations
+ * @param l level
+ * @param threading thread information
+ */
 void iterative_PRECISION_setup( int setup_iter, level_struct *l, struct Thread *threading ) {
   if ( l->depth == 0 ) {
     switch ( g.interpolation ) {
@@ -268,6 +337,13 @@ void iterative_PRECISION_setup( int setup_iter, level_struct *l, struct Thread *
 }
 
 
+/**
+ * Reads the test vectors of the finest level from file (one or several files) and builds the hierarchy from
+ * them.
+ *
+ * @param l level
+ * @param threading thread information
+ */
 void read_tv_from_file_PRECISION( level_struct *l, struct Thread *threading ) {
   
   if ( l->depth == 0 ) {
@@ -303,6 +379,11 @@ void read_tv_from_file_PRECISION( level_struct *l, struct Thread *threading ) {
 }
 
 
+/**
+ * Frees the coarse-grid correction of level l (next levels first).
+ *
+ * @param l level
+ */
 void coarse_grid_correction_PRECISION_free( level_struct *l ) {
   
   next_level_free( l->next_level );
@@ -329,6 +410,14 @@ void coarse_grid_correction_PRECISION_free( level_struct *l ) {
 }
 
 
+/**
+ * Defines the interpolation of level l from the vectors V (initial setup: also builds the test vectors with
+ * smoother iterations), orthonormalized on the aggregates.
+ *
+ * @param V vectors spanning the interpolation
+ * @param l level
+ * @param threading thread information
+ */
 void interpolation_PRECISION_define( vector_double *V, level_struct *l, struct Thread *threading ) {
   
   int k, i, n = l->num_eig_vect,
@@ -420,6 +509,13 @@ void interpolation_PRECISION_define( vector_double *V, level_struct *l, struct T
 }
 
 
+/**
+ * Rebuilds interpolation, coarse operators and coarse-grid corrections of all levels from the current test
+ * vectors (half-precision test vectors converted back first).
+ *
+ * @param l level
+ * @param threading thread information
+ */
 void re_setup_PRECISION( level_struct *l, struct Thread *threading ) {
 #ifdef HALF_TEST_VECTORS
   if ( l->level > 0 )
@@ -506,6 +602,14 @@ void re_setup_PRECISION( level_struct *l, struct Thread *threading ) {
 }
 
 
+/**
+ * Setup iterations of the 2-level extension: on each level the test vectors are improved with the
+ * coarse-grid correction of the next level and smoothing, then the next level is set up.
+ *
+ * @param setup_iter number of setup iterations
+ * @param l level
+ * @param threading thread information
+ */
 void inv_iter_2lvl_extension_setup_PRECISION( int setup_iter, level_struct *l, struct Thread *threading ) {
   
   if ( !l->idle ) {
@@ -601,6 +705,12 @@ void inv_iter_2lvl_extension_setup_PRECISION( int setup_iter, level_struct *l, s
 }
 
 
+/**
+ * Sets the tolerance of the K-cycle solvers of level l and of all the coarser levels.
+ *
+ * @param tol relative tolerance
+ * @param l level
+ */
 void set_kcycle_tol_PRECISION( PRECISION tol, level_struct *l ) {
   
   if ( !l->idle )
@@ -611,6 +721,13 @@ void set_kcycle_tol_PRECISION( PRECISION tol, level_struct *l ) {
 }
 
 
+/**
+ * Replaces test vector i with the normalized solution of the last solve, on level l and the coarser levels.
+ *
+ * @param i index of the test vector
+ * @param l level
+ * @param threading thread information
+ */
 void test_vector_PRECISION_update( int i, level_struct *l, struct Thread *threading ) {
   
   if ( l->level > 1 )
@@ -637,6 +754,14 @@ void test_vector_PRECISION_update( int i, level_struct *l, struct Thread *thread
 }
 
 
+/**
+ * Setup iterations with inverse iteration: each test vector is updated with an F-cycle (V-cycle) solve D x =
+ * v, then the hierarchy is rebuilt.
+ *
+ * @param setup_iter number of setup iterations
+ * @param l level
+ * @param threading thread information
+ */
 void inv_iter_inv_fcycle_PRECISION( int setup_iter, level_struct *l, struct Thread *threading ) {
 
 #ifdef CUDA_OPT
@@ -719,6 +844,14 @@ void inv_iter_inv_fcycle_PRECISION( int setup_iter, level_struct *l, struct Thre
 }
 
 
+/**
+ * Prints, for every test vector, the singular value estimate and the precision of the singular vector (only
+ * with -DTESTVECTOR_ANALYSIS).
+ *
+ * @param test_vectors test vectors
+ * @param l level
+ * @param threading thread information
+ */
 void testvector_analysis_PRECISION( vector_PRECISION *test_vectors, level_struct *l, struct Thread *threading ) {
 #ifdef TESTVECTOR_ANALYSIS
   START_UNTHREADED_FUNCTION(threading)

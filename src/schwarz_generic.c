@@ -19,12 +19,24 @@
  * 
  */
 
+/**
+ * @file
+ * Schwarz alternating procedure (SAP) smoother: allocation, block layout and coloring, block boundary
+ * operators, and the additive, red-black and sixteen-color variants.
+ */
+
 #include "main.h"
 #include "proxies/dirac_proxy_PRECISION.h"
 #include "proxies/linsolve_proxy_PRECISION.h"
 #include "proxies/operator_proxy_PRECISION.h"
 #include "proxies/data_layout_proxy_PRECISION.h"
 
+/**
+ * Defines the smoother of level l: the Schwarz structure from g.op_double (if g.method >= 0) and the operator
+ * used by the Krylov solvers of the level (gamma5 D for method 6, D otherwise).
+ *
+ * @param l level
+ */
 void smoother_PRECISION_def( level_struct *l ) {
   
   if ( g.method >= 0 )
@@ -49,6 +61,11 @@ void smoother_PRECISION_def( level_struct *l ) {
 }
 
 
+/**
+ * Frees the smoother (Schwarz structure) of level l.
+ *
+ * @param l level
+ */
 void smoother_PRECISION_free( level_struct *l ) {
   
   if ( g.method >= 0 )
@@ -56,6 +73,12 @@ void smoother_PRECISION_free( level_struct *l ) {
 }
 
 
+/**
+ * Initializes all the pointers of a Schwarz structure with NULL.
+ *
+ * @param s Schwarz structure
+ * @param l level
+ */
 void schwarz_PRECISION_init( schwarz_PRECISION_struct *s, level_struct *l ) {
 
   operator_PRECISION_init( &(s->op) );
@@ -85,6 +108,13 @@ void schwarz_PRECISION_init( schwarz_PRECISION_struct *s, level_struct *l ) {
 }
 
 
+/**
+ * Allocates the Schwarz structure of a level: operator with its block tables, blocks, block boundary tables
+ * and buffers.
+ *
+ * @param s Schwarz structure
+ * @param l level
+ */
 void schwarz_PRECISION_alloc( schwarz_PRECISION_struct *s, level_struct *l ) {
   
   int i, j, n, mu, nu, *bl = l->block_lattice, vs = (l->depth==0)?l->inner_vector_size:l->vector_size;
@@ -241,6 +271,12 @@ void schwarz_PRECISION_alloc( schwarz_PRECISION_struct *s, level_struct *l ) {
 }
 
 
+/**
+ * Frees the memory of the Schwarz structure of a level.
+ *
+ * @param s Schwarz structure
+ * @param l level
+ */
 void schwarz_PRECISION_free( schwarz_PRECISION_struct *s, level_struct *l ) {
   
   int i, n, mu, nu, *bl = l->block_lattice, vs = (l->depth==0)?l->inner_vector_size:l->vector_size;
@@ -348,6 +384,13 @@ void schwarz_PRECISION_free( schwarz_PRECISION_struct *s, level_struct *l ) {
 }
 
 
+/**
+ * Defines the Schwarz layout: coloring of the blocks, site ordering (blocks contiguous, boundary sites
+ * last), index, neighbor and translation tables, block boundary tables.
+ *
+ * @param s Schwarz structure
+ * @param l level
+ */
 void schwarz_layout_PRECISION_define( schwarz_PRECISION_struct *s, level_struct *l ) {
 
   int a0, b0, c0, d0, a1, b1, c1, d1, block_split[4], block_size[4], agg_split[4], 
@@ -685,6 +728,13 @@ void schwarz_layout_PRECISION_define( schwarz_PRECISION_struct *s, level_struct 
 }
 
 
+/**
+ * Updates the current level hopping term in s->op.D on the process boundaries in all negative directions.
+ * This is necessary for enabling Schwarz to perform local block residual updates on demand.
+ *
+ * @param s Schwarz structure
+ * @param l level
+ */
 void schwarz_PRECISION_boundary_update( schwarz_PRECISION_struct *s, level_struct *l ) {
 
 /*********************************************************************************
@@ -780,6 +830,16 @@ void schwarz_PRECISION_boundary_update( schwarz_PRECISION_struct *s, level_struc
 }
 
 #ifndef OPTIMIZED_NEIGHBOR_COUPLING_PRECISION
+/**
+ * Finest level: eta += the hopping terms that couple the boundary sites of block k to the sites of the
+ * neighboring blocks.
+ *
+ * @param eta output vector, updated
+ * @param phi input vector
+ * @param k index of the block
+ * @param s Schwarz structure
+ * @param l level
+ */
 void block_PRECISION_boundary_op( vector_PRECISION eta, vector_PRECISION phi, int k,
                                   schwarz_PRECISION_struct *s, level_struct *l ) {
   // k: number of current block
@@ -896,6 +956,16 @@ void block_PRECISION_boundary_op( vector_PRECISION eta, vector_PRECISION phi, in
 
 
 #ifndef OPTIMIZED_NEIGHBOR_COUPLING_PRECISION
+/**
+ * Finest level: eta -= the hopping terms that couple the boundary sites of block k to the sites of the
+ * neighboring blocks.
+ *
+ * @param eta output vector, updated
+ * @param phi input vector
+ * @param k index of the block
+ * @param s Schwarz structure
+ * @param l level
+ */
 void n_block_PRECISION_boundary_op( vector_PRECISION eta, vector_PRECISION phi, int k,
                                     schwarz_PRECISION_struct *s, level_struct *l ) {
   // k: number of current block
@@ -1012,6 +1082,16 @@ void n_block_PRECISION_boundary_op( vector_PRECISION eta, vector_PRECISION phi, 
 
 
 #ifndef OPTIMIZED_NEIGHBOR_COUPLING_PRECISION
+/**
+ * Coarse levels: eta += the hopping terms that couple the boundary sites of block k to the sites of the
+ * neighboring blocks.
+ *
+ * @param eta output vector, updated
+ * @param phi input vector
+ * @param k index of the block
+ * @param s Schwarz structure
+ * @param l level
+ */
 void coarse_block_PRECISION_boundary_op( vector_PRECISION eta, vector_PRECISION phi,
                                          int k, schwarz_PRECISION_struct *s, level_struct *l ) {
   // k: number of current block
@@ -1043,6 +1123,16 @@ void coarse_block_PRECISION_boundary_op( vector_PRECISION eta, vector_PRECISION 
 #endif
 
 #ifndef OPTIMIZED_NEIGHBOR_COUPLING_PRECISION
+/**
+ * Coarse levels: eta -= the hopping terms that couple the boundary sites of block k to the sites of the
+ * neighboring blocks.
+ *
+ * @param eta output vector, updated
+ * @param phi input vector
+ * @param k index of the block
+ * @param s Schwarz structure
+ * @param l level
+ */
 void n_coarse_block_PRECISION_boundary_op( vector_PRECISION eta, vector_PRECISION phi,
                                            int k, schwarz_PRECISION_struct *s, level_struct *l ) {
   // k: number of current block
@@ -1074,6 +1164,14 @@ void n_coarse_block_PRECISION_boundary_op( vector_PRECISION eta, vector_PRECISIO
 #endif
 
 #if !defined(OPTIMIZED_NEIGHBOR_COUPLING_PRECISION) && !defined(OPTIMIZED_SELF_COUPLING_PRECISION)
+/**
+ * Copies the Dirac operator and the clover term from op_in into the Schwarz struct, in the Schwarz site
+ * ordering (this function is depth 0 only).
+ *
+ * @param s Schwarz structure
+ * @param op_in input operator (double precision)
+ * @param l level
+ */
 void schwarz_PRECISION_setup( schwarz_PRECISION_struct *s, operator_double_struct *op_in, level_struct *l ) {
 
 /*********************************************************************************  
@@ -1115,6 +1213,19 @@ void schwarz_PRECISION_setup( schwarz_PRECISION_struct *s, operator_double_struc
 #endif
 
 
+/**
+ * Additive Schwarz (all blocks at once, block Jacobi), cycles iterations with the block solver of the level
+ * and the relaxation factor l->relax_fac.
+ *
+ * @param phi solution (initial guess with res = _RES, updated)
+ * @param D_phi output: D phi (can be NULL)
+ * @param eta right-hand side
+ * @param cycles number of cycles
+ * @param res _RES or _NO_RES (whether the residual eta - D phi is formed)
+ * @param s Schwarz structure
+ * @param l level
+ * @param threading thread information
+ */
 void additive_schwarz_PRECISION( vector_PRECISION phi, vector_PRECISION D_phi, vector_PRECISION eta, const int cycles, int res, 
                                  schwarz_PRECISION_struct *s, level_struct *l, struct Thread *threading ) {
   
@@ -1298,6 +1409,19 @@ void additive_schwarz_PRECISION( vector_PRECISION phi, vector_PRECISION D_phi, v
 }
 
 
+/**
+ * Multiplicative Schwarz with two colors (red-black), communication overlapped with the block solves of the
+ * other color; the method used by the solver.
+ *
+ * @param phi solution (initial guess with res = _RES, updated)
+ * @param D_phi output: D phi (can be NULL)
+ * @param eta right-hand side
+ * @param cycles number of cycles
+ * @param res _RES or _NO_RES (whether the residual eta - D phi is formed)
+ * @param s Schwarz structure
+ * @param l level
+ * @param threading thread information
+ */
 void red_black_schwarz_PRECISION( vector_PRECISION phi, vector_PRECISION D_phi, vector_PRECISION eta, const int cycles, int res,
                                   schwarz_PRECISION_struct *s, level_struct *l, struct Thread *threading ) {
   
@@ -1472,6 +1596,19 @@ void red_black_schwarz_PRECISION( vector_PRECISION phi, vector_PRECISION D_phi, 
 }
 
 
+/**
+ * Multiplicative Schwarz with two colors (red-black), plain version without communication overlap (called by
+ * sixteen_color_schwarz_PRECISION for two colors).
+ *
+ * @param phi solution (initial guess with res = _RES, updated)
+ * @param D_phi output: D phi (can be NULL)
+ * @param eta right-hand side
+ * @param cycles number of cycles
+ * @param res _RES or _NO_RES (whether the residual eta - D phi is formed)
+ * @param s Schwarz structure
+ * @param l level
+ * @param threading thread information
+ */
 void schwarz_PRECISION( vector_PRECISION phi, vector_PRECISION D_phi, vector_PRECISION eta, const int cycles, int res,
                         schwarz_PRECISION_struct *s, level_struct *l, struct Thread *threading ) {
   
@@ -1692,6 +1829,19 @@ void schwarz_PRECISION( vector_PRECISION phi, vector_PRECISION D_phi, vector_PRE
 }
 
 
+/**
+ * Multiplicative Schwarz with sixteen colors (falls back to the two-color version if the layout has two
+ * colors); no D_phi output.
+ *
+ * @param phi solution (initial guess with res = _RES, updated)
+ * @param D_phi output: D phi (can be NULL)
+ * @param eta right-hand side
+ * @param cycles number of cycles
+ * @param res _RES or _NO_RES (whether the residual eta - D phi is formed)
+ * @param s Schwarz structure
+ * @param l level
+ * @param threading thread information
+ */
 void sixteen_color_schwarz_PRECISION( vector_PRECISION phi, vector_PRECISION D_phi, vector_PRECISION eta, const int cycles, int res, 
                                       schwarz_PRECISION_struct *s, level_struct *l, struct Thread *threading ) {
   
@@ -1847,6 +1997,16 @@ void sixteen_color_schwarz_PRECISION( vector_PRECISION phi, vector_PRECISION D_p
 }
 
 
+/**
+ * Translates a double-precision vector from the lexicographic site ordering to the Schwarz ordering
+ * (translation table tt), changing the precision.
+ *
+ * @param out output vector
+ * @param in input vector
+ * @param tt translation table
+ * @param l level
+ * @param threading thread information
+ */
 void trans_PRECISION( vector_PRECISION out, vector_double in, int *tt, level_struct *l, struct Thread *threading ) {
   
   int i, index;
@@ -1868,6 +2028,16 @@ void trans_PRECISION( vector_PRECISION out, vector_double in, int *tt, level_str
 }
 
 
+/**
+ * Translates a vector from the Schwarz site ordering back to the lexicographic double-precision ordering
+ * (translation table tt).
+ *
+ * @param out output vector
+ * @param in input vector
+ * @param tt translation table
+ * @param l level
+ * @param threading thread information
+ */
 void trans_back_PRECISION( vector_double out, vector_PRECISION in, int *tt, level_struct *l, struct Thread *threading ) {
   
   int i, index;
@@ -1889,6 +2059,13 @@ void trans_back_PRECISION( vector_double out, vector_PRECISION in, int *tt, leve
 }
 
 
+/**
+ * Defines the Schwarz structure of a level: allocation, layout and setup from op.
+ *
+ * @param s Schwarz structure
+ * @param op operator
+ * @param l level
+ */
 void schwarz_PRECISION_def( schwarz_PRECISION_struct *s, operator_double_struct *op, level_struct *l ) {
 
   schwarz_PRECISION_alloc( s, l );
@@ -1897,6 +2074,14 @@ void schwarz_PRECISION_def( schwarz_PRECISION_struct *s, operator_double_struct 
 }
 
 
+/**
+ * Test routine: checks that the block operators plus the boundary operators equal the full operator of the
+ * level (prints the relative error).
+ *
+ * @param s Schwarz structure
+ * @param l level
+ * @param threading thread information
+ */
 void schwarz_PRECISION_mvm_testfun( schwarz_PRECISION_struct *s, level_struct *l, struct Thread *threading ) {
   
   START_UNTHREADED_FUNCTION(threading)

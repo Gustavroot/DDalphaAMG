@@ -19,11 +19,22 @@
  * 
  */
 
+/**
+ * @file
+ * Process-local FGMRES and polynomial preconditioner (Leja points of harmonic Ritz values) of the
+ * block-Jacobi preconditioner on the coarsest level: no communication between processes.
+ */
+
 #include "main.h"
 
 //#ifdef BLOCK_JACOBI
 #if 0
 
+/**
+ * Initializes all the pointers of a local FGMRES structure with NULL.
+ *
+ * @param p solver structure
+ */
 void local_fgmres_PRECISION_struct_init( local_gmres_PRECISION_struct *p ) {
 
   p->Z = NULL;
@@ -65,6 +76,22 @@ void local_fgmres_PRECISION_struct_init( local_gmres_PRECISION_struct *p ) {
 #endif
 }
 
+/**
+ * Allocates the memory of a local FGMRES structure and sets its values (restart length m, number of restarts
+ * n, system size vl, tolerance, type, preconditioning kind, preconditioner and operator), including the
+ * polynomial-preconditioner buffers.
+ *
+ * @param m number of entries
+ * @param n number of entries
+ * @param vl vector length
+ * @param tol relative tolerance
+ * @param type type
+ * @param prec_kind kind of preconditioning (_RIGHT, _LEFT or _NOTHING)
+ * @param precond preconditioner
+ * @param eval_op operator
+ * @param p solver structure
+ * @param l level
+ */
 void local_fgmres_PRECISION_struct_alloc( int m, int n, long int vl, PRECISION tol, const int type, const int prec_kind,
                                           void (*precond)(), void (*eval_op)(), local_gmres_PRECISION_struct *p, level_struct *l ) {
 
@@ -246,6 +273,12 @@ void local_fgmres_PRECISION_struct_alloc( int m, int n, long int vl, PRECISION t
 }
 
 
+/**
+ * Frees the memory of a local FGMRES structure.
+ *
+ * @param p solver structure
+ * @param l level
+ */
 void local_fgmres_PRECISION_struct_free( local_gmres_PRECISION_struct *p, level_struct *l ) {
 
   int k=0;
@@ -306,6 +339,18 @@ void local_fgmres_PRECISION_struct_free( local_gmres_PRECISION_struct *p, level_
 }
 
 
+/**
+ * Inner products results[c] = phi[c]^dagger psi, c < count, on this process (no MPI reduction).
+ *
+ * @param count number of vectors
+ * @param results output: the inner products
+ * @param phi vector(s)
+ * @param psi vector
+ * @param start first index
+ * @param end index after the last
+ * @param l level
+ * @param threading thread information
+ */
 void local_process_multi_inner_product_PRECISION( int count, complex_PRECISION *results, vector_PRECISION *phi, vector_PRECISION psi,
                                                   int start, int end, level_struct *l, struct Thread *threading ) {
 
@@ -330,6 +375,17 @@ void local_process_multi_inner_product_PRECISION( int count, complex_PRECISION *
 }
 
 
+/**
+ * Givens-rotation update of column j of the Hessenberg matrix of the local FGMRES.
+ *
+ * @param H Hessenberg matrix
+ * @param s sines of the Givens rotations
+ * @param c cosines of the Givens rotations
+ * @param gamma Givens-rotated residual norms
+ * @param j column index
+ * @param l level
+ * @param threading thread information
+ */
 void local_qr_update_PRECISION( complex_PRECISION **H, complex_PRECISION *s,
                                 complex_PRECISION *c, complex_PRECISION *gamma, int j,
                                 level_struct *l, struct Thread *threading ) {
@@ -364,6 +420,13 @@ void local_qr_update_PRECISION( complex_PRECISION **H, complex_PRECISION *s,
 }
 
 
+/**
+ * Local FGMRES on the block of this process (used to build the polynomial preconditioner).
+ *
+ * @param p solver structure
+ * @param l level
+ * @param threading thread information
+ */
 int local_fgmres_PRECISION( local_gmres_PRECISION_struct *p, level_struct *l, struct Thread *threading ) {
 
   int j=-1, finish=0, iter=0, il;
@@ -420,6 +483,20 @@ int local_fgmres_PRECISION( local_gmres_PRECISION_struct *p, level_struct *l, st
 }
 
 
+/**
+ * Arnoldi step of the local FGMRES (process-local inner products).
+ *
+ * @param V Krylov basis
+ * @param Z preconditioned vectors
+ * @param w work vector, the new basis vector
+ * @param H Hessenberg matrix
+ * @param buffer buffer for the inner products
+ * @param j column index
+ * @param prec preconditioner (NULL: none)
+ * @param p solver structure
+ * @param l level
+ * @param threading thread information
+ */
 int local_arnoldi_step_PRECISION( vector_PRECISION *V, vector_PRECISION *Z, vector_PRECISION w,
                                   complex_PRECISION **H, complex_PRECISION* buffer, int j, void (*prec)(),
                                   local_gmres_PRECISION_struct *p, level_struct *l, struct Thread *threading ) {
@@ -479,6 +556,17 @@ int local_arnoldi_step_PRECISION( vector_PRECISION *V, vector_PRECISION *Z, vect
 }
 
 
+/**
+ * Local counterpart of the ghost exchange: sets the ghost entries of phi in direction mu to zero instead of
+ * communicating, so that the operator is restricted to the process.
+ *
+ * @param phi vector whose ghost entries are set
+ * @param mu direction (0..3)
+ * @param dir direction of the communication (1 or -1)
+ * @param c communication structure
+ * @param amount _FULL_SYSTEM, _EVEN_SITES or _ODD_SITES
+ * @param l level
+ */
 void local_set_ghost_PRECISION( vector_PRECISION phi, const int mu, const int dir,
                                 comm_PRECISION_struct *c, const int amount, level_struct *l ) {
 
@@ -560,6 +648,16 @@ void local_set_ghost_PRECISION( vector_PRECISION phi, const int mu, const int di
 }
 
 
+/**
+ * out -= the hopping terms of the coarse operator restricted to the process (ghost entries zero).
+ *
+ * @param out output vector
+ * @param in input vector
+ * @param op operator
+ * @param amount _FULL_SYSTEM, _EVEN_SITES or _ODD_SITES
+ * @param l level
+ * @param threading thread information
+ */
 void coarse_local_n_hopping_term_PRECISION( vector_PRECISION out, vector_PRECISION in, operator_PRECISION_struct *op,
                                             const int amount, level_struct *l, struct Thread *threading ){
 
@@ -682,6 +780,16 @@ void coarse_local_n_hopping_term_PRECISION( vector_PRECISION out, vector_PRECISI
 }
 
 
+/**
+ * out += the hopping terms of the coarse operator restricted to the process (ghost entries zero).
+ *
+ * @param out output vector
+ * @param in input vector
+ * @param op operator
+ * @param amount _FULL_SYSTEM, _EVEN_SITES or _ODD_SITES
+ * @param l level
+ * @param threading thread information
+ */
 void coarse_local_hopping_term_PRECISION( vector_PRECISION out, vector_PRECISION in, operator_PRECISION_struct *op,
                                           const int amount, level_struct *l, struct Thread *threading ) {
 
@@ -872,6 +980,15 @@ void coarse_local_diag_ee_PRECISION( vector_PRECISION y, vector_PRECISION x, ope
 */
 
 
+/**
+ * out = the odd-even Schur complement of the coarse operator restricted to the process, applied to in.
+ *
+ * @param out output vector
+ * @param in input vector
+ * @param op operator
+ * @param l level
+ * @param threading thread information
+ */
 void coarse_local_apply_schur_complement_PRECISION( vector_PRECISION out, vector_PRECISION in,
                                                     operator_PRECISION_struct *op, level_struct *l,
                                                     struct Thread *threading ) {
@@ -905,6 +1022,12 @@ void coarse_local_apply_schur_complement_PRECISION( vector_PRECISION out, vector
 // ------------------------- LOCAL POLYPREC -------------------------
 
 
+/**
+ * Harmonic Ritz values of the Hessenberg matrix of the local FGMRES (roots of the polynomial
+ * preconditioner).
+ *
+ * @param p solver structure
+ */
 void local_harmonic_ritz_PRECISION( local_gmres_PRECISION_struct *p )
 {
   int i, j, d;
@@ -928,6 +1051,11 @@ void local_harmonic_ritz_PRECISION( local_gmres_PRECISION_struct *p )
 }
 
 
+/**
+ * Leja ordering of the harmonic Ritz values (stable order of the polynomial factors).
+ *
+ * @param p solver structure
+ */
 void local_leja_ordering_PRECISION( local_gmres_PRECISION_struct *p )
 {
 
@@ -991,6 +1119,13 @@ void local_leja_ordering_PRECISION( local_gmres_PRECISION_struct *p )
 
 
 
+/**
+ * Recomputes the Leja points: local FGMRES on a random right-hand side, harmonic Ritz values, Leja ordering.
+ *
+ * @param p solver structure
+ * @param l level
+ * @param threading thread information
+ */
 void local_update_lejas_PRECISION( local_gmres_PRECISION_struct *p, level_struct *l, struct Thread *threading )
 {
   int start, end;
@@ -1055,6 +1190,12 @@ void local_update_lejas_PRECISION( local_gmres_PRECISION_struct *p, level_struct
 }
 
 
+/**
+ * Recomputes the Leja points of the block-Jacobi polynomial preconditioner of the coarsest level.
+ *
+ * @param l level
+ * @param threading thread information
+ */
 void local_re_construct_lejas_PRECISION( level_struct *l, struct Thread *threading ) {
 
   local_update_lejas_PRECISION(&(l->p_PRECISION.block_jacobi_PRECISION.local_p), l, threading);
@@ -1075,6 +1216,17 @@ void local_re_construct_lejas_PRECISION( level_struct *l, struct Thread *threadi
 
 
 
+/**
+ * phi = p(A) eta, with the polynomial p of degree d_poly-1 defined by the Leja points (process-local
+ * operator).
+ *
+ * @param phi output: p(A) eta
+ * @param Dphi not used
+ * @param eta input vector
+ * @param res _RES or _NO_RES (whether the residual eta - D phi is formed)
+ * @param l level
+ * @param threading thread information
+ */
 void local_apply_polyprec_PRECISION( vector_PRECISION phi, vector_PRECISION Dphi, vector_PRECISION eta,
                                      int res, level_struct *l, struct Thread *threading )
 {

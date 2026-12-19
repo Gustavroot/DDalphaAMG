@@ -19,11 +19,23 @@
  * 
  */
 
+/**
+ * @file
+ * Coarse operator: construction by Galerkin projection of the operator of the level onto the interpolation,
+ * and application on the coarse levels.
+ */
+
 #include "main.h"
 #include "proxies/interpolation_proxy_PRECISION.h"
 #include "proxies/operator_proxy_PRECISION.h"
 #include "proxies/linalg_proxy_PRECISION.h"
 
+/**
+ * Allocates the coarse operator of the next level (couplings and clover term sizes from the number of test
+ * vectors).
+ *
+ * @param l level
+ */
 void coarse_operator_PRECISION_alloc( level_struct *l ) {
   
   int nd = l->next_level->num_inner_lattice_sites,
@@ -35,6 +47,11 @@ void coarse_operator_PRECISION_alloc( level_struct *l ) {
 }
 
 
+/**
+ * Frees the coarse operator of the next level (and its vectorized copy, if any).
+ *
+ * @param l level
+ */
 void coarse_operator_PRECISION_free( level_struct *l ) {
   
   operator_PRECISION_free( &(l->next_level->op_PRECISION), _ORDINARY, l->next_level );
@@ -53,6 +70,13 @@ void coarse_operator_PRECISION_free( level_struct *l ) {
 }
 
 
+/**
+ * Computes the coarse operator of the next level by applying the operator of level l to the interpolation
+ * vectors V, spin block by spin block, and projecting the result onto the aggregates.
+ *
+ * @param V interpolation vectors
+ * @param l level
+ */
 void coarse_operator_PRECISION_setup( vector_PRECISION *V, level_struct *l ) {
   
   double t0, t1;
@@ -99,6 +123,16 @@ void coarse_operator_PRECISION_setup( vector_PRECISION *V, level_struct *l ) {
 }
 
 
+/**
+ * Adds the contributions of interpolation vector n to the self coupling (coarse clover term) of the
+ * aggregates.
+ *
+ * @param spin_0_1 operator applied to the spin 0, 1 part of the interpolation vector
+ * @param spin_2_3 operator applied to the spin 2, 3 part of the interpolation vector
+ * @param V interpolation vectors
+ * @param n index of the interpolation vector
+ * @param l level
+ */
 void set_coarse_self_coupling_PRECISION( vector_PRECISION spin_0_1, vector_PRECISION spin_2_3, 
                                          vector_PRECISION *V, const int n, level_struct *l ) {
   
@@ -153,6 +187,17 @@ void set_coarse_self_coupling_PRECISION( vector_PRECISION spin_0_1, vector_PRECI
 }
 
 
+/**
+ * Adds the contributions of interpolation vector n to the coupling of the aggregates with their neighbors in
+ * direction mu.
+ *
+ * @param spin_0_1 operator applied to the spin 0, 1 part of the interpolation vector
+ * @param spin_2_3 operator applied to the spin 2, 3 part of the interpolation vector
+ * @param V interpolation vectors
+ * @param mu direction (0..3)
+ * @param n index of the interpolation vector
+ * @param l level
+ */
 void set_coarse_neighbor_coupling_PRECISION( vector_PRECISION spin_0_1, vector_PRECISION spin_2_3, 
                                              vector_PRECISION *V, const int mu, const int n, level_struct *l ) {
   
@@ -208,6 +253,17 @@ void set_coarse_neighbor_coupling_PRECISION( vector_PRECISION spin_0_1, vector_P
 }
 
 #ifndef VECTORIZE_COARSE_OPERATOR_PRECISION
+/**
+ * Applies the coarse operator restricted to a Schwarz block (self couplings and couplings inside the block)
+ * starting at entry start.
+ *
+ * @param eta output vector
+ * @param phi input vector
+ * @param start first index
+ * @param s Schwarz structure
+ * @param l level
+ * @param threading thread information
+ */
 void coarse_block_operator_PRECISION( vector_PRECISION eta, vector_PRECISION phi, int start, schwarz_PRECISION_struct *s, level_struct *l, struct Thread *threading ) {
   
   START_UNTHREADED_FUNCTION(threading)
@@ -239,6 +295,16 @@ void coarse_block_operator_PRECISION( vector_PRECISION eta, vector_PRECISION phi
 #endif
 
 
+/**
+ * Spinwise application of the fine operator within the aggregates (self couplings and couplings inside the
+ * aggregate), used for the setup of the coarse operator.
+ *
+ * @param eta1 output: spin-diagonal part
+ * @param eta2 output: spin off-diagonal part
+ * @param phi input vector
+ * @param s Schwarz structure
+ * @param l level
+ */
 void coarse_aggregate_self_couplings_PRECISION( vector_PRECISION eta1, vector_PRECISION eta2, vector_PRECISION phi,
                                                 schwarz_PRECISION_struct *s, level_struct *l ) {
   
@@ -264,6 +330,17 @@ void coarse_aggregate_self_couplings_PRECISION( vector_PRECISION eta1, vector_PR
 }
 
 
+/**
+ * Spinwise application of the couplings across the aggregate boundary in direction mu, used for the setup of
+ * the coarse operator.
+ *
+ * @param eta1 output: spin-diagonal part
+ * @param eta2 output: spin off-diagonal part
+ * @param phi input vector
+ * @param mu direction (0..3)
+ * @param s Schwarz structure
+ * @param l level
+ */
 void coarse_aggregate_neighbor_couplings_PRECISION( vector_PRECISION eta1, vector_PRECISION eta2, vector_PRECISION phi,
                                                     const int mu, schwarz_PRECISION_struct *s, level_struct *l ) {
   
@@ -288,6 +365,15 @@ void coarse_aggregate_neighbor_couplings_PRECISION( vector_PRECISION eta1, vecto
 }
 
 
+/**
+ * eta = the self couplings (coarse clover term) applied to phi, for length entries.
+ *
+ * @param eta output vector
+ * @param phi input vector
+ * @param clover coarse self couplings
+ * @param length number of entries
+ * @param l level
+ */
 void coarse_self_couplings_PRECISION( vector_PRECISION eta, vector_PRECISION phi,
                                       config_PRECISION clover, int length, level_struct *l ) {
 
@@ -318,6 +404,17 @@ void coarse_self_couplings_PRECISION( vector_PRECISION eta, vector_PRECISION phi
 }
 
 
+/**
+ * Spinwise application of the coarse self couplings: eta1 gets the spin-diagonal blocks, eta2 the
+ * off-diagonal blocks.
+ *
+ * @param eta1 output: spin-diagonal part
+ * @param eta2 output: spin off-diagonal part
+ * @param phi input vector
+ * @param clover coarse self couplings
+ * @param length number of entries
+ * @param l level
+ */
 void coarse_spinwise_self_couplings_PRECISION( vector_PRECISION eta1, vector_PRECISION eta2, vector_PRECISION phi,
                                                config_PRECISION clover, int length, level_struct *l ) {
   
@@ -348,9 +445,25 @@ void coarse_spinwise_self_couplings_PRECISION( vector_PRECISION eta1, vector_PRE
 
 
 #ifndef VECTORIZE_COARSE_OPERATOR_PRECISION
+/**
+ * Copies the couplings into the vectorized layout (empty without -DVECTORIZE_COARSE_OPERATOR_PRECISION).
+ *
+ * @param op operator
+ * @param l level
+ * @param threading thread information
+ */
 void coarse_operator_PRECISION_set_couplings( operator_PRECISION_struct *op, level_struct *l, struct Thread *threading ) { }
 #endif
 
+/**
+ * eta = gamma5 phi on the entries start..end-1 (sign flip of the second half of the variables of each site).
+ *
+ * @param eta output vector
+ * @param phi input vector
+ * @param start first index
+ * @param end index after the last
+ * @param l level
+ */
 void coarse_gamma5_PRECISION( vector_PRECISION eta, vector_PRECISION phi, int start, int end, level_struct *l ) {
   
   int j, k=l->num_lattice_site_var/2;
@@ -383,6 +496,16 @@ void coarse_gamma5_PRECISION( vector_PRECISION eta, vector_PRECISION phi, int st
 }
 
 #ifndef VECTORIZE_COARSE_OPERATOR_PRECISION
+/**
+ * eta = D_c phi with the coarse operator op of an intermediate level (self couplings, hopping terms and
+ * communication).
+ *
+ * @param eta output vector
+ * @param phi input vector
+ * @param op operator
+ * @param l level
+ * @param threading thread information
+ */
 void apply_coarse_operator_PRECISION( vector_PRECISION eta, vector_PRECISION phi, operator_PRECISION_struct *op,
                                       level_struct *l, struct Thread *threading ) {
 
@@ -408,6 +531,15 @@ void apply_coarse_operator_PRECISION( vector_PRECISION eta, vector_PRECISION phi
 }
 #endif
 
+/**
+ * eta = gamma5 D_c phi.
+ *
+ * @param eta output vector
+ * @param phi input vector
+ * @param op operator
+ * @param l level
+ * @param threading thread information
+ */
 void g5D_apply_coarse_operator_PRECISION( vector_PRECISION eta, vector_PRECISION phi, operator_PRECISION_struct *op,
                                           level_struct *l, struct Thread *threading ) {
   int start, end;
@@ -419,6 +551,15 @@ void g5D_apply_coarse_operator_PRECISION( vector_PRECISION eta, vector_PRECISION
 }
 
 
+/**
+ * eta = D_c^dagger phi = gamma5 D_c gamma5 phi.
+ *
+ * @param eta output vector
+ * @param phi input vector
+ * @param op operator
+ * @param l level
+ * @param threading thread information
+ */
 void apply_coarse_operator_dagger_PRECISION( vector_PRECISION eta, vector_PRECISION phi, operator_PRECISION_struct *op,
                                              level_struct *l, struct Thread *threading ) {
   
@@ -428,6 +569,13 @@ void apply_coarse_operator_dagger_PRECISION( vector_PRECISION eta, vector_PRECIS
 }
 
 
+/**
+ * Test routine: checks the Gram-Schmidt of the interpolation, gather/distribute, P^dagger P = 1, the coarse
+ * operator against P^dagger D P (also odd-even) and the odd-even layout of the smoother (prints the errors).
+ *
+ * @param l level
+ * @param threading thread information
+ */
 void coarse_operator_PRECISION_test_routine( level_struct *l, struct Thread *threading ) {
 
   if ( !l->idle ) {
