@@ -1,3 +1,9 @@
+/**
+ * @file
+ * Vector operations on GPU vectors: elementwise operations on whole vectors and, for the Schwarz smoother of
+ * method 2, on the domain-decomposition blocks (block-local layout: the 12 entries of the even sites of a
+ * block, then those of its odd sites; 6 or 12 threads per site).
+ */
 #include <mpi.h>
 
 extern "C"{
@@ -10,6 +16,20 @@ extern "C"{
 
 #ifdef CUDA_OPT
 
+/**
+ * out = in on the sites (even, odd or all) of each block, 6 threads per site.
+ *
+ * @param out output vector (GPU)
+ * @param in input vector (GPU)
+ * @param s Schwarz structure
+ * @param thread_id thread id
+ * @param csw clover coefficient
+ * @param nr_threads_per_DD_block number of threads per domain-decomposition block
+ * @param DD_blocks_to_compute indices of the domain-decomposition blocks to compute
+ * @param num_latt_site_var number of variables per lattice site
+ * @param block block structure
+ * @param sites_to_copy _EVEN_SITES, _ODD_SITES or _FULL_SYSTEM
+ */
 __global__ void cuda_block_oe_vector_PRECISION_copy_6threads_opt( cu_cmplx_PRECISION* out, cu_cmplx_PRECISION* in, \
                                                                   schwarz_PRECISION_struct_on_gpu *s, int thread_id, \
                                                                   double csw, int nr_threads_per_DD_block, int* DD_blocks_to_compute, \
@@ -78,6 +98,20 @@ __global__ void cuda_block_oe_vector_PRECISION_copy_6threads_opt( cu_cmplx_PRECI
 }
 
 
+/**
+ * out = in on the sites (even, odd or all) of each block, 12 threads per site.
+ *
+ * @param out output vector (GPU)
+ * @param in input vector (GPU)
+ * @param s Schwarz structure
+ * @param thread_id thread id
+ * @param csw clover coefficient
+ * @param nr_threads_per_DD_block number of threads per domain-decomposition block
+ * @param DD_blocks_to_compute indices of the domain-decomposition blocks to compute
+ * @param num_latt_site_var number of variables per lattice site
+ * @param block block structure
+ * @param sites_to_copy _EVEN_SITES, _ODD_SITES or _FULL_SYSTEM
+ */
 __global__ void cuda_block_oe_vector_PRECISION_copy_12threads_opt( cu_cmplx_PRECISION* out, cu_cmplx_PRECISION* in, \
                                                                   schwarz_PRECISION_struct_on_gpu *s, int thread_id, \
                                                                   double csw, int nr_threads_per_DD_block, int* DD_blocks_to_compute, \
@@ -138,6 +172,20 @@ __global__ void cuda_block_oe_vector_PRECISION_copy_12threads_opt( cu_cmplx_PREC
 }
 
 
+/**
+ * spinor = val_to_assign on the sites of each block, 12 threads per site.
+ *
+ * @param spinor vector (GPU)
+ * @param s Schwarz structure
+ * @param thread_id thread id
+ * @param csw clover coefficient
+ * @param nr_threads_per_DD_block number of threads per domain-decomposition block
+ * @param DD_blocks_to_compute indices of the domain-decomposition blocks to compute
+ * @param num_latt_site_var number of variables per lattice site
+ * @param block block structure
+ * @param sites_to_define _EVEN_SITES, _ODD_SITES or _FULL_SYSTEM
+ * @param val_to_assign value
+ */
 __global__ void cuda_block_oe_vector_PRECISION_define_12threads_opt( cu_cmplx_PRECISION* spinor,\
                                                                     schwarz_PRECISION_struct_on_gpu *s, int thread_id, \
                                                                     double csw, int nr_threads_per_DD_block, int* DD_blocks_to_compute, \
@@ -206,6 +254,20 @@ __global__ void cuda_block_oe_vector_PRECISION_define_12threads_opt( cu_cmplx_PR
 }
 
 
+/**
+ * spinor = val_to_assign on the sites of each block, 6 threads per site.
+ *
+ * @param spinor vector (GPU)
+ * @param s Schwarz structure
+ * @param thread_id thread id
+ * @param csw clover coefficient
+ * @param nr_threads_per_DD_block number of threads per domain-decomposition block
+ * @param DD_blocks_to_compute indices of the domain-decomposition blocks to compute
+ * @param num_latt_site_var number of variables per lattice site
+ * @param block block structure
+ * @param sites_to_define _EVEN_SITES, _ODD_SITES or _FULL_SYSTEM
+ * @param val_to_assign value
+ */
 __global__ void cuda_block_oe_vector_PRECISION_define_6threads_opt( cu_cmplx_PRECISION* spinor,\
                                                                     schwarz_PRECISION_struct_on_gpu *s, int thread_id, \
                                                                     double csw, int nr_threads_per_DD_block, int* DD_blocks_to_compute, \
@@ -276,6 +338,21 @@ __global__ void cuda_block_oe_vector_PRECISION_define_6threads_opt( cu_cmplx_PRE
 
 
 
+/**
+ * out = in1 + in2 on the sites of each block, 12 threads per site.
+ *
+ * @param out output vector (GPU)
+ * @param in1 first input vector (GPU)
+ * @param in2 second input vector (GPU)
+ * @param s Schwarz structure
+ * @param thread_id thread id
+ * @param csw clover coefficient
+ * @param nr_threads_per_DD_block number of threads per domain-decomposition block
+ * @param DD_blocks_to_compute indices of the domain-decomposition blocks to compute
+ * @param num_latt_site_var number of variables per lattice site
+ * @param block block structure
+ * @param sites_to_add _EVEN_SITES, _ODD_SITES or _FULL_SYSTEM
+ */
 __global__ void cuda_block_oe_vector_PRECISION_plus_12threads_opt( cu_cmplx_PRECISION* out, cu_cmplx_PRECISION* in1, cu_cmplx_PRECISION* in2, \
                                                                    schwarz_PRECISION_struct_on_gpu *s, int thread_id, \
                                                                    double csw, int nr_threads_per_DD_block, int* DD_blocks_to_compute, \
@@ -351,6 +428,21 @@ __global__ void cuda_block_oe_vector_PRECISION_plus_12threads_opt( cu_cmplx_PREC
 }
 
 
+/**
+ * out = in1 + in2 on the sites of each block, 6 threads per site.
+ *
+ * @param out output vector (GPU)
+ * @param in1 first input vector (GPU)
+ * @param in2 second input vector (GPU)
+ * @param s Schwarz structure
+ * @param thread_id thread id
+ * @param csw clover coefficient
+ * @param nr_threads_per_DD_block number of threads per domain-decomposition block
+ * @param DD_blocks_to_compute indices of the domain-decomposition blocks to compute
+ * @param num_latt_site_var number of variables per lattice site
+ * @param block block structure
+ * @param sites_to_add _EVEN_SITES, _ODD_SITES or _FULL_SYSTEM
+ */
 __global__ void cuda_block_oe_vector_PRECISION_plus_6threads_opt( cu_cmplx_PRECISION* out, cu_cmplx_PRECISION* in1, cu_cmplx_PRECISION* in2, \
                                                                   schwarz_PRECISION_struct_on_gpu *s, int thread_id, \
                                                                   double csw, int nr_threads_per_DD_block, int* DD_blocks_to_compute, \
@@ -436,6 +528,21 @@ __global__ void cuda_block_oe_vector_PRECISION_plus_6threads_opt( cu_cmplx_PRECI
 }
 
 
+/**
+ * out = in1 - in2 on the sites of each block, 6 threads per site.
+ *
+ * @param out output vector (GPU)
+ * @param in1 first input vector (GPU)
+ * @param in2 second input vector (GPU)
+ * @param s Schwarz structure
+ * @param thread_id thread id
+ * @param csw clover coefficient
+ * @param nr_threads_per_DD_block number of threads per domain-decomposition block
+ * @param DD_blocks_to_compute indices of the domain-decomposition blocks to compute
+ * @param num_latt_site_var number of variables per lattice site
+ * @param block block structure
+ * @param sites_to_add _EVEN_SITES, _ODD_SITES or _FULL_SYSTEM
+ */
 __global__ void cuda_block_oe_vector_PRECISION_minus_6threads_opt( cu_cmplx_PRECISION* out, cu_cmplx_PRECISION* in1, cu_cmplx_PRECISION* in2, \
                                                                    schwarz_PRECISION_struct_on_gpu *s, int thread_id, \
                                                                    double csw, int nr_threads_per_DD_block, int* DD_blocks_to_compute, \
@@ -521,6 +628,21 @@ __global__ void cuda_block_oe_vector_PRECISION_minus_6threads_opt( cu_cmplx_PREC
 }
 
 
+/**
+ * For each block (one CUDA block per domain-decomposition block): s->alphas[block] = <x, y> / <x, x> over
+ * its sites (minimal-residual step of the block solver).
+ *
+ * @param vec1 vector x (GPU)
+ * @param vec2 vector y (GPU)
+ * @param s Schwarz structure
+ * @param thread_id thread id
+ * @param csw clover coefficient
+ * @param nr_threads_per_DD_block number of threads per domain-decomposition block
+ * @param DD_blocks_to_compute indices of the domain-decomposition blocks to compute
+ * @param num_latt_site_var number of variables per lattice site
+ * @param block block structure
+ * @param sites_to_dot _EVEN_SITES, _ODD_SITES or _FULL_SYSTEM
+ */
 __global__ void cuda_local_xy_over_xx_PRECISION( cu_cmplx_PRECISION* vec1, cu_cmplx_PRECISION* vec2, \
                                                  schwarz_PRECISION_struct_on_gpu *s, int thread_id, \
                                                  double csw, int nr_threads_per_DD_block, int* DD_blocks_to_compute, \
@@ -626,6 +748,22 @@ __global__ void cuda_local_xy_over_xx_PRECISION( cu_cmplx_PRECISION* vec1, cu_cm
 }
 
 
+/**
+ * out = in1 + alpha in2 on the sites of each block, 6 threads per site.
+ *
+ * @param out output vector (GPU)
+ * @param in1 first input vector (GPU)
+ * @param in2 second input vector (GPU)
+ * @param alpha factor
+ * @param s Schwarz structure
+ * @param thread_id thread id
+ * @param csw clover coefficient
+ * @param nr_threads_per_DD_block number of threads per domain-decomposition block
+ * @param DD_blocks_to_compute indices of the domain-decomposition blocks to compute
+ * @param num_latt_site_var number of variables per lattice site
+ * @param block block structure
+ * @param sites_to_add _EVEN_SITES, _ODD_SITES or _FULL_SYSTEM
+ */
 __global__ void cuda_block_oe_vector_PRECISION_saxpy_6threads_opt( cu_cmplx_PRECISION* out, cu_cmplx_PRECISION* in1, cu_cmplx_PRECISION* in2, cu_cmplx_PRECISION alpha, \
                                                                    schwarz_PRECISION_struct_on_gpu *s, int thread_id, \
                                                                    double csw, int nr_threads_per_DD_block, int* DD_blocks_to_compute, \
@@ -733,6 +871,24 @@ __global__ void cuda_block_oe_vector_PRECISION_saxpy_6threads_opt( cu_cmplx_PREC
 }
 
 
+/**
+ * out = in1 + alpha in2 on the sites of each block with alpha = prefctr_alpha * alphas[block] read on the
+ * GPU, 12 threads per site.
+ *
+ * @param out output vector (GPU)
+ * @param in1 first input vector (GPU)
+ * @param in2 second input vector (GPU)
+ * @param prefctr_alpha real prefactor of the factors
+ * @param alphas one factor per block (GPU)
+ * @param s Schwarz structure
+ * @param thread_id thread id
+ * @param csw clover coefficient
+ * @param nr_threads_per_DD_block number of threads per domain-decomposition block
+ * @param DD_blocks_to_compute indices of the domain-decomposition blocks to compute
+ * @param num_latt_site_var number of variables per lattice site
+ * @param block block structure
+ * @param sites_to_add _EVEN_SITES, _ODD_SITES or _FULL_SYSTEM
+ */
 __global__ void cuda_block_oe_vector_PRECISION_saxpy_12threads_opt_onchip( cu_cmplx_PRECISION* out, cu_cmplx_PRECISION* in1, cu_cmplx_PRECISION* in2, \
                                                                           PRECISION prefctr_alpha, cu_cmplx_PRECISION *alphas, \
                                                                           schwarz_PRECISION_struct_on_gpu *s, int thread_id, \
@@ -836,6 +992,24 @@ __global__ void cuda_block_oe_vector_PRECISION_saxpy_12threads_opt_onchip( cu_cm
 }
 
 
+/**
+ * out = in1 + alpha in2 on the sites of each block with alpha = prefctr_alpha * alphas[block] read on the
+ * GPU, 6 threads per site.
+ *
+ * @param out output vector (GPU)
+ * @param in1 first input vector (GPU)
+ * @param in2 second input vector (GPU)
+ * @param prefctr_alpha real prefactor of the factors
+ * @param alphas one factor per block (GPU)
+ * @param s Schwarz structure
+ * @param thread_id thread id
+ * @param csw clover coefficient
+ * @param nr_threads_per_DD_block number of threads per domain-decomposition block
+ * @param DD_blocks_to_compute indices of the domain-decomposition blocks to compute
+ * @param num_latt_site_var number of variables per lattice site
+ * @param block block structure
+ * @param sites_to_add _EVEN_SITES, _ODD_SITES or _FULL_SYSTEM
+ */
 __global__ void cuda_block_oe_vector_PRECISION_saxpy_6threads_opt_onchip( cu_cmplx_PRECISION* out, cu_cmplx_PRECISION* in1, cu_cmplx_PRECISION* in2, PRECISION prefctr_alpha, cu_cmplx_PRECISION *alphas, \
                                                                           schwarz_PRECISION_struct_on_gpu *s, int thread_id, \
                                                                           double csw, int nr_threads_per_DD_block, int* DD_blocks_to_compute, \
@@ -948,6 +1122,23 @@ __global__ void cuda_block_oe_vector_PRECISION_saxpy_6threads_opt_onchip( cu_cmp
 }
 
 
+/**
+ * out = in1 - in2 on all the sites of the given blocks (launches
+ * cuda_block_oe_vector_PRECISION_minus_6threads_opt on a stream).
+ *
+ * @param out output vector (GPU)
+ * @param in1 first input vector (GPU)
+ * @param in2 second input vector (GPU)
+ * @param nr_DD_blocks_to_compute number of blocks to compute
+ * @param s Schwarz structure
+ * @param l level
+ * @param threading thread information
+ * @param stream_id index of the CUDA stream in streams
+ * @param streams CUDA streams
+ * @param color color of the blocks (not used)
+ * @param DD_blocks_to_compute_gpu indices of the blocks to compute (GPU)
+ * @param DD_blocks_to_compute_cpu indices of the blocks to compute (host, not used)
+ */
 extern "C" void cuda_block_vector_PRECISION_minus( cuda_vector_PRECISION out, cuda_vector_PRECISION in1, cuda_vector_PRECISION in2,
                                                    int nr_DD_blocks_to_compute, schwarz_PRECISION_struct *s, level_struct *l,
                                                    struct Thread *threading, int stream_id, cudaStream_t *streams, int color,
@@ -977,17 +1168,43 @@ extern "C" void cuda_block_vector_PRECISION_minus( cuda_vector_PRECISION out, cu
 // loop over at most 1024 blocks (one element per thread with 32-thread blocks left the GPU limited
 // by the block scheduling: 5-30% of the DRAM bandwidth for define, scale, saxpy and minus)
 static constexpr int cuda_vector_block_size = 256;
+/**
+ * Launch configuration of the elementwise vector kernels: 256 threads per block, grid-stride loop over at
+ * most 1024 blocks.
+ *
+ * @param length number of entries
+ * @return number of blocks
+ */
 static inline int cuda_vector_grid_size( int length ) {
   int nr_blocks = (length+cuda_vector_block_size-1)/cuda_vector_block_size;
   return nr_blocks < 1 ? 1 : ( nr_blocks > 1024 ? 1024 : nr_blocks );
 }
 
+/**
+ * phi = scalar (grid-stride loop).
+ *
+ * @param phi vector (GPU)
+ * @param scalar factor
+ * @param length number of entries
+ */
 __global__ void _cuda_vector_PRECISION_define( cuda_vector_PRECISION phi, cu_cmplx_PRECISION scalar, int length ){
   for ( int idx = threadIdx.x + blockDim.x*blockIdx.x; idx < length; idx += blockDim.x*gridDim.x )
     phi[idx] = scalar;
 }
 
 
+/**
+ * phi = scalar on the entries start..start+length-1 of a GPU vector.
+ *
+ * @param phi vector (GPU)
+ * @param scalar factor
+ * @param start first entry
+ * @param length number of entries
+ * @param l level
+ * @param sync_type _CUDA_SYNC (synchronize the device afterwards) or _CUDA_ASYNC
+ * @param stream_id index of the CUDA stream in streams
+ * @param streams CUDA streams
+ */
 extern "C" void cuda_vector_PRECISION_define( cuda_vector_PRECISION phi, cu_cmplx_PRECISION scalar, int start,
                                               int length, level_struct *l, int sync_type, int stream_id, cudaStream_t *streams ){
 
@@ -1002,7 +1219,14 @@ extern "C" void cuda_vector_PRECISION_define( cuda_vector_PRECISION phi, cu_cmpl
 }
 
 
-// TODO: generalize to receive a CUDA stream as parameter
+/**
+ * phi1 = scalar phi2 (grid-stride loop; the stream is chosen by the launcher).
+ *
+ * @param phi1 output vector (GPU)
+ * @param phi2 input vector (GPU)
+ * @param scalar factor
+ * @param length number of entries
+ */
 __global__ void _cuda_vector_PRECISION_scale( cuda_vector_PRECISION phi1, cuda_vector_PRECISION phi2, cu_cmplx_PRECISION scalar,
                                               int length ){
   for ( int idx = threadIdx.x + blockDim.x*blockIdx.x; idx < length; idx += blockDim.x*gridDim.x )
@@ -1010,6 +1234,19 @@ __global__ void _cuda_vector_PRECISION_scale( cuda_vector_PRECISION phi1, cuda_v
 }
 
 
+/**
+ * phi1 = scalar phi2 on the entries start..start+length-1 of GPU vectors.
+ *
+ * @param phi1 output vector (GPU)
+ * @param phi2 input vector (GPU)
+ * @param scalar factor
+ * @param start first entry
+ * @param length number of entries
+ * @param l level
+ * @param sync_type _CUDA_SYNC (synchronize the device afterwards) or _CUDA_ASYNC
+ * @param stream_id index of the CUDA stream in streams
+ * @param streams CUDA streams
+ */
 extern "C" void cuda_vector_PRECISION_scale( cuda_vector_PRECISION phi1, cuda_vector_PRECISION phi2, cu_cmplx_PRECISION scalar, int start,
                                              int length, level_struct *l, int sync_type, int stream_id, cudaStream_t *streams ){
 
@@ -1024,6 +1261,21 @@ extern "C" void cuda_vector_PRECISION_scale( cuda_vector_PRECISION phi1, cuda_ve
 }
 
 
+/**
+ * out = scalar in on the sites of each block, 6 threads per site.
+ *
+ * @param out output vector (GPU)
+ * @param in input vector (GPU)
+ * @param scalar factor
+ * @param s Schwarz structure
+ * @param thread_id thread id
+ * @param csw clover coefficient
+ * @param nr_threads_per_DD_block number of threads per domain-decomposition block
+ * @param DD_blocks_to_compute indices of the domain-decomposition blocks to compute
+ * @param num_latt_site_var number of variables per lattice site
+ * @param block block structure
+ * @param sites_to_add _EVEN_SITES, _ODD_SITES or _FULL_SYSTEM
+ */
 __global__ void cuda_block_oe_vector_PRECISION_scale_6threads_opt( cu_cmplx_PRECISION* out, cu_cmplx_PRECISION* in, cu_cmplx_PRECISION scalar, \
                                                                    schwarz_PRECISION_struct_on_gpu *s, int thread_id, \
                                                                    double csw, int nr_threads_per_DD_block, int* DD_blocks_to_compute, \
@@ -1103,6 +1355,23 @@ __global__ void cuda_block_oe_vector_PRECISION_scale_6threads_opt( cu_cmplx_PREC
 }
 
 
+/**
+ * out = scalar in on all the sites of the given blocks (launches
+ * cuda_block_oe_vector_PRECISION_scale_6threads_opt on a stream).
+ *
+ * @param out output vector (GPU)
+ * @param in input vector (GPU)
+ * @param scalar factor
+ * @param nr_DD_blocks_to_compute number of blocks to compute
+ * @param s Schwarz structure
+ * @param l level
+ * @param threading thread information
+ * @param stream_id index of the CUDA stream in streams
+ * @param streams CUDA streams
+ * @param color color of the blocks (not used)
+ * @param DD_blocks_to_compute_gpu indices of the blocks to compute (GPU)
+ * @param DD_blocks_to_compute_cpu indices of the blocks to compute (host, not used)
+ */
 extern "C" void cuda_block_vector_PRECISION_scale( cuda_vector_PRECISION out, cuda_vector_PRECISION in, cu_cmplx_PRECISION scalar,
                                                    int nr_DD_blocks_to_compute, schwarz_PRECISION_struct *s, level_struct *l,
                                                    struct Thread *threading, int stream_id, cudaStream_t *streams, int color,
