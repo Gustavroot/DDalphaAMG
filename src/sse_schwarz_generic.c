@@ -19,12 +19,27 @@
  * 
  */
 
+/**
+ * @file
+ * Boundary couplings of the Schwarz blocks (SSE) and the setup of the Schwarz operator.
+ */
+
 #include "main.h"
 #include "vectorization_dirac_PRECISION.h"
 
 #ifdef SSE
 
 #ifdef OPTIMIZED_NEIGHBOR_COUPLING_PRECISION
+/**
+ * eta -= couplings of the boundary sites of block k to the neighboring blocks (finest level, vectorized
+ * links).
+ *
+ * @param eta output vector (updated)
+ * @param phi input vector
+ * @param k index of the block
+ * @param s Schwarz structure
+ * @param l level
+ */
 void block_PRECISION_boundary_op( vector_PRECISION eta, vector_PRECISION phi, int k,
                                   schwarz_PRECISION_struct *s, level_struct *l ) {
   int *bbl = s->block_boundary_length;
@@ -41,6 +56,15 @@ void block_PRECISION_boundary_op( vector_PRECISION eta, vector_PRECISION phi, in
 #endif
 
 #ifdef OPTIMIZED_NEIGHBOR_COUPLING_PRECISION
+/**
+ * eta += couplings of the boundary sites of block k to the neighboring blocks (finest level).
+ *
+ * @param eta output vector (updated)
+ * @param phi input vector
+ * @param k index of the block
+ * @param s Schwarz structure
+ * @param l level
+ */
 void n_block_PRECISION_boundary_op( vector_PRECISION eta, vector_PRECISION phi, int k,
                                     schwarz_PRECISION_struct *s, level_struct *l ) {
   int *bbl = s->block_boundary_length;
@@ -57,6 +81,16 @@ void n_block_PRECISION_boundary_op( vector_PRECISION eta, vector_PRECISION phi, 
 #endif
 
 #ifdef OPTIMIZED_NEIGHBOR_COUPLING_PRECISION
+/**
+ * eta -= couplings of the boundary sites of block k to the neighboring blocks (coarse levels, vectorized
+ * couplings).
+ *
+ * @param eta output vector (updated)
+ * @param phi input vector
+ * @param k index of the block
+ * @param s Schwarz structure
+ * @param l level
+ */
 void coarse_block_PRECISION_boundary_op( vector_PRECISION eta, vector_PRECISION phi,
                                          int k, schwarz_PRECISION_struct *s, level_struct *l ) {
   // k: number of current block
@@ -88,6 +122,15 @@ void coarse_block_PRECISION_boundary_op( vector_PRECISION eta, vector_PRECISION 
 #endif
 
 #ifdef OPTIMIZED_NEIGHBOR_COUPLING_PRECISION
+/**
+ * eta += couplings of the boundary sites of block k to the neighboring blocks (coarse levels).
+ *
+ * @param eta output vector (updated)
+ * @param phi input vector
+ * @param k index of the block
+ * @param s Schwarz structure
+ * @param l level
+ */
 void n_coarse_block_PRECISION_boundary_op( vector_PRECISION eta, vector_PRECISION phi,
                                            int k, schwarz_PRECISION_struct *s, level_struct *l ) {
   // k: number of current block
@@ -119,6 +162,14 @@ void n_coarse_block_PRECISION_boundary_op( vector_PRECISION eta, vector_PRECISIO
 #endif
 
 #if defined(OPTIMIZED_NEIGHBOR_COUPLING_PRECISION) || defined(OPTIMIZED_SELF_COUPLING_PRECISION)
+/**
+ * Copies the Dirac operator and the clover term from op_in into the Schwarz operator (block ordering,
+ * vectorized layout), with the shift and the odd-even setup when needed.
+ *
+ * @param s Schwarz structure
+ * @param op_in double-precision operator
+ * @param l level
+ */
 void schwarz_PRECISION_setup( schwarz_PRECISION_struct *s, operator_double_struct *op_in, level_struct *l ) {
 
 /*********************************************************************************  

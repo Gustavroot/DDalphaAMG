@@ -21,6 +21,11 @@
  * Restriction and interpolation: -DCUDA_INTERP_BENCHMARK (lines "interp bench: ...").
  */
 
+/**
+ * @file
+ * Benchmark of the coarse-level pieces on the GPU against the CPU code (-DCUDA_PIECE_BENCHMARK).
+ */
+
 #include "main.h"
 #include "piece_benchmark.h"
 
@@ -31,16 +36,39 @@
 void cuda_coarse_oddeven_float_bench( gmres_float_struct *p, vector_float in_h, vector_float out_h,
                                       level_struct *l, int reps, double *t );
 
+/**
+ * qsort comparison of two doubles (ascending).
+ *
+ * @param a first value
+ * @param b second value
+ * @return -1, 0 or 1
+ */
 static int piece_bench_cmp( const void *a, const void *b ) {
   double x = *(const double*)a, y = *(const double*)b;
   return (x > y) - (x < y);
 }
 
+/**
+ * Median of n times (sorts them).
+ *
+ * @param t times (sorted in place)
+ * @param n number of times
+ * @return the median
+ */
 static double piece_bench_median( double *t, int n ) {
   qsort( t, n, sizeof(double), piece_bench_cmp );
   return t[n/2];
 }
 
+/**
+ * Prints one line of the benchmark (rank 0).
+ *
+ * @param depth depth of the level
+ * @param piece name of the piece
+ * @param cpu median on the CPU (ms)
+ * @param gpu median on the GPU with GPU vectors (ms)
+ * @param gpu_host median on the GPU with host vectors and copies (ms)
+ */
 static void piece_bench_print( int depth, const char *piece, double cpu, double gpu, double gpu_host ) {
   printf0( "piece bench: depth=%d piece=%s cpu_ms=%.4f gpu_ms=%.4f gpu_host_ms=%.4f\n",
            depth, piece, cpu, gpu, gpu_host );
@@ -60,7 +88,12 @@ static void piece_bench_print( int depth, const char *piece, double cpu, double 
   } while (0)
 
 
-// a coarse level (depth > 0) with its operators on the GPU
+/**
+ * a coarse level (depth > 0) with its operators on the GPU : times the pieces on the CPU and on the GPU
+ * (cuda_coarse_oddeven_PRECISION_bench) and prints the medians.
+ *
+ * @param l level
+ */
 static void piece_bench_coarse( level_struct *l ) {
 
   struct Thread *th = no_threading;
@@ -113,6 +146,13 @@ static void piece_bench_coarse( level_struct *l ) {
 }
 
 
+/**
+ * Runs the benchmark on every coarse level with its operators on the GPU, after the solve (mixed precision,
+ * method 4, odd-even, interpolation); the state of the solver is overwritten.
+ *
+ * @param l level
+ * @param threading thread information
+ */
 void piece_benchmark( level_struct *l, struct Thread *threading ) {
 
   START_LOCKED_MASTER(threading)

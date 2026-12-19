@@ -19,8 +19,19 @@
  * 
  */
 
+/**
+ * @file
+ * Table of input variables that can be scanned (varied over a range) with the solve repeated for each value,
+ * and the plot table of the results.
+ */
+
 #include "main.h"
 
+/**
+ * Initializes an empty variable table.
+ *
+ * @param t variable table
+ */
 void var_table_init( var_table *t ) {
   
   t->entry = NULL;
@@ -30,6 +41,12 @@ void var_table_init( var_table *t ) {
 }
 
 
+/**
+ * Appends an entry (name, pointer, data type) to the table.
+ *
+ * @param t variable table
+ * @param e entry
+ */
 void var_table_insert( var_table *t, var_table_entry e ) {
   
   if ( t->entry == NULL ) {
@@ -49,6 +66,11 @@ void var_table_insert( var_table *t, var_table_entry e ) {
 }
 
 
+/**
+ * Frees the entries of the table.
+ *
+ * @param t variable table
+ */
 void var_table_free( var_table *t ) {
   
   if ( t->entry != NULL ) {
@@ -65,6 +87,13 @@ void var_table_free( var_table *t ) {
 }
 
 
+/**
+ * Scans the variable t->scan_var: for each value from start_val to end_val (additive or multiplicative
+ * steps) the solve is repeated and its results are recorded; then the plot table is printed.
+ *
+ * @param t variable table
+ * @param l level
+ */
 void scan_var( var_table *t, level_struct *l ) {
   
   t->iterator = t->entry;
@@ -88,6 +117,11 @@ void scan_var( var_table *t, level_struct *l ) {
 }
 
 
+/**
+ * Appends a line to the plot table.
+ *
+ * @param t variable table
+ */
 void new_plot_table_line( var_table *t ) {
   
   if ( t->p == NULL ) {
@@ -107,6 +141,11 @@ void new_plot_table_line( var_table *t ) {
 }
 
 
+/**
+ * Prints the plot table of the scan.
+ *
+ * @param t variable table
+ */
 void plot_table( var_table *t ) {
   
   printf0( "\ntrckd val: \"%s\"\n", t->scan_var );

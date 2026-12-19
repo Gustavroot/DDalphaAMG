@@ -19,10 +19,29 @@
  * 
  */
 
+/**
+ * @file
+ * Wilson-Dirac operator on aggregates with SIMD_LENGTH right-hand sides at once (setup of the interpolation,
+ * SSE).
+ */
+
 #include "main.h"
 #include "vectorization_dirac_PRECISION.h"
 
 #ifdef SSE
+/**
+ * eta = D phi on one site of an aggregate for SIMD_LENGTH vectors at once: clover term and the hopping terms
+ * inside the aggregate (direction_flags tells which neighbors are inside); the contributions are split into
+ * eta1 and eta2.
+ *
+ * @param eta1 first output part
+ * @param eta2 second output part
+ * @param phi input (SIMD_LENGTH vectors interleaved)
+ * @param s Schwarz structure
+ * @param l level
+ * @param site site
+ * @param direction_flags per direction: whether the neighbor is inside the aggregate
+ */
 void d_plus_clover_aggregate_PRECISION_vectorized( complex_PRECISION *eta1, complex_PRECISION *eta2,
     complex_PRECISION *phi, schwarz_PRECISION_struct *s, level_struct *l,
     int site, int *direction_flags ) {
@@ -76,6 +95,18 @@ void d_plus_clover_aggregate_PRECISION_vectorized( complex_PRECISION *eta1, comp
 #endif
 
 #ifdef SSE
+/**
+ * Coupling of one site to its neighbor in direction mu across the aggregate boundary, for SIMD_LENGTH
+ * vectors at once (contributions to eta1 and eta2).
+ *
+ * @param eta1 first output part
+ * @param eta2 second output part
+ * @param phi input (SIMD_LENGTH vectors interleaved)
+ * @param mu direction (0..3)
+ * @param s Schwarz structure
+ * @param l level
+ * @param site site
+ */
 void d_neighbor_aggregate_PRECISION_vectorized( complex_PRECISION *eta1, complex_PRECISION *eta2,
       complex_PRECISION *phi, const int mu, schwarz_PRECISION_struct *s, level_struct *l,
       int site ) {

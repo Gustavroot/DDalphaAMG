@@ -19,6 +19,11 @@
  * 
  */
 
+/**
+ * @file
+ * Wilson-Dirac operator with clover term on the CPU with SSE: whole level and Schwarz blocks.
+ */
+
 #include "main.h"
 #include "profiling.h"
 #include "vectorization_dirac_PRECISION.h"
@@ -26,6 +31,16 @@
 #ifdef SSE
 
 #if defined(OPTIMIZED_NEIGHBOR_COUPLING_PRECISION) || defined(OPTIMIZED_SELF_COUPLING_PRECISION)
+/**
+ * eta = D phi on one Schwarz block (clover term and hopping terms inside the block), SSE.
+ *
+ * @param eta output vector
+ * @param phi input vector
+ * @param start first index
+ * @param s Schwarz structure
+ * @param l level
+ * @param threading thread information
+ */
 void block_d_plus_clover_PRECISION( vector_PRECISION eta, vector_PRECISION phi, int start, schwarz_PRECISION_struct *s, level_struct *l, struct Thread *threading ) {
 
   START_UNTHREADED_FUNCTION(threading)
@@ -123,6 +138,16 @@ void block_d_plus_clover_PRECISION( vector_PRECISION eta, vector_PRECISION phi, 
 #if defined(OPTIMIZED_NEIGHBOR_COUPLING_PRECISION) || defined(OPTIMIZED_SELF_COUPLING_PRECISION)
 void sse_clover_PRECISION( vector_PRECISION eta, vector_PRECISION phi, operator_PRECISION_struct *op,
                            int start, int end, level_struct *l, struct Thread *threading );
+/**
+ * eta = D phi for the whole level on the CPU (SSE): clover term, projections, communication of the
+ * boundaries, hopping terms.
+ *
+ * @param eta output vector
+ * @param phi input vector
+ * @param op operator
+ * @param l level
+ * @param threading thread information
+ */
 void d_plus_clover_PRECISION_cpu(vector_PRECISION eta, vector_PRECISION phi,
                                  operator_PRECISION_struct *op,
                                  level_struct *l, struct Thread *threading ) {

@@ -18,6 +18,12 @@
  * along with the DDalphaAMG solver library. If not, see http://www.gnu.org/licenses/.
  * 
  */
+
+/**
+ * @file
+ * Odd-even operator parts on the CPU with SSE: hopping term of the whole level and the block operators of
+ * the odd-even Schwarz smoother.
+ */
  
 #include "main.h"
 #include "vectorization_dirac_float.h"
@@ -25,6 +31,16 @@
 #ifdef SSE
 
 #if !defined(GMRES_ON_GPUS) && defined(OPTIMIZED_NEIGHBOR_COUPLING_PRECISION)
+/**
+ * eta -= hopping term of the sites selected by amount (D_eo or D_oe for the odd-even operator), SSE.
+ *
+ * @param eta output vector
+ * @param phi input vector
+ * @param op operator
+ * @param amount _FULL_SYSTEM, _EVEN_SITES or _ODD_SITES
+ * @param l level
+ * @param threading thread information
+ */
 void hopping_term_PRECISION( vector_PRECISION eta, vector_PRECISION phi, operator_PRECISION_struct *op,
                              const int amount, level_struct *l, struct Thread *threading ) {
 
@@ -106,6 +122,13 @@ void hopping_term_PRECISION( vector_PRECISION eta, vector_PRECISION phi, operato
 // ---- block odd even ---------------------------------------------------
 
 #ifdef OPTIMIZED_SELF_COUPLING_PRECISION
+/**
+ * Reorders the clover term of the Schwarz operator into the odd-even layout of the blocks
+ * (oe_clover_vectorized) and inverts the odd-odd blocks.
+ *
+ * @param op operator
+ * @param l level
+ */
 void schwarz_PRECISION_oddeven_setup( operator_PRECISION_struct *op, level_struct *l ) {
   
   PRECISION *clover_pt = op->clover_vectorized, *oe_clover_pt = op->oe_clover_vectorized;
@@ -160,6 +183,16 @@ void schwarz_PRECISION_oddeven_setup( operator_PRECISION_struct *op, level_struc
 #endif
 
 #ifdef OPTIMIZED_SELF_COUPLING_PRECISION
+/**
+ * eta = D_ee phi on the even sites of a block.
+ *
+ * @param eta output vector
+ * @param phi input vector
+ * @param start first index
+ * @param s Schwarz structure
+ * @param l level
+ * @param threading thread information
+ */
 void block_diag_ee_PRECISION( vector_PRECISION eta, vector_PRECISION phi,
      int start, schwarz_PRECISION_struct *s, level_struct *l, struct Thread *threading ) {
   
@@ -184,6 +217,16 @@ void block_diag_ee_PRECISION( vector_PRECISION eta, vector_PRECISION phi,
 #endif
 
 #ifdef OPTIMIZED_SELF_COUPLING_PRECISION
+/**
+ * eta = D_oo phi on the odd sites of a block.
+ *
+ * @param eta output vector
+ * @param phi input vector
+ * @param start first index
+ * @param s Schwarz structure
+ * @param l level
+ * @param threading thread information
+ */
 void block_diag_oo_PRECISION( vector_PRECISION eta, vector_PRECISION phi,
     int start, schwarz_PRECISION_struct *s, level_struct *l, struct Thread *threading ) {
   
@@ -206,6 +249,16 @@ void block_diag_oo_PRECISION( vector_PRECISION eta, vector_PRECISION phi,
 #endif
 
 #ifdef OPTIMIZED_SELF_COUPLING_PRECISION
+/**
+ * eta = D_oo^-1 phi on the odd sites of a block.
+ *
+ * @param eta output vector
+ * @param phi input vector
+ * @param start first index
+ * @param s Schwarz structure
+ * @param l level
+ * @param threading thread information
+ */
 void block_diag_oo_inv_PRECISION( vector_PRECISION eta, vector_PRECISION phi,
     int start, schwarz_PRECISION_struct *s, level_struct *l, struct Thread *threading ) {
 
@@ -233,6 +286,17 @@ void block_diag_oo_inv_PRECISION( vector_PRECISION eta, vector_PRECISION phi,
 
 
 #ifdef OPTIMIZED_NEIGHBOR_COUPLING_PRECISION
+/**
+ * eta -= hopping term inside a block, on the sites selected by amount.
+ *
+ * @param eta output vector
+ * @param phi input vector
+ * @param start first index
+ * @param amount _FULL_SYSTEM, _EVEN_SITES or _ODD_SITES
+ * @param s Schwarz structure
+ * @param l level
+ * @param threading thread information
+ */
 void block_hopping_term_PRECISION( vector_PRECISION eta, vector_PRECISION phi, 
                                    int start, int amount, schwarz_PRECISION_struct *s, level_struct *l, struct Thread *threading ) {
   
@@ -266,6 +330,17 @@ void block_hopping_term_PRECISION( vector_PRECISION eta, vector_PRECISION phi,
 #endif
 
 #ifdef OPTIMIZED_NEIGHBOR_COUPLING_PRECISION
+/**
+ * eta += hopping term inside a block, on the sites selected by amount.
+ *
+ * @param eta output vector
+ * @param phi input vector
+ * @param start first index
+ * @param amount _FULL_SYSTEM, _EVEN_SITES or _ODD_SITES
+ * @param s Schwarz structure
+ * @param l level
+ * @param threading thread information
+ */
 void block_n_hopping_term_PRECISION( vector_PRECISION eta, vector_PRECISION phi, 
                                    int start, int amount, schwarz_PRECISION_struct *s, level_struct *l, struct Thread *threading ) {
 

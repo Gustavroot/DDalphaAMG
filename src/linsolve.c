@@ -19,17 +19,41 @@
  * 
  */
 
+/**
+ * @file
+ * Mixed-precision FGMRES: outer iteration in double precision, Krylov basis and preconditioner in single
+ * precision.
+ */
+
 #include "main.h"
 #include "linsolve.h"
 #include "proxies/dirac_proxy_double.h"
 #include "proxies/dirac_proxy_float.h"
 
+/**
+ * Initializes the float and double sections of a mixed-precision FGMRES structure.
+ *
+ * @param p solver structure
+ */
 void cpu_fgmres_MP_struct_init( gmres_MP_struct *p ) {
   cpu_fgmres_float_struct_init( &(p->float_section) );
   cpu_fgmres_double_struct_init( &(p->double_section) );
 }
 
 
+/**
+ * Allocates a mixed-precision FGMRES structure: basis and preconditioned vectors in float, solution,
+ * right-hand side and residual in double, the Hessenberg matrix and the Givens rotations.
+ *
+ * @param m restart length
+ * @param n number of restarts
+ * @param vl vector length
+ * @param tol relative tolerance
+ * @param prec_kind kind of preconditioning (_RIGHT, _LEFT or _NOTHING)
+ * @param precond preconditioner
+ * @param p solver structure
+ * @param l level
+ */
 void cpu_fgmres_MP_struct_alloc( int m, int n, int vl, double tol, const int prec_kind, 
                              void (*precond)(), gmres_MP_struct *p, level_struct *l ) {
   long int total=0; 
@@ -145,6 +169,11 @@ void cpu_fgmres_MP_struct_alloc( int m, int n, int vl, double tol, const int pre
 }  
    
    
+/**
+ * Frees a mixed-precision FGMRES structure.
+ *
+ * @param p solver structure
+ */
 void cpu_fgmres_MP_struct_free( gmres_MP_struct *p ) {
    
   // single precision
@@ -160,6 +189,15 @@ void cpu_fgmres_MP_struct_free( gmres_MP_struct *p ) {
 }
   
   
+/**
+ * Solves D x = b (b from p->b, x to p->x) with mixed-precision FGMRES: residuals in double, Arnoldi process
+ * in float with the float preconditioner, restarts until the relative tolerance is reached.
+ *
+ * @param p solver structure
+ * @param l level
+ * @param threading thread information
+ * @return number of iterations
+ */
 int fgmres_MP( gmres_MP_struct *p, level_struct *l, struct Thread *threading ) {
   
 /*********************************************************************************
@@ -345,6 +383,22 @@ int fgmres_MP( gmres_MP_struct *p, level_struct *l, struct Thread *threading ) {
 }
 
 
+/**
+ * One Arnoldi step of the mixed-precision FGMRES: Z_j = M V_j, w = D Z_j, Gram-Schmidt in float with the
+ * inner products accumulated in double, normalization.
+ *
+ * @param V Krylov basis (float)
+ * @param Z preconditioned vectors (float, flexible GMRES)
+ * @param w work vector (float)
+ * @param H Hessenberg matrix (double, column j at H[j])
+ * @param buffer buffer for the inner products
+ * @param j current iteration
+ * @param prec preconditioner (NULL: none)
+ * @param shift shift of the operator
+ * @param p solver structure
+ * @param l level
+ * @param threading thread information
+ */
 void arnoldi_step_MP( vector_float *V, vector_float *Z, vector_float w,
                       complex_double **H, complex_double* buffer, int j, void (*prec)(),
                       complex_float shift, gmres_float_struct *p, level_struct *l,
@@ -415,6 +469,19 @@ void arnoldi_step_MP( vector_float *V, vector_float *Z, vector_float w,
 }
 
 
+/**
+ * Solves the small triangular system and updates x = x + Z y (float vectors, double coefficients).
+ *
+ * @param x solution (float)
+ * @param V Krylov basis (float)
+ * @param y coefficients (output)
+ * @param gamma Givens-rotated residual norms
+ * @param H Hessenberg matrix (double, column j at H[j])
+ * @param j current iteration
+ * @param p solver structure
+ * @param l level
+ * @param threading thread information
+ */
 void compute_solution_MP( vector_float x, vector_float *V, complex_double *y,
                           complex_double *gamma, complex_double **H, int j,
                           gmres_float_struct *p, level_struct *l, struct Thread *threading ) {

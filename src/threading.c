@@ -19,26 +19,59 @@
  * 
  */
 
+/**
+ * @file
+ * OpenMP threading of the solver: thread structures, barriers and the split of index ranges over the
+ * threads.
+ */
+
 #include "main.h" // for level_struct
 #include <omp.h>
 
 
+/**
+ * Barrier that does nothing (no threading).
+ *
+ * @param id thread id (not used)
+ */
 void no_barrier(int id)
 {
 }
+/**
+ * Hyperthread barrier that does nothing (no threading).
+ *
+ * @param barrier barrier (not used)
+ * @param id thread id (not used)
+ */
 void no_hyperthread_barrier(void *barrier, int id)
 {
 }
+/**
+ * Barrier of the OpenMP threads (omp barrier).
+ *
+ * @param core core id
+ */
 void core_barrier(int core)
 {
 #pragma omp barrier
 }
+/**
+ * Barrier of the hyperthreads of a core: nothing, no hyperthreading for now.
+ *
+ * @param barrier barrier (not used)
+ * @param hyperthead hyperthread id (not used)
+ */
 void hyperthread_barrier(void *barrier, int hyperthead)
 {
     // no hyperthreads for now => do nothing
 }
 
 
+/**
+ * Initializes the data shared by the threads: barriers and the workspace for reductions.
+ *
+ * @param common shared thread data
+ */
 void init_common_thread_data(struct common_thread_data *common)
 {
     common->barrier = &core_barrier;
@@ -47,6 +80,13 @@ void init_common_thread_data(struct common_thread_data *common)
 }
 
 
+/**
+ * Sets up the thread structure of the calling OpenMP thread (one hyperthread per core).
+ *
+ * @param threading thread information
+ * @param common shared thread data
+ * @param l level
+ */
 void setup_threading(struct Thread *threading, struct common_thread_data *common, struct level_struct *l)
 {
     // no hyperthreading for now
@@ -54,6 +94,18 @@ void setup_threading(struct Thread *threading, struct common_thread_data *common
 }
 
 
+/**
+ * Sets up the thread structure for a given number of cores and hyperthreads, and the start and end indices
+ * of each level for this thread.
+ *
+ * @param threading thread information
+ * @param common shared thread data
+ * @param l level
+ * @param n_core number of cores
+ * @param n_thread number of hyperthreads per core
+ * @param core core id
+ * @param thread hyperthread id
+ */
 void setup_threading_external(struct Thread *threading, struct common_thread_data *common, struct level_struct *l,
         int n_core, int n_thread, int core, int thread)
 {
@@ -72,6 +124,12 @@ void setup_threading_external(struct Thread *threading, struct common_thread_dat
 }
 
 
+/**
+ * Recomputes the start and end indices of all the levels for this thread (after a change of the levels).
+ *
+ * @param threading thread information
+ * @param l level
+ */
 void update_threading(struct Thread *threading, struct level_struct *l)
 {
     struct level_struct *current = l;
@@ -92,6 +150,12 @@ void update_threading(struct Thread *threading, struct level_struct *l)
 }
 
 
+/**
+ * Sets up a thread structure for code that runs on one thread only.
+ *
+ * @param no_threading single-thread structure
+ * @param l level
+ */
 void setup_no_threading(struct Thread *no_threading, struct level_struct *l)
 {
     no_threading->core = 0;
@@ -109,6 +173,17 @@ void setup_no_threading(struct Thread *no_threading, struct level_struct *l)
 }
 
 
+/**
+ * Splits the range start..end-1 over the cores in pieces of whole sites (multiples of the SIMD-friendly size
+ * with SSE); hyperthreads other than 0 get an empty range.
+ *
+ * @param start first index
+ * @param end index after the last
+ * @param core_start output: first index of this core
+ * @param core_end output: index after the last of this core
+ * @param l level
+ * @param threading thread information
+ */
 void compute_core_start_end(int start, int end, int *core_start, int *core_end,
         struct level_struct *l, struct Thread *threading)
 {
@@ -123,6 +198,17 @@ void compute_core_start_end(int start, int end, int *core_start, int *core_end,
 }
 
 
+/**
+ * As compute_core_start_end with a given granularity of the pieces.
+ *
+ * @param start first index
+ * @param end index after the last
+ * @param core_start output: first index of this core
+ * @param core_end output: index after the last of this core
+ * @param l level
+ * @param threading thread information
+ * @param granularity granularity of the split
+ */
 void compute_core_start_end_custom(int start, int end, int *core_start, int *core_end,
         struct level_struct *l, struct Thread *threading, int granularity)
 {
@@ -158,11 +244,21 @@ void compute_core_start_end_custom(int start, int end, int *core_start, int *cor
 }
 
 
+/**
+ * Frees the shared workspace.
+ *
+ * @param common shared thread data
+ */
 void finalize_common_thread_data( struct common_thread_data *common ) {
   free(common->workspace);
 }
 
 
+/**
+ * Frees the workspace of a single-thread structure.
+ *
+ * @param no_threading single-thread structure
+ */
 void finalize_no_threading( struct Thread *no_threading ) {
   free(no_threading->workspace);
 }
