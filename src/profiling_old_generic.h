@@ -19,13 +19,18 @@
 #define PROF_PRECISION_NVTX_POP()
 #endif
 
+/** Timers of the profiling: time, flops and count per timer, and their names. */
 typedef struct
 {
+    /** Accumulated time per timer. */
     double time[_NUM_PROF];
+    /** Floating-point operations per call, per timer. */
     double flop[_NUM_PROF];
+    /** Number of calls per timer. */
     double count[_NUM_PROF];
+    /** Names of the timers. */
     char name[_NUM_PROF][50];
-    char nvtx_name[_NUM_PROF][64];  // "d<depth> <name>", label of the NVTX range (PROF_NVTX)
+    char nvtx_name[_NUM_PROF][64];  ///< "d<depth> <name>", label of the NVTX range (PROF_NVTX)
 } profiling_PRECISION_struct;
 
 #ifdef PROFILING

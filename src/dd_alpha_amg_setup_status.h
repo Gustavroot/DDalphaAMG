@@ -27,8 +27,11 @@
 #ifndef DDaplhaAMG_SETUP_STATUS_H
 #define DDaplhaAMG_SETUP_STATUS_H
 
+/** Setup status of the library interface. */
 typedef struct dd_alpha_amg_setup_status {
+    /** Gauge updates since the last setup. */
     int gauge_updates_since_last_setup;
+    /** Gauge updates since the last setup update. */
     int gauge_updates_since_last_setup_update;
 } dd_alpha_amg_setup_status;
 

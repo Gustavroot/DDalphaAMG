@@ -117,48 +117,55 @@ static inline int omp_get_num_threads( void ) {
 
 struct level_struct;
 
+/** Data shared by all the threads: barriers and a common workspace. */
 struct common_thread_data
 {
-    // barrier among cores
+    /** Barrier among cores. */
     void (*barrier)(int);
-    // barrier among hyperthreads on a core
+    /** Barrier among hyperthreads on a core. */
     void (*thread_barrier)(void *, int);
-    // *common* workspace for *all* threads
-    // sometimes threads need to exchange data, they can use this
+    /** *Common* workspace for *all* threads: sometimes threads need to exchange data, they can use this. */
     char *workspace;
 };
 
 void init_common_thread_data(struct common_thread_data *common);
 
-// holds information relevant for specific core/thread
+/** Holds information relevant for a specific core / thread. */
 typedef struct Thread
 {
+    /** Index of the core. */
     int core;
+    /** Number of cores. */
     int n_core;
-    // for SMT/hyperthreading: threads per core (1-4 on KNC)
+    /** For SMT / hyperthreading: index of the thread on the core. */
     int thread;
+    /** Threads per core (1-4 on KNC). */
     int n_thread;
 
-    // level_struct.num_inner_lattice_sites is split among cores
-    // these variables define start and end site for this specific *core* (not thread)
-    // but num_inner_lattice_sites depends on the level
-    // use level_struct.depth as index
+    /**
+     * level_struct.num_inner_lattice_sites is split among cores: first site of this core (not thread),
+     * indexed by level_struct.depth.
+     */
     int start_site[4];
+    /** End site (exclusive) of this core, per depth. */
     int end_site[4];
+    /** Number of sites of this core, per depth. */
     int n_site[4];
-    // index = site*num_lattice_site_var = inner_vector_size
+    /** First vector index of this core (index = site*num_lattice_site_var), per depth. */
     int start_index[4];
+    /** End vector index (exclusive) of this core, per depth. */
     int end_index[4];
+    /** Number of vector entries of this core, per depth. */
     int n_index[4];
 
-    // barrier among cores
+    /** Barrier among cores. */
     void (*barrier)(int);
-    // barrier among hyperthreads on a core
+    /** Barrier among hyperthreads on a core. */
     void (*thread_barrier)(void *, int);
+    /** Data of the external barrier. */
     void *thread_barrier_data;
 
-    // *common* workspace for *all* threads
-    // sometimes threads need to exchange data, they can use this
+    /** *Common* workspace for *all* threads: sometimes threads need to exchange data, they can use this. */
     char *workspace;
 } Thread;
 

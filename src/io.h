@@ -30,11 +30,17 @@
 #include "hdf5.h"
 #define ROOTGROUPNAME "/rqcd"
 #define EIGENMODEGROUPNAME "eigenmodes"
+  /** HDF5 file information. */
   typedef struct Hdf5_fileinfo {
+    /** Name of the file. */
     char* filename;
+    /** HDF5 handles of the file and of its groups. */
     hid_t file_id, rootgroup_id, configgroup_id, eigenmodegroup_id, thiseigenmodegroup_id;
+    /** 1 if the file is open. */
     unsigned int isOpen;
+    /** _READ or _WRITE. */
     int mode;
+    /** Time spent in I/O. */
     double ioTime;
   } Hdf5_fileinfo;
 

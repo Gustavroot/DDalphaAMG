@@ -32,15 +32,24 @@
   
   #define STRINGLENGTH 500
 
+  /** Initialization parameters of the library. */
   typedef struct {
+    /** Path of the parameter file. */
     char param_file_path[STRINGLENGTH];
+    /** Index of the link (t, z, y, x, mu) in the gauge field of the caller. */
     int (*conf_index_fct)(int t, int z, int y, int x, int mu);
+    /** Index of the site (t, z, y, x) in the vectors of the caller. */
     int (*vector_index_fct)(int t, int z, int y, int x);
+    /** Global time coordinate of the local time t. */
     int (*global_time)(int t);
-    int bc; /* bc: 0 dirichlet, 1 periodic, 2 anti-periodic */
+    int bc; /**< bc: 0 Dirichlet, 1 periodic, 2 anti-periodic */
+    /** Mass of the solve. */
     double m0;
+    /** Clover coefficient. */
     double csw;
+    /** Mass of the setup. */
     double setup_m0;
+    /** Multigrid parameters. */
     struct dd_alpha_amg_parameters amg_params;
   } dd_alpha_amg_par;
 

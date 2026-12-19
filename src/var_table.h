@@ -29,29 +29,47 @@
 
 #include "global_enums.h"
 #include "level_struct.h"
+  /** One line of the output table of a parameter scan. */
   typedef struct plot_table_line {
     
+    /** Values of the outputs. */
     double values[_NUM_OPTB];
+    /** Next line. */
     struct plot_table_line *next;
     
   } plot_table_line;
 
+  /** Variable that can be scanned: pointer, name and data type. */
   typedef struct var_table_entry {
     
+    /** Pointer to the variable. */
     void *pt;
+    /** Name of the variable. */
     char name[STRINGLENGTH];
+    /** Data type of the variable. */
     char datatype[20];
+    /** Next entry. */
     struct var_table_entry *next;
     
   } var_table_entry;
   
+  /** Variable table of the parameter scans (evaluation mode). */
   typedef struct var_table {
     
+    /**
+     * evaluation: scan on/off; multiplicative: multiplicative steps; shift_update, re_setup: update the shift
+     * / redo the setup after each step; track_error, track_cgn_error: compute the errors; average_over:
+     * number of repetitions.
+     */
     int evaluation, multiplicative, shift_update, re_setup,
         track_error, track_cgn_error, average_over;
+    /** Name of the scanned variable. */
     char scan_var[STRINGLENGTH];
+    /** Scan range, step and output table. */
     double start_val, end_val, step_size, *output_table[6];
+    /** List of the variables and iterator. */
     var_table_entry *entry, *iterator;
+    /** First and last line of the output. */
     plot_table_line *p, *p_end;
     
   } var_table;

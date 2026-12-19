@@ -49,11 +49,11 @@ __global__ void cuda_site_diag_oo_inv_componentwise_PRECISION(cuda_vector_PRECIS
  * layout the ghost exchange expects. Directions: 0 = T, 1 = Z, 2 = Y, 3 = X.
  */
 typedef struct {
-  cu_cmplx_PRECISION* prn[4];      // (1 - gamma_mu) phi, at the site
-  cu_cmplx_PRECISION* prp[4];      // U_mu^H (1 + gamma_mu) phi, at the +mu neighbor
-  cu_cmplx_PRECISION const* D[4];  // links, componentwise with stride num_sites, offset to the first site
-  __half2 const* Dh[4];            // the same links in half precision (only for the _half_ kernels)
-  float Dh_scale[4];               // their scales (see cuda_half.h)
+  cu_cmplx_PRECISION* prn[4];      ///< (1 - gamma_mu) phi, at the site
+  cu_cmplx_PRECISION* prp[4];      ///< U_mu^H (1 + gamma_mu) phi, at the +mu neighbor
+  cu_cmplx_PRECISION const* D[4];  ///< links, componentwise with stride num_sites, offset to the first site
+  __half2 const* Dh[4];            ///< the same links in half precision (only for the _half_ kernels)
+  float Dh_scale[4];               ///< their scales (see cuda_half.h)
 } cuda_hopping_args_PRECISION;
 
 /**
