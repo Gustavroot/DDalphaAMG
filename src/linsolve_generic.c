@@ -19,6 +19,13 @@
  * 
  */
 
+/**
+ * @file
+ * Krylov solvers on CPU vectors: FGMRES (with the half-precision Arnoldi basis of the coarse levels,
+ * -DHALF_COARSE_OPERATORS), BiCGStab, CGN, GCR, Richardson, and the minimal-residual block solver of the
+ * Schwarz smoother.
+ */
+
 #include "main.h"
 #include "profiling.h"
 #include "proxies/linalg_proxy_PRECISION.h"
@@ -34,34 +41,63 @@ static const int threadsPerBlockDP = 256;
 
 
 #ifdef HALF_COARSE_OPERATORS
-// ---------------------------------------------------------------------------------------------
-// Half-precision Arnoldi basis of the CPU GMRES of the coarse levels (-DHALF_COARSE_OPERATORS), solve phase
-// only, single precision only: the odd-even smoother of the intermediate levels while its half couplings
-// are active (oe_op.cpu_half_active) and the coarsest-level solver (g.coarse_half_solve). Vh_i = s V_i in
-// _Float16, s = sqrt(global vector length) capped at 4096, so that the entries of the unit basis vectors are
-// O(1) (and at most 4096, far below the half range, if a vector is localized). V stays in single precision
-// (input of the operator, GCRO-DR deflation): the inner products <V_i, w>, the Gram-Schmidt update and
-// x = x + V y (when V, not Z, is used) read the half copy; the arithmetic stays in single precision.
-// ---------------------------------------------------------------------------------------------
+/**
+ * Half-precision Arnoldi basis of the CPU GMRES of the coarse levels (-DHALF_COARSE_OPERATORS), solve phase
+ * only, single precision only: the odd-even smoother of the intermediate levels while its half couplings are
+ * active (oe_op.cpu_half_active) and the coarsest-level solver (g.coarse_half_solve). Vh_i = s V_i in
+ * _Float16, s = sqrt(global vector length) capped at 4096, so that the entries of the unit basis vectors are
+ * O(1). V stays in single precision (input of the operator, GCRO-DR deflation): the inner products <V_i, w>,
+ * the Gram-Schmidt update and x = x + V y (when V, not Z, is used) read the half copy; the arithmetic stays
+ * in single precision. This function tells whether the solver wants the half basis now.
+ *
+ * @param p solver structure
+ * @param l level
+ * @return 1 if the half basis is wanted
+ */
 int cpu_half_basis_wanted_PRECISION( gmres_PRECISION_struct *p, level_struct *l ) {
   if ( sizeof(PRECISION) != sizeof(float) || l->depth == 0 ) return 0;
   return ( l->level > 0 ) ? l->oe_op_PRECISION.cpu_half_active : g.coarse_half_solve;
 }
 
+/**
+ * Tells whether the half-precision basis is in use for the current solve (allocated and wanted).
+ *
+ * @param p solver structure
+ * @param l level
+ * @return 1 if in use
+ */
 static int cpu_half_basis_PRECISION( gmres_PRECISION_struct *p, level_struct *l ) {
   return p->cpu_Vh != NULL && cpu_half_basis_wanted_PRECISION( p, l );
 }
 
+/**
+ * Scale s of the half-precision basis (sqrt of the global vector length, at most 4096).
+ *
+ * @param p solver structure
+ * @return the scale
+ */
 static PRECISION cpu_half_basis_scale_PRECISION( gmres_PRECISION_struct *p ) {
   const double s = sqrt( (double)(p->v_end - p->v_start)*g.num_processes );
   return (PRECISION)( s < 4096.0 ? s : 4096.0 );
 }
 
+/**
+ * Pointer to the i-th vector of the half-precision basis.
+ *
+ * @param p solver structure
+ * @param i index of the basis vector
+ * @return pointer to Vh_i (_Float16)
+ */
 static _Float16 *cpu_half_basis_vector_PRECISION( gmres_PRECISION_struct *p, int i ) {
   return ((_Float16*) p->cpu_Vh) + 2*(size_t)i*p->cpu_Vh_len;
 }
 
-// allocation at the first use (all threads)
+/**
+ * allocation at the first use (all threads) : allocates the half-precision basis of the solver.
+ *
+ * @param p solver structure
+ * @param threading thread information
+ */
 void cpu_half_basis_alloc_PRECISION( gmres_PRECISION_struct *p, struct Thread *threading ) {
   if ( p->cpu_Vh != NULL ) return;
   START_LOCKED_MASTER(threading)
@@ -70,7 +106,15 @@ void cpu_half_basis_alloc_PRECISION( gmres_PRECISION_struct *p, struct Thread *t
   END_LOCKED_MASTER(threading)
 }
 
-// Vh_i = s V_i on [start, end) (the range of the calling thread)
+/**
+ * Vh_i = s V_i on [start, end) (the range of the calling thread)
+ *
+ * @param p solver structure
+ * @param i index of the basis vector
+ * @param v vector to store
+ * @param start first index
+ * @param end index after the last
+ */
 void cpu_half_basis_store_PRECISION( gmres_PRECISION_struct *p, int i, vector_PRECISION v, int start, int end ) {
   const PRECISION s = cpu_half_basis_scale_PRECISION( p );
   _Float16 *vh = cpu_half_basis_vector_PRECISION( p, i );
@@ -80,7 +124,18 @@ void cpu_half_basis_store_PRECISION( gmres_PRECISION_struct *p, int i, vector_PR
   }
 }
 
-// z = (keep ? z : 0) + sign sum_{i<n} alpha_i V_i on [start, end), V_i from the half copy
+/**
+ * z = (keep ? z : 0) + sign sum_{i<n} alpha_i V_i on [start, end), V_i from the half copy
+ *
+ * @param z output vector
+ * @param p solver structure
+ * @param alpha coefficients
+ * @param n number of vectors
+ * @param sign sign of the update
+ * @param keep 1: z is updated, 0: z is overwritten
+ * @param start first index
+ * @param end index after the last
+ */
 static void cpu_half_basis_axpy_PRECISION( vector_PRECISION z, gmres_PRECISION_struct *p, complex_PRECISION *alpha,
                                            int n, PRECISION sign, int keep, int start, int end ) {
   const PRECISION f = sign/cpu_half_basis_scale_PRECISION( p );
@@ -97,7 +152,18 @@ static void cpu_half_basis_axpy_PRECISION( vector_PRECISION z, gmres_PRECISION_s
   }
 }
 
-// results[c] = <V_c, psi>, c = 0..count-1, local part (as process_multi_inner_product_PRECISION)
+/**
+ * results[c] = <V_c, psi>, c = 0..count-1, local part (as process_multi_inner_product_PRECISION)
+ *
+ * @param count number of vectors
+ * @param results output: the inner products
+ * @param p solver structure
+ * @param psi vector
+ * @param start first index
+ * @param end index after the last
+ * @param l level
+ * @param threading thread information
+ */
 static void cpu_half_multi_inner_product_PRECISION( int count, complex_PRECISION *results, gmres_PRECISION_struct *p,
                                                     vector_PRECISION psi, int start, int end, level_struct *l,
                                                     struct Thread *threading ) {
@@ -133,6 +199,11 @@ static void cpu_half_multi_inner_product_PRECISION( int count, complex_PRECISION
 #endif
 
 
+/**
+ * Initializes all the pointers of an FGMRES structure with NULL.
+ *
+ * @param p solver structure
+ */
 void cpu_fgmres_PRECISION_struct_init( gmres_PRECISION_struct *p ) {
 
 /*********************************************************************************
@@ -233,8 +304,12 @@ void cpu_fgmres_PRECISION_struct_init( gmres_PRECISION_struct *p ) {
 }
 
 
-// Allocates w, V, Z and r of an FGMRES struct whose Krylov basis was deferred by
-// cpu_fgmres_PRECISION_struct_alloc (one contiguous block, in this order).
+/**
+ * Allocates w, V, Z and r of an FGMRES struct whose Krylov basis was deferred by
+ * cpu_fgmres_PRECISION_struct_alloc (one contiguous block, in this order).
+ *
+ * @param p solver structure
+ */
 static void fgmres_PRECISION_basis_alloc( gmres_PRECISION_struct *p ) {
 
   int i, m = p->restart_length, k = p->basis_k;
@@ -253,6 +328,23 @@ static void fgmres_PRECISION_basis_alloc( gmres_PRECISION_struct *p ) {
 }
 
 
+/**
+ * Allocates the memory of an FGMRES structure and sets its values: restart length m, number of restarts n,
+ * system size vl, tolerance, problem type (_GLOBAL_FGMRES, _K_CYCLE, _COARSE_GMRES, ...), kind of
+ * preconditioning (_RIGHT flexible, _LEFT stationary, _NOTHING), preconditioner and operator. In GPU builds
+ * the Krylov basis of the outer FGMRES is allocated at its first CPU use (fgmres_PRECISION_basis_alloc).
+ *
+ * @param m number of entries
+ * @param n number of entries
+ * @param vl vector length
+ * @param tol relative tolerance
+ * @param type type
+ * @param prec_kind kind of preconditioning (_RIGHT, _LEFT or _NOTHING)
+ * @param precond preconditioner
+ * @param eval_op operator
+ * @param p solver structure
+ * @param l level
+ */
 void cpu_fgmres_PRECISION_struct_alloc( int m, int n, int vl, PRECISION tol, const int type, const int prec_kind,
                                     void (*precond)(), void (*eval_op)(), gmres_PRECISION_struct *p, level_struct *l ) {
 
@@ -615,6 +707,12 @@ void cpu_fgmres_PRECISION_struct_alloc( int m, int n, int vl, PRECISION tol, con
 }
 
 
+/**
+ * Frees the memory of the FGMRES structure p.
+ *
+ * @param p solver structure
+ * @param l level
+ */
 void cpu_fgmres_PRECISION_struct_free( gmres_PRECISION_struct *p, level_struct *l ) {
 
 /*********************************************************************************
@@ -774,6 +872,15 @@ void cpu_fgmres_PRECISION_struct_free( gmres_PRECISION_struct *p, level_struct *
 }
 
 
+/**
+ * Solves D x = b with FGMRES (b from p->b, x stored in p->x): restarts, classical Gram-Schmidt, stop on the
+ * estimated relative residual.
+ *
+ * @param p solver structure
+ * @param l level
+ * @param threading thread information
+ * @return number of iterations
+ */
 int fgmres_PRECISION( gmres_PRECISION_struct *p, level_struct *l, struct Thread *threading ) {
 
 /*********************************************************************************
@@ -1075,6 +1182,14 @@ int fgmres_PRECISION( gmres_PRECISION_struct *p, level_struct *l, struct Thread 
 }
 
 
+/**
+ * Solves D x = b with BiCGStab (b from ps->b, x stored in ps->x).
+ *
+ * @param ps solver structure
+ * @param l level
+ * @param threading thread information
+ * @return number of iterations
+ */
 void bicgstab_PRECISION( gmres_PRECISION_struct *ps, level_struct *l, struct Thread *threading ) {
 
 /*********************************************************************************
@@ -1162,6 +1277,14 @@ void bicgstab_PRECISION( gmres_PRECISION_struct *ps, level_struct *l, struct Thr
 }
 
 
+/**
+ * Solves D x = b with CGN, CG on the normal equations (b from ps->b, x stored in ps->x).
+ *
+ * @param ps solver structure
+ * @param l level
+ * @param threading thread information
+ * @return number of iterations
+ */
 void cgn_PRECISION( gmres_PRECISION_struct *ps, level_struct *l, struct Thread *threading ) {
   
 /*********************************************************************************
@@ -1311,6 +1434,23 @@ void cgn_PRECISION( gmres_PRECISION_struct *ps, level_struct *l, struct Thread *
 }
 
 
+/**
+ * Extends the Arnoldi basis by one vector: w = D V_j (or D Z_j with Z_j = P V_j for a right preconditioner
+ * P), orthogonalized against V_0..V_j (H[j]), normalized into V_{j+1}.
+ *
+ * @param V Krylov basis
+ * @param Z preconditioned vectors (flexible GMRES, may be NULL)
+ * @param w work vector, the new basis vector
+ * @param H Hessenberg matrix (column major, column j at H[j])
+ * @param buffer buffer for the local inner products
+ * @param j index of the new basis vector
+ * @param prec preconditioner (NULL: none)
+ * @param shift shift of the operator (can be 0)
+ * @param p solver structure
+ * @param l level
+ * @param threading thread information
+ * @return 1 on success, 0 on a breakdown
+ */
 int arnoldi_step_PRECISION( vector_PRECISION *V, vector_PRECISION *Z, vector_PRECISION w,
                             complex_PRECISION **H, complex_PRECISION* buffer, int j, void (*prec)(),
                             complex_PRECISION shift, gmres_PRECISION_struct *p, level_struct *l, struct Thread *threading ) {
@@ -1881,6 +2021,18 @@ int arnoldi_step_PRECISION( vector_PRECISION *V, vector_PRECISION *Z, vector_PRE
 }
 
 
+/**
+ * Applies the previous Givens rotations to column j of the Hessenberg matrix, computes the new rotation and
+ * updates gamma (least-squares problem of (F)GMRES).
+ *
+ * @param H Hessenberg matrix (column major, column j at H[j])
+ * @param s sines of the Givens rotations
+ * @param c cosines of the Givens rotations
+ * @param gamma Givens-rotated residual norms
+ * @param j index of the new basis vector
+ * @param l level
+ * @param threading thread information
+ */
 void qr_update_PRECISION( complex_PRECISION **H, complex_PRECISION *s,
                           complex_PRECISION *c, complex_PRECISION *gamma, int j,
                           level_struct *l, struct Thread *threading ) {
@@ -1926,6 +2078,21 @@ void qr_update_PRECISION( complex_PRECISION **H, complex_PRECISION *s,
 }
 
 
+/**
+ * Solves the small triangular system H y = gamma and updates x = x + V y (or Z y for the flexible variant;
+ * the half-precision basis when it is in use).
+ *
+ * @param x solution, updated
+ * @param V Krylov basis
+ * @param y coefficients (output)
+ * @param gamma Givens-rotated residual norms
+ * @param H Hessenberg matrix (column major, column j at H[j])
+ * @param j index of the new basis vector
+ * @param ol outer iteration index
+ * @param p solver structure
+ * @param l level
+ * @param threading thread information
+ */
 void compute_solution_PRECISION( vector_PRECISION x, vector_PRECISION *V, complex_PRECISION *y,
                                  complex_PRECISION *gamma, complex_PRECISION **H, int j, int ol,
                                  gmres_PRECISION_struct *p, level_struct *l, struct Thread *threading ) {
@@ -1977,6 +2144,18 @@ void compute_solution_PRECISION( vector_PRECISION x, vector_PRECISION *V, comple
 }
 
 
+/**
+ * Minimal residual iterations solving the block systems blockD phi = eta within the Schwarz method: phi
+ * contains an initial guess and its updated version is returned; latest_iter gets the last correction.
+ *
+ * @param phi block solution (initial guess, updated)
+ * @param eta block right-hand side
+ * @param latest_iter output: the last correction
+ * @param start first index
+ * @param s Schwarz structure
+ * @param l level
+ * @param threading thread information
+ */
 void local_minres_PRECISION( vector_PRECISION phi, vector_PRECISION eta, vector_PRECISION latest_iter,
                              int start, schwarz_PRECISION_struct *s, level_struct *l, struct Thread *threading ) {
   
@@ -2027,7 +2206,14 @@ void local_minres_PRECISION( vector_PRECISION phi, vector_PRECISION eta, vector_
 }
 
 
-// used as smoother at the moment
+/**
+ * (Used as smoother at the moment.) Flexible GCR solve of D x = b.
+ *
+ * @param p solver structure
+ * @param l level
+ * @param threading thread information
+ * @return number of iterations
+ */
 int fgcr_PRECISION( gmres_PRECISION_struct *p, level_struct *l, struct Thread *threading ) { 
 
 /*********************************************************************************
@@ -2134,6 +2320,14 @@ int fgcr_PRECISION( gmres_PRECISION_struct *p, level_struct *l, struct Thread *t
 }
 
 #ifdef RICHARDSON_SMOOTHER
+/**
+ * Computes the step lengths omega of the Richardson smoother from eigenvalue estimates of a block power
+ * iteration (one vector per shift).
+ *
+ * @param p solver structure
+ * @param l level
+ * @param threading thread information
+ */
 void richardson_update_omega_PRECISION( gmres_PRECISION_struct *p, level_struct *l, struct Thread *threading ) {
 
   // BPI = block power iteration
@@ -2234,7 +2428,14 @@ void richardson_update_omega_PRECISION( gmres_PRECISION_struct *p, level_struct 
   PUBLIC_FREE( V, vector_PRECISION, bpi_base );
 }
 
-// used as smoother at the moment
+/**
+ * (Used as smoother at the moment.) Richardson iteration x = x + omega_i (b - D x) on the CPU.
+ *
+ * @param p solver structure
+ * @param l level
+ * @param threading thread information
+ * @return number of iterations
+ */
 int richardson_PRECISION_cpu( gmres_PRECISION_struct *p, level_struct *l, struct Thread *threading ) {
 
   if ( p->richardson_update_omega==1 ) {

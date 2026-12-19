@@ -19,6 +19,12 @@
  * 
  */
 
+/**
+ * @file
+ * Linear algebra on CPU vectors: inner products, norms, vector operations, projections and Gram-Schmidt
+ * (global and on the aggregates).
+ */
+
 #include "main.h"
 
 #include "sse_float_intrinsic.h"
@@ -26,6 +32,21 @@
 #include "sse_linalg_PRECISION.h"
 
 #ifndef OPTIMIZED_LINALG_PRECISION
+/**
+ * Global inner product V[0]^dagger psi over start..end-1 and all processes of the level (threads summed,
+ * MPI_Allreduce).
+ *
+ * @param V vectors
+ * @param psi vector
+ * @param result not used
+ * @param n number of entries
+ * @param start first index
+ * @param end index after the last
+ * @param p solver structure
+ * @param l level
+ * @param threading thread information
+ * @return the inner product, on all threads
+ */
 complex_PRECISION global_inner_product_PRECISION_cpu( vector_PRECISION *V, vector_PRECISION psi,
                   complex_PRECISION *result, int n, int start, int end, gmres_PRECISION_struct *p,
                   level_struct *l, struct Thread *threading ) {
@@ -78,6 +99,17 @@ complex_PRECISION global_inner_product_PRECISION_cpu( vector_PRECISION *V, vecto
 #endif
 
 
+/**
+ * Inner product phi^dagger psi over start..end-1 on this process (threads summed, no MPI reduction).
+ *
+ * @param phi vector
+ * @param psi vector
+ * @param start first index
+ * @param end index after the last
+ * @param l level
+ * @param threading thread information
+ * @return the inner product
+ */
 complex_PRECISION process_inner_product_PRECISION( vector_PRECISION phi, vector_PRECISION psi, int start, int end, level_struct *l, struct Thread *threading ) {
   
   PROF_PRECISION_START( _PIP, threading );
@@ -108,6 +140,19 @@ complex_PRECISION process_inner_product_PRECISION( vector_PRECISION phi, vector_
 
 
 #if !defined( OPTIMIZED_LINALG_PRECISION ) && !defined( __MIC__ )
+/**
+ * Inner products results[c] = phi[c]^dagger psi, c < count, on this process (threads summed, no MPI
+ * reduction).
+ *
+ * @param count number of vectors
+ * @param results output: the inner products
+ * @param phi vector
+ * @param psi vector
+ * @param start first index
+ * @param end index after the last
+ * @param l level
+ * @param threading thread information
+ */
 void process_multi_inner_product_PRECISION( int count, complex_PRECISION *results, vector_PRECISION *phi, vector_PRECISION psi,
     int start, int end, level_struct *l, struct Thread *threading ) {
 
@@ -159,6 +204,17 @@ void process_multi_inner_product_PRECISION( int count, complex_PRECISION *result
 #endif
 
 
+/**
+ * <phi, psi> / <phi, phi> over start..end-1 (no reduction; used by the minimal-residual block solver); 0 if
+ * phi is zero.
+ *
+ * @param phi vector
+ * @param psi vector
+ * @param start first index
+ * @param end index after the last
+ * @param l level
+ * @return the ratio
+ */
 complex_PRECISION local_xy_over_xx_PRECISION( vector_PRECISION phi, vector_PRECISION psi, int start, int end, level_struct *l  ) {
   
   complex_PRECISION numerator = 0.0; PRECISION denominator = 0.0;
@@ -173,6 +229,16 @@ complex_PRECISION local_xy_over_xx_PRECISION( vector_PRECISION phi, vector_PRECI
 }
 
 #ifndef OPTIMIZED_LINALG_PRECISION
+/**
+ * Global 2-norm over start..end-1 and all processes of the level.
+ *
+ * @param x input vector
+ * @param start first index
+ * @param end index after the last
+ * @param l level
+ * @param threading thread information
+ * @return the norm, on all threads
+ */
 PRECISION global_norm_PRECISION( vector_PRECISION x, int start, int end, level_struct *l, struct Thread *threading ) {
   
   PROF_PRECISION_START( _GIP, threading );
@@ -221,6 +287,16 @@ PRECISION global_norm_PRECISION( vector_PRECISION x, int start, int end, level_s
 }
 #endif
 
+/**
+ * 2-norm over start..end-1 on this process (no MPI reduction).
+ *
+ * @param x input vector
+ * @param start first index
+ * @param end index after the last
+ * @param l level
+ * @param threading thread information
+ * @return the norm
+ */
 PRECISION process_norm_PRECISION( vector_PRECISION x, int start, int end, level_struct *l, struct Thread *threading ) {
      
   int i;
@@ -250,6 +326,16 @@ PRECISION process_norm_PRECISION( vector_PRECISION x, int start, int end, level_
 }
 
 
+/**
+ * z = x + y on start..end-1.
+ *
+ * @param z output vector
+ * @param x input vector
+ * @param y second input vector
+ * @param start first index
+ * @param end index after the last
+ * @param l level
+ */
 void vector_PRECISION_plus( vector_PRECISION z, vector_PRECISION x, vector_PRECISION y, int start, int end, level_struct *l ) {
   
   int thread = omp_get_thread_num();
@@ -263,6 +349,16 @@ void vector_PRECISION_plus( vector_PRECISION z, vector_PRECISION x, vector_PRECI
 }
 
 
+/**
+ * z = x - y on start..end-1.
+ *
+ * @param z output vector
+ * @param x input vector
+ * @param y second input vector
+ * @param start first index
+ * @param end index after the last
+ * @param l level
+ */
 void vector_PRECISION_minus( vector_PRECISION z, vector_PRECISION x, vector_PRECISION y, int start, int end, level_struct *l ) {
   
   int thread = omp_get_thread_num();
@@ -276,6 +372,16 @@ void vector_PRECISION_minus( vector_PRECISION z, vector_PRECISION x, vector_PREC
 }
 
 #ifndef OPTIMIZED_LINALG_PRECISION
+/**
+ * z = alpha x on start..end-1.
+ *
+ * @param z output vector
+ * @param x input vector
+ * @param alpha factor(s)
+ * @param start first index
+ * @param end index after the last
+ * @param l level
+ */
 void vector_PRECISION_scale( vector_PRECISION z, vector_PRECISION x, complex_PRECISION alpha, int start, int end, level_struct *l ) {
   
   int thread = omp_get_thread_num();
@@ -290,6 +396,16 @@ void vector_PRECISION_scale( vector_PRECISION z, vector_PRECISION x, complex_PRE
 #endif
 
 
+/**
+ * z = alpha x on start..end-1, alpha real (given as complex, real part used).
+ *
+ * @param z output vector
+ * @param x input vector
+ * @param alpha factor(s)
+ * @param start first index
+ * @param end index after the last
+ * @param l level
+ */
 void vector_PRECISION_real_scale( vector_PRECISION z, vector_PRECISION x, complex_PRECISION alpha,
                                   int start, int end, level_struct *l ) {
   
@@ -307,6 +423,15 @@ void vector_PRECISION_real_scale( vector_PRECISION z, vector_PRECISION x, comple
 }
 
 
+/**
+ * z = x on start..end-1.
+ *
+ * @param z output vector
+ * @param x input vector
+ * @param start first index
+ * @param end index after the last
+ * @param l level
+ */
 void vector_PRECISION_copy( vector_PRECISION z, vector_PRECISION x, int start, int end, level_struct *l ) {
   
   int thread = omp_get_thread_num();
@@ -320,6 +445,17 @@ void vector_PRECISION_copy( vector_PRECISION z, vector_PRECISION x, int start, i
 }
 
 #ifndef OPTIMIZED_LINALG_PRECISION
+/**
+ * z = x + alpha y on start..end-1.
+ *
+ * @param z output vector
+ * @param x input vector
+ * @param y second input vector
+ * @param alpha factor(s)
+ * @param start first index
+ * @param end index after the last
+ * @param l level
+ */
 void vector_PRECISION_saxpy( vector_PRECISION z, vector_PRECISION x, vector_PRECISION y, complex_PRECISION alpha, int start, int end, level_struct *l ) {
   
   int thread = omp_get_thread_num();
@@ -334,6 +470,18 @@ void vector_PRECISION_saxpy( vector_PRECISION z, vector_PRECISION x, vector_PREC
 #endif
 
 #ifndef OPTIMIZED_LINALG_PRECISION
+/**
+ * z = z + sign sum_i alpha_i V_i, i < count, on start..end-1.
+ *
+ * @param z output vector
+ * @param V vectors
+ * @param alpha factor(s)
+ * @param sign sign of the update (+1 or -1)
+ * @param count number of vectors
+ * @param start first index
+ * @param end index after the last
+ * @param l level
+ */
 void vector_PRECISION_multi_saxpy( vector_PRECISION z, vector_PRECISION *V, complex_PRECISION *alpha,
                                int sign, int count, int start, int end, level_struct *l ) {
   
@@ -357,6 +505,19 @@ void vector_PRECISION_multi_saxpy( vector_PRECISION z, vector_PRECISION *V, comp
 }
 #endif
 
+/**
+ * Projection of v onto the span of the k vectors W (scaled by diag): z = sum_j <W_j, v> W_j (W orthonormal)
+ * or with the scaled vectors.
+ *
+ * @param z output vector
+ * @param v input vector
+ * @param k number of vectors of W
+ * @param W vectors spanning the subspace
+ * @param diag scaling of the vectors of W
+ * @param orthogonal 1: W is orthonormal (otherwise the scaled vectors are used)
+ * @param l level
+ * @param threading thread information
+ */
 void vector_PRECISION_projection( vector_PRECISION z, vector_PRECISION v, int k, vector_PRECISION *W, complex_PRECISION *diag, 
                                   int orthogonal, level_struct *l, Thread *threading ) {
   
@@ -401,6 +562,15 @@ void vector_PRECISION_projection( vector_PRECISION z, vector_PRECISION v, int k,
   FREE( W_tmp, complex_PRECISION*, k );
 }
 
+/**
+ * Gram-Schmidt orthonormalization of num_vect vectors on each aggregate (the vectors restricted to an
+ * aggregate are orthonormal).
+ *
+ * @param V vectors
+ * @param num_vect number of vectors
+ * @param l level
+ * @param threading thread information
+ */
 void gram_schmidt_on_aggregates_PRECISION( vector_PRECISION *V, const int num_vect, level_struct *l, struct Thread *threading ) {
   
   PROF_PRECISION_START( _GRAM_SCHMIDT_ON_AGGREGATES, threading );
@@ -458,6 +628,18 @@ void gram_schmidt_on_aggregates_PRECISION( vector_PRECISION *V, const int num_ve
 }
 
 
+/**
+ * Splits phi by spin on start..end-1: eta1 = alpha phi on the first 6 entries of each group of 12 (spin
+ * components 0, 1), zero on the others; eta2 the other way round.
+ *
+ * @param eta1 output: spin components 0, 1
+ * @param eta2 output: spin components 2, 3
+ * @param phi vector
+ * @param alpha factor(s)
+ * @param start first index
+ * @param end index after the last
+ * @param l level
+ */
 void spinwise_PRECISION_skalarmultiply( vector_PRECISION eta1, vector_PRECISION eta2, vector_PRECISION phi, complex_PRECISION alpha,
                                         int start, int end, level_struct *l ) {
   
@@ -470,6 +652,14 @@ void spinwise_PRECISION_skalarmultiply( vector_PRECISION eta1, vector_PRECISION 
 }
 
 
+/**
+ * Sets the ghost sites of phi (entries inner_vector_size..vector_size-1) to alpha.
+ *
+ * @param phi vector
+ * @param alpha factor(s)
+ * @param l level
+ * @param threading thread information
+ */
 void set_boundary_PRECISION( vector_PRECISION phi, complex_PRECISION alpha, level_struct *l, struct Thread *threading ) {
   
   PROF_PRECISION_START( _SET, threading );
@@ -484,6 +674,17 @@ void set_boundary_PRECISION( vector_PRECISION phi, complex_PRECISION alpha, leve
 }
 
 
+/**
+ * (Only thread safe if buffer is the same for all threads of a process.) Classical Gram-Schmidt with
+ * reorthogonalization of V[begin..n-1] against the previous vectors, global inner products.
+ *
+ * @param V vectors
+ * @param buffer buffer for the inner products (the same for all threads of a process)
+ * @param begin first vector to orthonormalize
+ * @param n number of vectors
+ * @param l level
+ * @param threading thread information
+ */
 void gram_schmidt_PRECISION( vector_PRECISION *V, complex_PRECISION *buffer, const int begin, const int n, level_struct *l, struct Thread *threading ) {
   
   // NOTE: only thread safe, if "buffer" is the same buffer for all threads belonging to a common MPI process
@@ -539,6 +740,19 @@ void gram_schmidt_PRECISION( vector_PRECISION *V, complex_PRECISION *buffer, con
 
 
 #if !defined( SSE ) || !defined( GRAM_SCHMIDT_VECTORIZED_PRECISION )
+/**
+ * Partial inner products of V[offset] with V[0..count-1] over this thread's part of start..end-1 (global
+ * Gram-Schmidt of the setup).
+ *
+ * @param thread_buffer per-thread buffer of the partial results
+ * @param V vectors
+ * @param count number of vectors
+ * @param offset index of the vector to orthogonalize
+ * @param start first index
+ * @param end index after the last
+ * @param l level
+ * @param threading thread information
+ */
 void setup_gram_schmidt_PRECISION_compute_dots(
     complex_PRECISION *thread_buffer, vector_PRECISION *V, int count, int offset,
     int start, int end, level_struct *l, struct Thread *threading) {
@@ -583,6 +797,18 @@ void setup_gram_schmidt_PRECISION_compute_dots(
 
 
 #if !defined( SSE ) || !defined( GRAM_SCHMIDT_VECTORIZED_PRECISION )
+/**
+ * V[offset] -= sum_i dots_i V[i] over this thread's part of start..end-1 (global Gram-Schmidt of the setup).
+ *
+ * @param thread_buffer per-thread buffer of the partial results
+ * @param V vectors
+ * @param count number of vectors
+ * @param offset index of the vector to orthogonalize
+ * @param start first index
+ * @param end index after the last
+ * @param l level
+ * @param threading thread information
+ */
 void setup_gram_schmidt_PRECISION_axpys(
     complex_PRECISION *thread_buffer, vector_PRECISION *V, int count, int offset,
     int start, int end, level_struct *l, struct Thread *threading) {
@@ -607,6 +833,17 @@ void setup_gram_schmidt_PRECISION_axpys(
 #endif
 
 
+/**
+ * Global Gram-Schmidt of the n test vectors of the setup (threaded, with one reduction per vector for all
+ * its inner products).
+ *
+ * @param V vectors
+ * @param g5v work vector (gamma5 V)
+ * @param buffer buffer for the inner products (the same for all threads of a process)
+ * @param n number of vectors
+ * @param l level
+ * @param threading thread information
+ */
 void setup_gram_schmidt_PRECISION( vector_PRECISION *V, vector_PRECISION g5v,
                                    complex_PRECISION *buffer, const int n, level_struct *l,
                                    struct Thread *threading ) {
