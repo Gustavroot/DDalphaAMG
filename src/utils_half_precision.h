@@ -25,13 +25,13 @@
  */
 
 #ifndef UTILS_HALF_PRECISION
-  #define UTILS_HALF_PRECISION
+#define UTILS_HALF_PRECISION
 
-  //struct Thread;
+//struct Thread;
 
-  // based on : https://github.com/hglm/detex/blob/master/half-float.c
+// based on : https://github.com/hglm/detex/blob/master/half-float.c
 
-  void singles2halfp(void* target, void* source, int numel);
-  void halfp2singles(void* target, void* source, int numel);
+void singles2halfp( void *target, void *source, int numel );
+void halfp2singles( void *target, void *source, int numel );
 
 #endif

@@ -19,5 +19,5 @@
  * \param[out]  dt  Dimension table.
  * \param[in]   l   see level_struct
  */
-void define_nt_bt_tt_PRECISION(operator_PRECISION_struct *op, int **bt, int *dt, level_struct *l);
-#endif  // DATA_LAYOUT_PROXY_PRECISION_H
+void define_nt_bt_tt_PRECISION( operator_PRECISION_struct *op, int **bt, int *dt, level_struct *l );
+#endif // DATA_LAYOUT_PROXY_PRECISION_H

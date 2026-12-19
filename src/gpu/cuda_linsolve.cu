@@ -16,9 +16,9 @@ extern "C" {
  *
  * @param p solver structure
  */
-void cuda_fgmres_MP_struct_init(gmres_MP_struct *p) {
-  cuda_fgmres_float_struct_init(&(p->float_section));
-  cuda_fgmres_double_struct_init(&(p->double_section));
+void cuda_fgmres_MP_struct_init( gmres_MP_struct *p ) {
+  cuda_fgmres_float_struct_init( &( p->float_section ) );
+  cuda_fgmres_double_struct_init( &( p->double_section ) );
 }
 
 /**
@@ -33,15 +33,15 @@ void cuda_fgmres_MP_struct_init(gmres_MP_struct *p) {
  * @param p solver structure
  * @param l level
  */
-void cuda_fgmres_MP_struct_alloc(int m, int n, int vl, double tol, const int prec_kind,
-                                 void (*precond)(), gmres_MP_struct *p, level_struct *l) {}
+void cuda_fgmres_MP_struct_alloc( int m, int n, int vl, double tol, const int prec_kind, void ( *precond )(),
+                                  gmres_MP_struct *p, level_struct *l ) {}
 
 /**
  * GPU part of fgmres_MP_struct_free: nothing to free.
  *
  * @param p solver structure
  */
-void cuda_fgmres_MP_struct_free(gmres_MP_struct *p) {}
+void cuda_fgmres_MP_struct_free( gmres_MP_struct *p ) {}
 
 #ifdef __cplusplus
 }

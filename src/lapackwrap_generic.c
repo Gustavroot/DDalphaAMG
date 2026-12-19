@@ -27,7 +27,7 @@
 
 #include "main.h"
 
-#if defined(GCRODR) || defined(POLYPREC)
+#if defined( GCRODR ) || defined( POLYPREC )
 
 
 /*
@@ -51,12 +51,10 @@ int indxg2p_(int*, int*, int*, int*, int*);
  *
  * @param eigen_struct eigensolver data (matrices, sizes, outputs)
  */
-void inv_tri_PRECISION(eigslvr_PRECISION_struct* eigen_struct)
-{
+void inv_tri_PRECISION( eigslvr_PRECISION_struct *eigen_struct ) {
 
   //#define trtri_double LAPACKE_ztrtri
-  trtri_PRECISION( LAPACK_COL_MAJOR, 'U', 'N', eigen_struct->qr_k, eigen_struct->qr_R[0],
-                   eigen_struct->qr_k);
+  trtri_PRECISION( LAPACK_COL_MAJOR, 'U', 'N', eigen_struct->qr_k, eigen_struct->qr_R[0], eigen_struct->qr_k );
 }
 
 /**
@@ -64,13 +62,11 @@ void inv_tri_PRECISION(eigslvr_PRECISION_struct* eigen_struct)
  *
  * @param eigen_struct eigensolver data (matrices, sizes, outputs)
  */
-void qr_PRECISION(eigslvr_PRECISION_struct* eigen_struct)
-{
+void qr_PRECISION( eigslvr_PRECISION_struct *eigen_struct ) {
 
   //#define geqr2_double LAPACKE_zgeqr2
   geqr2_PRECISION( LAPACK_COL_MAJOR, eigen_struct->qr_m, eigen_struct->qr_n, eigen_struct->qr_QR[0],
                    eigen_struct->qr_lda, eigen_struct->qr_tau );
-
 }
 
 /**
@@ -78,13 +74,11 @@ void qr_PRECISION(eigslvr_PRECISION_struct* eigen_struct)
  *
  * @param eigen_struct eigensolver data (matrices, sizes, outputs)
  */
-void q_from_qr_PRECISION(eigslvr_PRECISION_struct* eigen_struct)
-{
+void q_from_qr_PRECISION( eigslvr_PRECISION_struct *eigen_struct ) {
 
   //#define ungqr_double LAPACKE_zungqr
-  ungqr_PRECISION( LAPACK_COL_MAJOR, eigen_struct->qr_m, eigen_struct->qr_n, eigen_struct->qr_k,
-                   eigen_struct->qr_QR[0], eigen_struct->qr_lda, eigen_struct->qr_tau );
-
+  ungqr_PRECISION( LAPACK_COL_MAJOR, eigen_struct->qr_m, eigen_struct->qr_n, eigen_struct->qr_k, eigen_struct->qr_QR[0],
+                   eigen_struct->qr_lda, eigen_struct->qr_tau );
 }
 
 /**
@@ -92,13 +86,12 @@ void q_from_qr_PRECISION(eigslvr_PRECISION_struct* eigen_struct)
  *
  * @param eigen_struct eigensolver data (matrices, sizes, outputs)
  */
-void gen_eigslvr_PRECISION(eigslvr_PRECISION_struct* eigen_struct)
-{
+void gen_eigslvr_PRECISION( eigslvr_PRECISION_struct *eigen_struct ) {
 
-  eigen_struct->info = ggev_PRECISION( LAPACK_COL_MAJOR, eigen_struct->jobvl, eigen_struct->jobvr,
-                                       eigen_struct->N, eigen_struct->A, eigen_struct->lda,
-                                       eigen_struct->B, eigen_struct->ldb, eigen_struct->w, eigen_struct->beta,
-                                       eigen_struct->vl, eigen_struct->ldvl, eigen_struct->vr, eigen_struct->ldvr );
+  eigen_struct->info =
+      ggev_PRECISION( LAPACK_COL_MAJOR, eigen_struct->jobvl, eigen_struct->jobvr, eigen_struct->N, eigen_struct->A,
+                      eigen_struct->lda, eigen_struct->B, eigen_struct->ldb, eigen_struct->w, eigen_struct->beta,
+                      eigen_struct->vl, eigen_struct->ldvl, eigen_struct->vr, eigen_struct->ldvr );
 }
 
 /**
@@ -106,12 +99,11 @@ void gen_eigslvr_PRECISION(eigslvr_PRECISION_struct* eigen_struct)
  *
  * @param eigen_struct eigensolver data (matrices, sizes, outputs)
  */
-void eigslvr_PRECISION(eigslvr_PRECISION_struct* eigen_struct)
-{
+void eigslvr_PRECISION( eigslvr_PRECISION_struct *eigen_struct ) {
 
-  eigen_struct->info = geev_PRECISION( LAPACK_ROW_MAJOR, eigen_struct->jobvl, eigen_struct->jobvr,
-                                      eigen_struct->N, eigen_struct->A, eigen_struct->lda, eigen_struct->w,
-                                      eigen_struct->vl, eigen_struct->ldvl, eigen_struct->vr, eigen_struct->ldvr );       
+  eigen_struct->info = geev_PRECISION( LAPACK_ROW_MAJOR, eigen_struct->jobvl, eigen_struct->jobvr, eigen_struct->N,
+                                       eigen_struct->A, eigen_struct->lda, eigen_struct->w, eigen_struct->vl,
+                                       eigen_struct->ldvl, eigen_struct->vr, eigen_struct->ldvr );
 }
 
 /**
@@ -119,13 +111,12 @@ void eigslvr_PRECISION(eigslvr_PRECISION_struct* eigen_struct)
  *
  * @param dirctslvr direct-solver data (Hcc, b, x, N)
  */
-void dirctslvr_PRECISION(dirctslvr_PRECISION_struct* dirctslvr)
-{
+void dirctslvr_PRECISION( dirctslvr_PRECISION_struct *dirctslvr ) {
 
-    memcpy( dirctslvr->x, dirctslvr->b, sizeof(complex_PRECISION)*(dirctslvr->N) );  
+  memcpy( dirctslvr->x, dirctslvr->b, sizeof( complex_PRECISION ) * ( dirctslvr->N ) );
 
-    dirctslvr->info = gesv_PRECISION( LAPACK_COL_MAJOR, dirctslvr->N, dirctslvr->nrhs, dirctslvr->Hcc, 
-                                    dirctslvr->lda, dirctslvr->ipiv, dirctslvr->x, dirctslvr->ldb ); 
+  dirctslvr->info = gesv_PRECISION( LAPACK_COL_MAJOR, dirctslvr->N, dirctslvr->nrhs, dirctslvr->Hcc, dirctslvr->lda,
+                                    dirctslvr->ipiv, dirctslvr->x, dirctslvr->ldb );
 }
 
 #ifdef GCRODR
@@ -145,9 +136,10 @@ void dirctslvr_PRECISION(dirctslvr_PRECISION_struct* dirctslvr)
  * @param m number of columns of the Hessenberg part
  * @param p solver structure
  */
-void gels_via_givens_PRECISION( int ida, int idb, complex_PRECISION* a, int lda, complex_PRECISION* b, int ldb, complex_PRECISION* c, int k, int m, gmres_PRECISION_struct *p ) {
+void gels_via_givens_PRECISION( int ida, int idb, complex_PRECISION *a, int lda, complex_PRECISION *b, int ldb,
+                                complex_PRECISION *c, int k, int m, gmres_PRECISION_struct *p ) {
 
-  int i,j;
+  int i, j;
 
   //if ( g.on_solve==0 ) {
   //  gels_PRECISION( LAPACK_COL_MAJOR, 'N', ida, idb, 1, a, lda, b, ldb );
@@ -159,64 +151,58 @@ void gels_via_givens_PRECISION( int ida, int idb, complex_PRECISION* a, int lda,
   complex_PRECISION *Gii = p->gcrodr_PRECISION.lsp_diag_G;
 
   complex_PRECISION **Hc = p->gcrodr_PRECISION.eigslvr.Hc;
-  complex_PRECISION **H  = p->gcrodr_PRECISION.lsp_H;
-  for ( j=0;j<m;j++ ) {
-    memcpy( H[j], Hc[j], sizeof(complex_PRECISION)*(m+1) );
-  }
+  complex_PRECISION **H = p->gcrodr_PRECISION.lsp_H;
+  for ( j = 0; j < m; j++ ) { memcpy( H[j], Hc[j], sizeof( complex_PRECISION ) * ( m + 1 ) ); }
 
-  complex_PRECISION **B  = p->gcrodr_PRECISION.ort_B;
-  complex_PRECISION *x   = c;
+  complex_PRECISION **B = p->gcrodr_PRECISION.ort_B;
+  complex_PRECISION *x = c;
 
   // apply Givens over the Hessenberg part to turn it into triangular
   complex_PRECISION si, ci, denom, bbuff;
-  complex_PRECISION *bH = b+k;
+  complex_PRECISION *bH = b + k;
   complex_PRECISION Hloc[2];
 
-  for ( i=0;i<m;i++ ) {
+  for ( i = 0; i < m; i++ ) {
 
     // compute Givens coefficients
-    denom = sqrt( cabs_PRECISION(H[i][i+1])*cabs_PRECISION(H[i][i+1]) + cabs_PRECISION(H[i][i])*cabs_PRECISION(H[i][i]) );
-    si = H[i][i+1] / denom;
+    denom = sqrt( cabs_PRECISION( H[i][i + 1] ) * cabs_PRECISION( H[i][i + 1] ) +
+                  cabs_PRECISION( H[i][i] ) * cabs_PRECISION( H[i][i] ) );
+    si = H[i][i + 1] / denom;
     ci = H[i][i] / denom;
 
     // modify rhs
-    bbuff  = bH[i];
-    bH[i]   = conj_PRECISION(ci)*bbuff;
-    bH[i+1] = -si*bbuff;
+    bbuff = bH[i];
+    bH[i] = conj_PRECISION( ci ) * bbuff;
+    bH[i + 1] = -si * bbuff;
 
     // modify Hessenberg matrix
-    for ( j=i;j<m;j++ ) {
+    for ( j = i; j < m; j++ ) {
       Hloc[0] = H[j][i];
-      Hloc[1] = H[j][i+1];
+      Hloc[1] = H[j][i + 1];
       // modification of H
-      H[j][i]   =  conj_PRECISION(ci)*Hloc[0] + conj_PRECISION(si)*Hloc[1];
-      H[j][i+1] = -si*Hloc[0] + ci*Hloc[1];
+      H[j][i] = conj_PRECISION( ci ) * Hloc[0] + conj_PRECISION( si ) * Hloc[1];
+      H[j][i + 1] = -si * Hloc[0] + ci * Hloc[1];
     }
-
   }
 
   // do triangular solve, first due to the Hessenberg matrix
-  complex_PRECISION *xH = x+k;
-  for ( i=(m-1);i>-1;--i ) {
+  complex_PRECISION *xH = x + k;
+  for ( i = ( m - 1 ); i > -1; --i ) {
     complex_PRECISION part_sum = 0.0;
-    for ( j=(i+1);j<m;j++ ) {
-      part_sum -= H[j][i]*xH[j];
-    }
+    for ( j = ( i + 1 ); j < m; j++ ) { part_sum -= H[j][i] * xH[j]; }
     part_sum += bH[i];
-    xH[i] = part_sum/H[i][i];
+    xH[i] = part_sum / H[i][i];
   }
 
   // then, continue the triangular solve with the B and diagonal parts
-  for ( i=(k-1);i>-1;--i ) {
+  for ( i = ( k - 1 ); i > -1; --i ) {
     complex_PRECISION part_sum = 0.0;
-    for ( j=0;j<m;j++ ) {
-      part_sum -= B[j][i]*xH[j];
-    }
+    for ( j = 0; j < m; j++ ) { part_sum -= B[j][i] * xH[j]; }
     part_sum += b[i];
-    x[i] = part_sum/Gii[i];
+    x[i] = part_sum / Gii[i];
   }
 
-  memcpy( b, x, sizeof(complex_PRECISION)*ldb );
+  memcpy( b, x, sizeof( complex_PRECISION ) * ldb );
 }
 
 /**
@@ -232,8 +218,8 @@ void gels_via_givens_PRECISION( int ida, int idb, complex_PRECISION* a, int lda,
  * @param l level
  * @param threading thread information
  */
-void pqr_PRECISION( int mx, int nx, complex_PRECISION **Ax, complex_PRECISION **R, gmres_PRECISION_struct *p, level_struct *l, struct Thread *threading )
-{
+void pqr_PRECISION( int mx, int nx, complex_PRECISION **Ax, complex_PRECISION **R, gmres_PRECISION_struct *p,
+                    level_struct *l, struct Thread *threading ) {
 
   int j, k = p->gcrodr_PRECISION.k;
 
@@ -242,49 +228,44 @@ void pqr_PRECISION( int mx, int nx, complex_PRECISION **Ax, complex_PRECISION **
 
   // perform QR via CGS
 
-  START_MASTER(threading)
-  memset( R[0], 0.0, sizeof(complex_PRECISION)*k*k );
-  END_MASTER(threading)
-  SYNC_MASTER_TO_ALL(threading)
+  START_MASTER( threading )
+  memset( R[0], 0.0, sizeof( complex_PRECISION ) * k * k );
+  END_MASTER( threading )
+  SYNC_MASTER_TO_ALL( threading )
 
-  for( j=0;j<k;j++ ) {
+  for ( j = 0; j < k; j++ ) {
 
-    if( j>0 ) {
+    if ( j > 0 ) {
       complex_PRECISION *bf = p->gcrodr_PRECISION.R[j];
       complex_PRECISION *buffer = p->gcrodr_PRECISION.Bbuff[0];
       complex_PRECISION tmpx[j];
       process_multi_inner_product_PRECISION( j, tmpx, Ax, Ax[j], p->v_start, p->v_end, l, threading );
-      START_MASTER(threading)
-      for ( int ww=0; ww<j; ww++ )
-        buffer[ww] = tmpx[ww];
+      START_MASTER( threading )
+      for ( int ww = 0; ww < j; ww++ ) buffer[ww] = tmpx[ww];
       if ( g.num_processes > 1 ) {
         PROF_PRECISION_START( _ALLR );
-        MPI_Allreduce( buffer, bf, j, MPI_COMPLEX_PRECISION, MPI_SUM, (l->depth==0)?g.comm_cart:l->gs_PRECISION.level_comm );
+        MPI_Allreduce( buffer, bf, j, MPI_COMPLEX_PRECISION, MPI_SUM,
+                       ( l->depth == 0 ) ? g.comm_cart : l->gs_PRECISION.level_comm );
         PROF_PRECISION_STOP( _ALLR, 1 );
       } else {
-        for( int ww=0; ww<j; ww++ )
-          bf[ww] = buffer[ww];
+        for ( int ww = 0; ww < j; ww++ ) bf[ww] = buffer[ww];
       }
-      END_MASTER(threading)
-      SYNC_MASTER_TO_ALL(threading)
+      END_MASTER( threading )
+      SYNC_MASTER_TO_ALL( threading )
 
-      for( int ww=0; ww<j; ww++ ) {
-        vector_PRECISION_saxpy( Ax[j], Ax[j], Ax[ww], -R[j][ww], start, end, l );
-      }
-      SYNC_MASTER_TO_ALL(threading)
-
+      for ( int ww = 0; ww < j; ww++ ) { vector_PRECISION_saxpy( Ax[j], Ax[j], Ax[ww], -R[j][ww], start, end, l ); }
+      SYNC_MASTER_TO_ALL( threading )
     }
 
     {
       PRECISION nrm_Ai = global_norm_PRECISION( Ax[j], p->v_start, p->v_end, l, threading );
-      START_MASTER(threading)
+      START_MASTER( threading )
       R[j][j] = nrm_Ai;
-      END_MASTER(threading)
-      SYNC_MASTER_TO_ALL(threading)
-      vector_PRECISION_real_scale( Ax[j], Ax[j], 1/creal(R[j][j]), start, end, l );
-      SYNC_MASTER_TO_ALL(threading)
+      END_MASTER( threading )
+      SYNC_MASTER_TO_ALL( threading )
+      vector_PRECISION_real_scale( Ax[j], Ax[j], 1 / creal( R[j][j] ), start, end, l );
+      SYNC_MASTER_TO_ALL( threading )
     }
-
   }
 
   // --------------------------------------------------------------------------------------------------------------

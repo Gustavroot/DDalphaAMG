@@ -25,12 +25,12 @@
  */
 
 #ifndef COARSENING_PRECISION_HEADER
-  #define COARSENING_PRECISION_HEADER
-  
-  void interpolation_PRECISION_struct_init( interpolation_PRECISION_struct *is );
-  void coarsening_index_table_PRECISION_alloc( interpolation_PRECISION_struct *is, level_struct *l );
-  void coarsening_index_table_PRECISION_free( interpolation_PRECISION_struct *is, level_struct *l );
-  void coarsening_index_table_PRECISION_define( interpolation_PRECISION_struct *is, schwarz_PRECISION_struct *s,
-                                                level_struct *l );
-  
+#define COARSENING_PRECISION_HEADER
+
+void interpolation_PRECISION_struct_init( interpolation_PRECISION_struct *is );
+void coarsening_index_table_PRECISION_alloc( interpolation_PRECISION_struct *is, level_struct *l );
+void coarsening_index_table_PRECISION_free( interpolation_PRECISION_struct *is, level_struct *l );
+void coarsening_index_table_PRECISION_define( interpolation_PRECISION_struct *is, schwarz_PRECISION_struct *s,
+                                              level_struct *l );
+
 #endif

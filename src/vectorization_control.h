@@ -29,7 +29,7 @@
 
 #ifdef SSE
 
-#define SIMD_LENGTH_float  4
+#define SIMD_LENGTH_float 4
 #define SIMD_LENGTH_double 2
 
 #define INTERPOLATION_OPERATOR_LAYOUT_OPTIMIZED_float
@@ -47,10 +47,12 @@
 
 #endif // SSE
 
-#define OPERATOR_COMPONENT_OFFSET_float  (SIMD_LENGTH_float * ((l->num_eig_vect + SIMD_LENGTH_float - 1) / SIMD_LENGTH_float))
-#define OPERATOR_COMPONENT_OFFSET_double (SIMD_LENGTH_double * ((l->num_eig_vect + SIMD_LENGTH_double - 1) / SIMD_LENGTH_double))
+#define OPERATOR_COMPONENT_OFFSET_float                                                                                \
+  ( SIMD_LENGTH_float * ( ( l->num_eig_vect + SIMD_LENGTH_float - 1 ) / SIMD_LENGTH_float ) )
+#define OPERATOR_COMPONENT_OFFSET_double                                                                               \
+  ( SIMD_LENGTH_double * ( ( l->num_eig_vect + SIMD_LENGTH_double - 1 ) / SIMD_LENGTH_double ) )
 
-#define OPERATOR_TYPE_float  float
+#define OPERATOR_TYPE_float float
 #define OPERATOR_TYPE_double double
 
 
@@ -61,21 +63,21 @@
  * it will be backward compatible with AVX and SSE.
  */
 
-#if defined(AVX512) || defined(AVX2) || defined(AVX)
+#if defined( AVX512 ) || defined( AVX2 ) || defined( AVX )
 
-#if !defined(SSE)
+#if !defined( SSE )
 #error(SSE Not Defined! Now AVX? requires SSE support, please set SSE_ENABLER = yes.)
 #endif
 
-#if defined(AVX512)
+#if defined( AVX512 )
 
-#define AVX_LENGTH_float  16
+#define AVX_LENGTH_float 16
 #define AVX_LENGTH_double 8
 #include "vectorized_blas_avx512.h"
 
-#elif defined(AVX2) || defined(AVX)
+#elif defined( AVX2 ) || defined( AVX )
 
-#define AVX_LENGTH_float  8
+#define AVX_LENGTH_float 8
 #define AVX_LENGTH_double 4
 #include "vectorized_blas_avx.h"
 

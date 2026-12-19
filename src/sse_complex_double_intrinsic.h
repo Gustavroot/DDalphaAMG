@@ -40,15 +40,12 @@
  * @param c_real real parts of c (output)
  * @param c_imag imaginary parts of c (output)
  */
-static inline void cmul_pd(
-        __m128d a_real, __m128d a_imag,
-        __m128d b_real, __m128d b_imag,
-        __m128d *c_real, __m128d *c_imag)
-{
-    *c_real = _mm_mul_pd(a_imag, b_imag);
-    *c_imag = _mm_mul_pd(a_imag, b_real);
-    *c_real = sse_fmsub_pd(a_real, b_real, *c_real);
-    *c_imag = sse_fmadd_pd(a_real, b_imag, *c_imag);
+static inline void cmul_pd( __m128d a_real, __m128d a_imag, __m128d b_real, __m128d b_imag, __m128d *c_real,
+                            __m128d *c_imag ) {
+  *c_real = _mm_mul_pd( a_imag, b_imag );
+  *c_imag = _mm_mul_pd( a_imag, b_real );
+  *c_real = sse_fmsub_pd( a_real, b_real, *c_real );
+  *c_imag = sse_fmadd_pd( a_real, b_imag, *c_imag );
 }
 
 /**
@@ -61,15 +58,12 @@ static inline void cmul_pd(
  * @param c_real real parts of c (output)
  * @param c_imag imaginary parts of c (output)
  */
-static inline void cmul_conj_pd(
-        __m128d a_real, __m128d a_imag,
-        __m128d b_real, __m128d b_imag,
-        __m128d *c_real, __m128d *c_imag)
-{
-    *c_real = _mm_mul_pd(a_imag, b_imag);
-    *c_imag = _mm_mul_pd(a_imag, b_real);
-    *c_real = sse_fmadd_pd(a_real, b_real, *c_real);
-    *c_imag = sse_fmsub_pd(a_real, b_imag, *c_imag);
+static inline void cmul_conj_pd( __m128d a_real, __m128d a_imag, __m128d b_real, __m128d b_imag, __m128d *c_real,
+                                 __m128d *c_imag ) {
+  *c_real = _mm_mul_pd( a_imag, b_imag );
+  *c_imag = _mm_mul_pd( a_imag, b_real );
+  *c_real = sse_fmadd_pd( a_real, b_real, *c_real );
+  *c_imag = sse_fmsub_pd( a_real, b_imag, *c_imag );
 }
 
 /**
@@ -82,11 +76,8 @@ static inline void cmul_conj_pd(
  * @param c_real real parts of c (output)
  * @param c_imag imaginary parts of c (output)
  */
-static inline void cfmadd_pd(
-        __m128d a_real, __m128d a_imag,
-        __m128d b_real, __m128d b_imag,
-        __m128d *c_real, __m128d *c_imag)
-{
+static inline void cfmadd_pd( __m128d a_real, __m128d a_imag, __m128d b_real, __m128d b_imag, __m128d *c_real,
+                              __m128d *c_imag ) {
   *c_real = sse_fmsub_pd( a_imag, b_imag, *c_real );
   *c_imag = sse_fmadd_pd( a_imag, b_real, *c_imag );
   *c_real = sse_fmsub_pd( a_real, b_real, *c_real );
@@ -104,15 +95,12 @@ static inline void cfmadd_pd(
  * @param c_real real parts of c (output)
  * @param c_imag imaginary parts of c (output)
  */
-static inline void cfmadd_conj_pd(
-        __m128d a_real, __m128d a_imag,
-        __m128d b_real, __m128d b_imag,
-        __m128d *c_real, __m128d *c_imag)
-{
-    *c_real = sse_fmadd_pd(a_imag, b_imag, *c_real);
-    *c_imag = sse_fmsub_pd(a_imag, b_real, *c_imag);
-    *c_real = sse_fmadd_pd(a_real, b_real, *c_real);
-    *c_imag = sse_fmsub_pd(a_real, b_imag, *c_imag);
+static inline void cfmadd_conj_pd( __m128d a_real, __m128d a_imag, __m128d b_real, __m128d b_imag, __m128d *c_real,
+                                   __m128d *c_imag ) {
+  *c_real = sse_fmadd_pd( a_imag, b_imag, *c_real );
+  *c_imag = sse_fmsub_pd( a_imag, b_real, *c_imag );
+  *c_real = sse_fmadd_pd( a_real, b_real, *c_real );
+  *c_imag = sse_fmsub_pd( a_real, b_imag, *c_imag );
 }
 
 
@@ -123,7 +111,7 @@ static inline void cfmadd_conj_pd(
  * @param result_re output: real parts
  * @param result_im output: imaginary parts
  */
-static inline void sse_complex_deinterleaved_load_pd( double *data, __m128d *result_re, __m128d *result_im  ) {  
+static inline void sse_complex_deinterleaved_load_pd( double *data, __m128d *result_re, __m128d *result_im ) {
   *result_re = _mm_setr_pd( data[0], data[2] );
   *result_im = _mm_setr_pd( data[1], data[3] );
 }
@@ -136,9 +124,9 @@ static inline void sse_complex_deinterleaved_load_pd( double *data, __m128d *res
  * @param data_im imaginary parts
  * @param result output: interleaved complex numbers
  */
-static inline void sse_complex_interleaved_store_pd( __m128d data_re, __m128d data_im, double *result  ) { 
-  _mm_storeu_pd( result,                   _mm_unpacklo_pd( data_re, data_im ) );
-  _mm_storeu_pd( result+SIMD_LENGTH_double, _mm_unpackhi_pd( data_re, data_im ) );
+static inline void sse_complex_interleaved_store_pd( __m128d data_re, __m128d data_im, double *result ) {
+  _mm_storeu_pd( result, _mm_unpacklo_pd( data_re, data_im ) );
+  _mm_storeu_pd( result + SIMD_LENGTH_double, _mm_unpackhi_pd( data_re, data_im ) );
 }
 
 #endif

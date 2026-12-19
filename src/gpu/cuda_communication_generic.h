@@ -44,7 +44,7 @@ typedef struct {
    */
   cuda_vector_PRECISION buffer_gpu[8];
 #ifdef GPU2GPU_COMMS_VIA_CPUS
-  vector_PRECISION buffer[8],buffer2[8];
+  vector_PRECISION buffer[8], buffer2[8];
 #endif
   MPI_Request
       /** \brief Send request handles of MPI. */
@@ -53,4 +53,4 @@ typedef struct {
       rreqs[8];
 } cuda_comm_PRECISION_struct;
 
-#endif  // CUDA_COMMUNICATION_PRECISION_H
+#endif // CUDA_COMMUNICATION_PRECISION_H

@@ -39,9 +39,8 @@
  * @param mv number of rows
  * @param mh number of columns
  */
-void print_matrix_PRECISION(complex_PRECISION* A, int mv, int mh )
-{
-  int i,j;
+void print_matrix_PRECISION( complex_PRECISION *A, int mv, int mh ) {
+  int i, j;
 
   // printf("\n\n");
   // for (i=0; i < mv; i++)
@@ -54,17 +53,13 @@ void print_matrix_PRECISION(complex_PRECISION* A, int mv, int mh )
   // }
   // printf("--\n");
 
-  printf("\n\n");
-  for (i=0; i < mh; i++)
-  {
-    for(j=0; j < mv; j++)
-    {
-      fprintf(stdout, "%6.6f +i%6.6f\t", creal(A[j*mh + i]), cimag(A[j*mh+i]));
-    }
-    fprintf(stdout, "\n");
+  printf( "\n\n" );
+  for ( i = 0; i < mh; i++ ) {
+    for ( j = 0; j < mv; j++ ) { fprintf( stdout, "%6.6f +i%6.6f\t", creal( A[j * mh + i] ), cimag( A[j * mh + i] ) ); }
+    fprintf( stdout, "\n" );
   }
-  printf("--\n");
-  printf("\n\n");
+  printf( "--\n" );
+  printf( "\n\n" );
 }
 
 
@@ -75,11 +70,10 @@ void print_matrix_PRECISION(complex_PRECISION* A, int mv, int mh )
  * @param w vector
  * @param n number of entries
  */
-void print_vector_PRECISION( char* desc, vector_PRECISION w, int n)
-{
+void print_vector_PRECISION( char *desc, vector_PRECISION w, int n ) {
   int j;
   printf0( "\n %s\n", desc );
-  for( j = 0; j < n; j++ ) printf0( " (%6.6f,%6.6f)", creal(w[j]), cimag(w[j]) );
+  for ( j = 0; j < n; j++ ) printf0( " (%6.6f,%6.6f)", creal( w[j] ), cimag( w[j] ) );
   printf0( "\n" );
 }
 
@@ -90,32 +84,27 @@ void print_vector_PRECISION( char* desc, vector_PRECISION w, int n)
  *
  * @param p solver structure
  */
-void harmonic_ritz_PRECISION( gmres_PRECISION_struct *p )
-{
+void harmonic_ritz_PRECISION( gmres_PRECISION_struct *p ) {
   int i, j, d;
   complex_PRECISION h_dd;
 
   d = p->polyprec_PRECISION.d_poly;
-  h_dd = p->polyprec_PRECISION.Hc[d-1][d];
-  memset(p->polyprec_PRECISION.dirctslvr.b, 0.0, sizeof(complex_PRECISION)*(d-1));
-  p->polyprec_PRECISION.dirctslvr.b[d-1] = 1.;
+  h_dd = p->polyprec_PRECISION.Hc[d - 1][d];
+  memset( p->polyprec_PRECISION.dirctslvr.b, 0.0, sizeof( complex_PRECISION ) * ( d - 1 ) );
+  p->polyprec_PRECISION.dirctslvr.b[d - 1] = 1.;
 
-  for (i=0; i<d; i++)
-    for (j=0; j<d; j++)
-      p->polyprec_PRECISION.Hcc[i*d + j ] = conj(p->polyprec_PRECISION.Hc[j][i]);
+  for ( i = 0; i < d; i++ )
+    for ( j = 0; j < d; j++ ) p->polyprec_PRECISION.Hcc[i * d + j] = conj( p->polyprec_PRECISION.Hc[j][i] );
 
-  p->polyprec_PRECISION.dirctslvr.dirctslvr_PRECISION(&p->polyprec_PRECISION.dirctslvr);
+  p->polyprec_PRECISION.dirctslvr.dirctslvr_PRECISION( &p->polyprec_PRECISION.dirctslvr );
 
-  for (i=0; i<d; i++)
-    p->polyprec_PRECISION.Hc[d-1][i] += h_dd*h_dd*p->polyprec_PRECISION.dirctslvr.x[i];
-    
-  p->polyprec_PRECISION.eigslvr.eigslvr_PRECISION(&p->polyprec_PRECISION.eigslvr);
+  for ( i = 0; i < d; i++ ) p->polyprec_PRECISION.Hc[d - 1][i] += h_dd * h_dd * p->polyprec_PRECISION.dirctslvr.x[i];
+
+  p->polyprec_PRECISION.eigslvr.eigslvr_PRECISION( &p->polyprec_PRECISION.eigslvr );
 }
 
 
-
 /*-----------------------------------------------*/
-
 
 
 /**
@@ -123,66 +112,55 @@ void harmonic_ritz_PRECISION( gmres_PRECISION_struct *p )
  *
  * @param p solver structure
  */
-void leja_ordering_PRECISION( gmres_PRECISION_struct *p )
-{
+void leja_ordering_PRECISION( gmres_PRECISION_struct *p ) {
 
   int i, j, ii, d_poly;
   int max_j, exchange_cols;
   complex_PRECISION tmp, leja;
 
-  complex_PRECISION** L;
-  complex_PRECISION* col_prods;
+  complex_PRECISION **L;
+  complex_PRECISION *col_prods;
 
   d_poly = p->polyprec_PRECISION.d_poly;
   L = p->polyprec_PRECISION.L;
   col_prods = p->polyprec_PRECISION.col_prods;
 
   // Create a matrix made of n+1 rows, each row is x (all rows equal).
-  for (i=0; i<d_poly+1; i++ )
-    memcpy( L[i], p->polyprec_PRECISION.h_ritz, sizeof(complex_PRECISION)*(d_poly) );
+  for ( i = 0; i < d_poly + 1; i++ )
+    memcpy( L[i], p->polyprec_PRECISION.h_ritz, sizeof( complex_PRECISION ) * ( d_poly ) );
 
-  leja = 0; 
+  leja = 0;
 
-  for (i=0; i < d_poly-1; i++)
-  {
-    for (j=i; j<d_poly; j++ ) 
-      L[i][j] = cabs( L[i][j] - leja );
+  for ( i = 0; i < d_poly - 1; i++ ) {
+    for ( j = i; j < d_poly; j++ ) L[i][j] = cabs( L[i][j] - leja );
 
-    for (j = i; j < d_poly; j++)
-    {
+    for ( j = i; j < d_poly; j++ ) {
       col_prods[j] = 1.;
-      for (ii = 0; ii <= i; ii++)
-        col_prods[j] *= L[ii][j];
+      for ( ii = 0; ii <= i; ii++ ) col_prods[j] *= L[ii][j];
     }
-        
+
     exchange_cols = 0;
     max_j = i;
-    for (j=i+1; j<d_poly; j++ )
-    {
-      if ( creal(col_prods[j]) > creal(col_prods[max_j]) )
-      {
-        max_j = j; 
+    for ( j = i + 1; j < d_poly; j++ ) {
+      if ( creal( col_prods[j] ) > creal( col_prods[max_j] ) ) {
+        max_j = j;
         exchange_cols = 1;
       }
     }
-        
-    if (exchange_cols)
-    {
-      for (ii=0; ii<d_poly+1; ii++ )
-      {
+
+    if ( exchange_cols ) {
+      for ( ii = 0; ii < d_poly + 1; ii++ ) {
         tmp = L[ii][i];
         L[ii][i] = L[ii][max_j];
         L[ii][max_j] = tmp;
-      } 
+      }
     }
 
     leja = L[d_poly][i];
-
   }
 
-  memcpy( p->polyprec_PRECISION.lejas, p->polyprec_PRECISION.L[d_poly], sizeof(complex_PRECISION)*(d_poly) );
+  memcpy( p->polyprec_PRECISION.lejas, p->polyprec_PRECISION.L[d_poly], sizeof( complex_PRECISION ) * ( d_poly ) );
 }
-
 
 
 /**
@@ -194,10 +172,9 @@ void leja_ordering_PRECISION( gmres_PRECISION_struct *p )
  * @param threading thread information
  * @return number of GMRES iterations
  */
-int update_lejas_PRECISION( gmres_PRECISION_struct *p, level_struct *l, struct Thread *threading )
-{
+int update_lejas_PRECISION( gmres_PRECISION_struct *p, level_struct *l, struct Thread *threading ) {
   int start, end;
-  compute_core_start_end(p->v_start, p->v_end, &start, &end, l, threading);
+  compute_core_start_end( p->v_start, p->v_end, &start, &end, l, threading );
 
   vector_PRECISION random_rhs, buff0;
   random_rhs = p->polyprec_PRECISION.random_rhs;
@@ -214,10 +191,10 @@ int update_lejas_PRECISION( gmres_PRECISION_struct *p, level_struct *l, struct T
   buff4 = p->x;
   buff5 = g.coarse_tol;
 
-  SYNC_MASTER_TO_ALL(threading)
-  SYNC_CORES(threading)
+  SYNC_MASTER_TO_ALL( threading )
+  SYNC_CORES( threading )
 
-  START_MASTER(threading)
+  START_MASTER( threading )
   p->b = random_rhs;
   p->num_restart = 1;
   p->restart_length = p->polyprec_PRECISION.d_poly;
@@ -227,19 +204,19 @@ int update_lejas_PRECISION( gmres_PRECISION_struct *p, level_struct *l, struct T
   p->x = p->polyprec_PRECISION.xtmp;
   l->dup_H = 1;
   vector_PRECISION_define_random( random_rhs, p->v_start, p->v_end, l );
-  END_MASTER(threading)
+  END_MASTER( threading )
 
-  SYNC_MASTER_TO_ALL(threading)
-  SYNC_CORES(threading)
+  SYNC_MASTER_TO_ALL( threading )
+  SYNC_CORES( threading )
 
-  fgmres_itersx = fgmres_PRECISION(p, l, threading);
+  fgmres_itersx = fgmres_PRECISION( p, l, threading );
 
   //printf0( "FROM WITHIN POLYPREC SETUP : %d, d POLY = %d\n",fgmres_itersx,p->polyprec_PRECISION.d_poly );
 
-  SYNC_MASTER_TO_ALL(threading)
-  SYNC_CORES(threading)
+  SYNC_MASTER_TO_ALL( threading )
+  SYNC_CORES( threading )
 
-  START_MASTER(threading)
+  START_MASTER( threading )
   l->dup_H = 0;
   p->b = buff0;
   p->num_restart = buff2;
@@ -247,33 +224,34 @@ int update_lejas_PRECISION( gmres_PRECISION_struct *p, level_struct *l, struct T
   p->tol = buff3;
   g.coarse_tol = buff5;
   p->x = buff4;
-  END_MASTER(threading)
+  END_MASTER( threading )
 
-  SYNC_MASTER_TO_ALL(threading);
-  SYNC_CORES(threading);
+  SYNC_MASTER_TO_ALL( threading );
+  SYNC_CORES( threading );
 
   if ( fgmres_itersx == p->polyprec_PRECISION.d_poly ) {
-    START_MASTER(threading)
+    START_MASTER( threading )
     p->polyprec_PRECISION.preconditioner = p->polyprec_PRECISION.preconditioner_bare;
     l->p_PRECISION.polyprec_PRECISION.update_lejas = 0;
-    END_MASTER(threading)
+    END_MASTER( threading )
 
-    SYNC_MASTER_TO_ALL(threading);
-    SYNC_CORES(threading);
+    SYNC_MASTER_TO_ALL( threading );
+    SYNC_CORES( threading );
 
-  } else { return -1; }
+  } else {
+    return -1;
+  }
 
-  START_MASTER(threading)
-  harmonic_ritz_PRECISION(p);
-  leja_ordering_PRECISION(p);
-  END_MASTER(threading)
+  START_MASTER( threading )
+  harmonic_ritz_PRECISION( p );
+  leja_ordering_PRECISION( p );
+  END_MASTER( threading )
 
-  SYNC_MASTER_TO_ALL(threading)
-  SYNC_CORES(threading)
+  SYNC_MASTER_TO_ALL( threading )
+  SYNC_CORES( threading )
 
   return 1;
 }
-
 
 
 /**
@@ -287,8 +265,7 @@ int re_construct_lejas_PRECISION( level_struct *l, struct Thread *threading ) {
 
   //printf0("UPDATED LEJAS\n");
 
-  return update_lejas_PRECISION(&(l->p_PRECISION), l, threading);
-
+  return update_lejas_PRECISION( &( l->p_PRECISION ), l, threading );
 }
 
 
@@ -303,15 +280,14 @@ int re_construct_lejas_PRECISION( level_struct *l, struct Thread *threading ) {
  * @param l level
  * @param threading thread information
  */
-void apply_polyprec_PRECISION( vector_PRECISION phi, vector_PRECISION Dphi, vector_PRECISION eta,
-                               int res, level_struct *l, struct Thread *threading )
-{
+void apply_polyprec_PRECISION( vector_PRECISION phi, vector_PRECISION Dphi, vector_PRECISION eta, int res,
+                               level_struct *l, struct Thread *threading ) {
 
   //printf0("APPLYING POLYNOMIAL\n");
 
   int i, start, end;
 
-  compute_core_start_end(l->p_PRECISION.v_start, l->p_PRECISION.v_end, &start, &end, l, threading);
+  compute_core_start_end( l->p_PRECISION.v_start, l->p_PRECISION.v_end, &start, &end, l, threading );
 
   int d_poly = l->p_PRECISION.polyprec_PRECISION.d_poly;
   vector_PRECISION accum_prod = l->p_PRECISION.polyprec_PRECISION.accum_prod;
@@ -320,34 +296,33 @@ void apply_polyprec_PRECISION( vector_PRECISION phi, vector_PRECISION Dphi, vect
   vector_PRECISION lejas = l->p_PRECISION.polyprec_PRECISION.lejas;
 
   vector_PRECISION_copy( product, eta, start, end, l );
-  vector_PRECISION_define(accum_prod, 0.0, start, end, l);
-  vector_PRECISION_saxpy(accum_prod, accum_prod, product, 1./lejas[0], start, end, l);
+  vector_PRECISION_define( accum_prod, 0.0, start, end, l );
+  vector_PRECISION_saxpy( accum_prod, accum_prod, product, 1. / lejas[0], start, end, l );
 
-  for (i = 1; i < d_poly; i++)
-  {
+  for ( i = 1; i < d_poly; i++ ) {
 #ifdef PERS_COMMS
     g.pers_comms_id2 = l->p_PRECISION.restart_length + g.pers_comms_nrZxs;
     g.use_pers_comms1 = 1;
 #endif
 
-    SYNC_MASTER_TO_ALL(threading)
-    SYNC_CORES(threading)
+    SYNC_MASTER_TO_ALL( threading )
+    SYNC_CORES( threading )
 
-    apply_operator_PRECISION(temp, product, &l->p_PRECISION, l, threading);
+    apply_operator_PRECISION( temp, product, &l->p_PRECISION, l, threading );
 
 #ifdef PERS_COMMS
     g.pers_comms_id2 = -1;
     g.use_pers_comms1 = 0;
 #endif
 
-    vector_PRECISION_saxpy(product, product, temp, -1./lejas[i-1], start, end, l);
-    vector_PRECISION_saxpy(accum_prod, accum_prod, product, 1./lejas[i], start, end, l);
+    vector_PRECISION_saxpy( product, product, temp, -1. / lejas[i - 1], start, end, l );
+    vector_PRECISION_saxpy( accum_prod, accum_prod, product, 1. / lejas[i], start, end, l );
   }
 
   vector_PRECISION_copy( phi, accum_prod, start, end, l );
 
-  SYNC_MASTER_TO_ALL(threading)
-  SYNC_CORES(threading)
+  SYNC_MASTER_TO_ALL( threading )
+  SYNC_CORES( threading )
 }
 
 #endif

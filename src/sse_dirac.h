@@ -33,45 +33,49 @@
 
 void prp_double( complex_double *prn[4], complex_double *phi, int start, int end );
 void prp_float( complex_float *prn[4], complex_float *phi, int start, int end );
-void prn_su3_double( complex_double *prp[4], complex_double *phi, operator_double_struct *op, int *neighbor, int start, int end );
-void prn_su3_float( complex_float *prp[4], complex_float *phi, operator_float_struct *op, int *neighbor, int start, int end );
+void prn_su3_double( complex_double *prp[4], complex_double *phi, operator_double_struct *op, int *neighbor, int start,
+                     int end );
+void prn_su3_float( complex_float *prp[4], complex_float *phi, operator_float_struct *op, int *neighbor, int start,
+                    int end );
 void pbn_double( complex_double *eta, complex_double *prp[4], int start, int end );
 void pbn_float( complex_float *eta, complex_float *prp[4], int start, int end );
-void su3_pbp_double( complex_double* eta, complex_double *prn[4], operator_double_struct *op, int *neighbor, int start, int end );
-void su3_pbp_float( complex_float* eta, complex_float *prn[4], operator_float_struct *op, int *neighbor, int start, int end );
+void su3_pbp_double( complex_double *eta, complex_double *prn[4], operator_double_struct *op, int *neighbor, int start,
+                     int end );
+void su3_pbp_float( complex_float *eta, complex_float *prn[4], operator_float_struct *op, int *neighbor, int start,
+                    int end );
 
-void block_oddeven_plus_coupling_double( double *eta, double *D, double *phi, int mu,
-                                         int start, int end, int *ind, int *neighbor );
-void block_oddeven_plus_coupling_float( float *eta, float *D, float *phi, int mu,
-                                        int start, int end, int *ind, int *neighbor );
-void block_oddeven_minus_coupling_double( double *eta, double *D, double *phi, int mu,
-                                          int start, int end, int *ind, int *neighbor );
-void block_oddeven_minus_coupling_float( float *eta, float *D, float *phi, int mu,
-                                         int start, int end, int *ind, int *neighbor );
-void block_oddeven_nplus_coupling_double( double *eta, double *D, double *phi, int mu,
-                                         int start, int end, int *ind, int *neighbor );
-void block_oddeven_nplus_coupling_float( float *eta, float *D, float *phi, int mu,
-                                        int start, int end, int *ind, int *neighbor );
-void block_oddeven_nminus_coupling_double( double *eta, double *D, double *phi, int mu,
-                                          int start, int end, int *ind, int *neighbor );
-void block_oddeven_nminus_coupling_float( float *eta, float *D, float *phi, int mu,
-                                         int start, int end, int *ind, int *neighbor );
-void boundary_minus_coupling_double( double *eta, double *D, double *phi, int mu,
-                                              int start, int end, int *ind, int *neighbor );
-void boundary_minus_coupling_float( float *eta, float *D, float *phi, int mu,
-                                             int start, int end, int *ind, int *neighbor );
-void boundary_plus_coupling_double( double *eta, double *D, double *phi, int mu,
-                                             int start, int end, int *ind, int *neighbor );
-void boundary_plus_coupling_float( float *eta, float *D, float *phi, int mu,
-                                            int start, int end, int *ind, int *neighbor );
-void boundary_nminus_coupling_double( double *eta, double *D, double *phi, int mu,
-                                              int start, int end, int *ind, int *neighbor );
-void boundary_nminus_coupling_float( float *eta, float *D, float *phi, int mu,
-                                             int start, int end, int *ind, int *neighbor );
-void boundary_nplus_coupling_double( double *eta, double *D, double *phi, int mu,
-                                             int start, int end, int *ind, int *neighbor );
-void boundary_nplus_coupling_float( float *eta, float *D, float *phi, int mu,
-                                            int start, int end, int *ind, int *neighbor );
+void block_oddeven_plus_coupling_double( double *eta, double *D, double *phi, int mu, int start, int end, int *ind,
+                                         int *neighbor );
+void block_oddeven_plus_coupling_float( float *eta, float *D, float *phi, int mu, int start, int end, int *ind,
+                                        int *neighbor );
+void block_oddeven_minus_coupling_double( double *eta, double *D, double *phi, int mu, int start, int end, int *ind,
+                                          int *neighbor );
+void block_oddeven_minus_coupling_float( float *eta, float *D, float *phi, int mu, int start, int end, int *ind,
+                                         int *neighbor );
+void block_oddeven_nplus_coupling_double( double *eta, double *D, double *phi, int mu, int start, int end, int *ind,
+                                          int *neighbor );
+void block_oddeven_nplus_coupling_float( float *eta, float *D, float *phi, int mu, int start, int end, int *ind,
+                                         int *neighbor );
+void block_oddeven_nminus_coupling_double( double *eta, double *D, double *phi, int mu, int start, int end, int *ind,
+                                           int *neighbor );
+void block_oddeven_nminus_coupling_float( float *eta, float *D, float *phi, int mu, int start, int end, int *ind,
+                                          int *neighbor );
+void boundary_minus_coupling_double( double *eta, double *D, double *phi, int mu, int start, int end, int *ind,
+                                     int *neighbor );
+void boundary_minus_coupling_float( float *eta, float *D, float *phi, int mu, int start, int end, int *ind,
+                                    int *neighbor );
+void boundary_plus_coupling_double( double *eta, double *D, double *phi, int mu, int start, int end, int *ind,
+                                    int *neighbor );
+void boundary_plus_coupling_float( float *eta, float *D, float *phi, int mu, int start, int end, int *ind,
+                                   int *neighbor );
+void boundary_nminus_coupling_double( double *eta, double *D, double *phi, int mu, int start, int end, int *ind,
+                                      int *neighbor );
+void boundary_nminus_coupling_float( float *eta, float *D, float *phi, int mu, int start, int end, int *ind,
+                                     int *neighbor );
+void boundary_nplus_coupling_double( double *eta, double *D, double *phi, int mu, int start, int end, int *ind,
+                                     int *neighbor );
+void boundary_nplus_coupling_float( float *eta, float *D, float *phi, int mu, int start, int end, int *ind,
+                                    int *neighbor );
 
 void sse_set_clover_double( double *out, complex_double *in );
 void sse_set_clover_float( float *out, complex_double *in );
@@ -89,7 +93,8 @@ void sse_site_clover_invert_float( float *clover_in, float *clover_out );
  * @param D 3x3 link (the same for all the vectors)
  * @param phi input vectors
  */
-static inline void sse_mvm_double_simd_length( const complex_double *eta, const complex_double *D, const complex_double *phi ) {}
+static inline void sse_mvm_double_simd_length( const complex_double *eta, const complex_double *D,
+                                               const complex_double *phi ) {}
 
 /**
  * SSE: eta = D phi for SIMD-length vectors (the same link for all).
@@ -98,8 +103,8 @@ static inline void sse_mvm_double_simd_length( const complex_double *eta, const 
  * @param D 3x3 link (the same for all the vectors)
  * @param phi input vectors
  */
-static inline void sse_mvm_float_simd_length(
-    const complex_float *eta, const complex_float *D, const complex_float *phi ) {
+static inline void sse_mvm_float_simd_length( const complex_float *eta, const complex_float *D,
+                                              const complex_float *phi ) {
 #ifdef SSE
   __m128 gauge_re;
   __m128 gauge_im;
@@ -111,26 +116,26 @@ static inline void sse_mvm_float_simd_length(
   int elements = SIMD_LENGTH_float;
 
   // j runs over all right-hand sides, using vectorization
-  for(int i=0; i<3; i++) {
-    in_re[i] = _mm_load_ps((float *)(phi+i*elements));
-    in_im[i] = _mm_load_ps((float *)(phi+i*elements)+elements);
+  for ( int i = 0; i < 3; i++ ) {
+    in_re[i] = _mm_load_ps( (float *)( phi + i * elements ) );
+    in_im[i] = _mm_load_ps( (float *)( phi + i * elements ) + elements );
   }
 
-  for(int i=0; i<3; i++) {
-    gauge_re = _mm_set1_ps(creal(D[0+3*i]));
-    gauge_im = _mm_set1_ps(cimag(D[0+3*i]));
-    cmul(gauge_re, gauge_im, in_re[0], in_im[0], out_re+i, out_im+i);
-    gauge_re = _mm_set1_ps(creal(D[1+3*i]));
-    gauge_im = _mm_set1_ps(cimag(D[1+3*i]));
-    cfmadd(gauge_re, gauge_im, in_re[1], in_im[1], out_re+i, out_im+i);
-    gauge_re = _mm_set1_ps(creal(D[2+3*i]));
-    gauge_im = _mm_set1_ps(cimag(D[2+3*i]));
-    cfmadd(gauge_re, gauge_im, in_re[2], in_im[2], out_re+i, out_im+i);
+  for ( int i = 0; i < 3; i++ ) {
+    gauge_re = _mm_set1_ps( creal( D[0 + 3 * i] ) );
+    gauge_im = _mm_set1_ps( cimag( D[0 + 3 * i] ) );
+    cmul( gauge_re, gauge_im, in_re[0], in_im[0], out_re + i, out_im + i );
+    gauge_re = _mm_set1_ps( creal( D[1 + 3 * i] ) );
+    gauge_im = _mm_set1_ps( cimag( D[1 + 3 * i] ) );
+    cfmadd( gauge_re, gauge_im, in_re[1], in_im[1], out_re + i, out_im + i );
+    gauge_re = _mm_set1_ps( creal( D[2 + 3 * i] ) );
+    gauge_im = _mm_set1_ps( cimag( D[2 + 3 * i] ) );
+    cfmadd( gauge_re, gauge_im, in_re[2], in_im[2], out_re + i, out_im + i );
   }
 
-  for(int i=0; i<3; i++) {
-    _mm_store_ps((float *)(eta+i*elements),          out_re[i]);
-    _mm_store_ps((float *)(eta+i*elements)+elements, out_im[i]);
+  for ( int i = 0; i < 3; i++ ) {
+    _mm_store_ps( (float *)( eta + i * elements ), out_re[i] );
+    _mm_store_ps( (float *)( eta + i * elements ) + elements, out_im[i] );
   }
 #endif
 }
@@ -144,8 +149,8 @@ static inline void sse_mvm_float_simd_length(
  * @param phi input vectors
  * @param elements number of vectors (multiple of the SIMD length)
  */
-static inline void sse_mvm_double( const complex_double *eta, const complex_double *D,
-                                   const complex_double *phi, int elements ) {}
+static inline void sse_mvm_double( const complex_double *eta, const complex_double *D, const complex_double *phi,
+                                   int elements ) {}
 /**
  * SSE: eta = D phi for several vectors (spinors vectorized, the same link for all, use for multiple
  * right-hand sides).
@@ -155,8 +160,8 @@ static inline void sse_mvm_double( const complex_double *eta, const complex_doub
  * @param phi input vectors
  * @param elements number of vectors (multiple of the SIMD length)
  */
-static inline void sse_mvm_float( const complex_float *eta, const complex_float *D,
-                                  const complex_float *phi, int elements ) {
+static inline void sse_mvm_float( const complex_float *eta, const complex_float *D, const complex_float *phi,
+                                  int elements ) {
 #ifdef SSE
   __m128 gauge_re;
   __m128 gauge_im;
@@ -166,27 +171,27 @@ static inline void sse_mvm_float( const complex_float *eta, const complex_float 
   __m128 out_im[3];
 
   // j runs over all right-hand sides, using vectorization
-  for(int j=0; j<elements; j+=SIMD_LENGTH_float) {
-    for(int i=0; i<3; i++) {
-      in_re[i] = _mm_load_ps((float *)(phi+i*elements)+j);
-      in_im[i] = _mm_load_ps((float *)(phi+i*elements)+j+elements);
+  for ( int j = 0; j < elements; j += SIMD_LENGTH_float ) {
+    for ( int i = 0; i < 3; i++ ) {
+      in_re[i] = _mm_load_ps( (float *)( phi + i * elements ) + j );
+      in_im[i] = _mm_load_ps( (float *)( phi + i * elements ) + j + elements );
     }
 
-    for(int i=0; i<3; i++) {
-      gauge_re = _mm_set1_ps(creal(D[0+3*i]));
-      gauge_im = _mm_set1_ps(cimag(D[0+3*i]));
-      cmul(gauge_re, gauge_im, in_re[0], in_im[0], out_re+i, out_im+i);
-      gauge_re = _mm_set1_ps(creal(D[1+3*i]));
-      gauge_im = _mm_set1_ps(cimag(D[1+3*i]));
-      cfmadd(gauge_re, gauge_im, in_re[1], in_im[1], out_re+i, out_im+i);
-      gauge_re = _mm_set1_ps(creal(D[2+3*i]));
-      gauge_im = _mm_set1_ps(cimag(D[2+3*i]));
-      cfmadd(gauge_re, gauge_im, in_re[2], in_im[2], out_re+i, out_im+i);
+    for ( int i = 0; i < 3; i++ ) {
+      gauge_re = _mm_set1_ps( creal( D[0 + 3 * i] ) );
+      gauge_im = _mm_set1_ps( cimag( D[0 + 3 * i] ) );
+      cmul( gauge_re, gauge_im, in_re[0], in_im[0], out_re + i, out_im + i );
+      gauge_re = _mm_set1_ps( creal( D[1 + 3 * i] ) );
+      gauge_im = _mm_set1_ps( cimag( D[1 + 3 * i] ) );
+      cfmadd( gauge_re, gauge_im, in_re[1], in_im[1], out_re + i, out_im + i );
+      gauge_re = _mm_set1_ps( creal( D[2 + 3 * i] ) );
+      gauge_im = _mm_set1_ps( cimag( D[2 + 3 * i] ) );
+      cfmadd( gauge_re, gauge_im, in_re[2], in_im[2], out_re + i, out_im + i );
     }
 
-    for(int i=0; i<3; i++) {
-      _mm_store_ps((float *)(eta+i*elements)+j,          out_re[i]);
-      _mm_store_ps((float *)(eta+i*elements)+j+elements, out_im[i]);
+    for ( int i = 0; i < 3; i++ ) {
+      _mm_store_ps( (float *)( eta + i * elements ) + j, out_re[i] );
+      _mm_store_ps( (float *)( eta + i * elements ) + j + elements, out_im[i] );
     }
   }
 #endif
@@ -201,8 +206,8 @@ static inline void sse_mvm_float( const complex_float *eta, const complex_float 
  * @param phi input vectors
  * @param elements number of vectors (multiple of the SIMD length)
  */
-static inline void sse_mvmh_double( const complex_double *eta, const complex_double *D,
-                                    const complex_double *phi, int elements ) {}
+static inline void sse_mvmh_double( const complex_double *eta, const complex_double *D, const complex_double *phi,
+                                    int elements ) {}
 /**
  * SSE: eta = D^dagger phi for several vectors (spinors vectorized, the same link for all).
  *
@@ -211,8 +216,8 @@ static inline void sse_mvmh_double( const complex_double *eta, const complex_dou
  * @param phi input vectors
  * @param elements number of vectors (multiple of the SIMD length)
  */
-static inline void sse_mvmh_float( const complex_float *eta, const complex_float *D,
-                                   const complex_float *phi, int elements ) {
+static inline void sse_mvmh_float( const complex_float *eta, const complex_float *D, const complex_float *phi,
+                                   int elements ) {
 #ifdef SSE
   __m128 gauge_re;
   __m128 gauge_im;
@@ -223,27 +228,27 @@ static inline void sse_mvmh_float( const complex_float *eta, const complex_float
 
 
   // j runs over all right-hand sides, using vectorization
-  for(int j=0; j<elements; j+=SIMD_LENGTH_float) {
-    for(int i=0; i<3; i++) {
-      in_re[i] = _mm_load_ps((float *)(phi+i*elements)+j);
-      in_im[i] = _mm_load_ps((float *)(phi+i*elements)+j+elements);
+  for ( int j = 0; j < elements; j += SIMD_LENGTH_float ) {
+    for ( int i = 0; i < 3; i++ ) {
+      in_re[i] = _mm_load_ps( (float *)( phi + i * elements ) + j );
+      in_im[i] = _mm_load_ps( (float *)( phi + i * elements ) + j + elements );
     }
 
-    for(int i=0; i<3; i++) {
-      gauge_re = _mm_set1_ps(creal(D[0+i]));
-      gauge_im = _mm_set1_ps(cimag(D[0+i]));
-      cmul_conj(gauge_re, gauge_im, in_re[0], in_im[0], out_re+i, out_im+i);
-      gauge_re = _mm_set1_ps(creal(D[3+i]));
-      gauge_im = _mm_set1_ps(cimag(D[3+i]));
-      cfmadd_conj(gauge_re, gauge_im, in_re[1], in_im[1], out_re+i, out_im+i);
-      gauge_re = _mm_set1_ps(creal(D[6+i]));
-      gauge_im = _mm_set1_ps(cimag(D[6+i]));
-      cfmadd_conj(gauge_re, gauge_im, in_re[2], in_im[2], out_re+i, out_im+i);
+    for ( int i = 0; i < 3; i++ ) {
+      gauge_re = _mm_set1_ps( creal( D[0 + i] ) );
+      gauge_im = _mm_set1_ps( cimag( D[0 + i] ) );
+      cmul_conj( gauge_re, gauge_im, in_re[0], in_im[0], out_re + i, out_im + i );
+      gauge_re = _mm_set1_ps( creal( D[3 + i] ) );
+      gauge_im = _mm_set1_ps( cimag( D[3 + i] ) );
+      cfmadd_conj( gauge_re, gauge_im, in_re[1], in_im[1], out_re + i, out_im + i );
+      gauge_re = _mm_set1_ps( creal( D[6 + i] ) );
+      gauge_im = _mm_set1_ps( cimag( D[6 + i] ) );
+      cfmadd_conj( gauge_re, gauge_im, in_re[2], in_im[2], out_re + i, out_im + i );
     }
 
-    for(int i=0; i<3; i++) {
-      _mm_store_ps((float *)(eta+i*elements)+j,          out_re[i]);
-      _mm_store_ps((float *)(eta+i*elements)+j+elements, out_im[i]);
+    for ( int i = 0; i < 3; i++ ) {
+      _mm_store_ps( (float *)( eta + i * elements ) + j, out_re[i] );
+      _mm_store_ps( (float *)( eta + i * elements ) + j + elements, out_im[i] );
     }
   }
 #endif
@@ -260,7 +265,8 @@ static inline void sse_mvmh_float( const complex_float *eta, const complex_float
  * @param mu direction (0..3)
  * @param sign sign of the term (+1 or -1)
  */
-static inline void sse_twospin_double( complex_double *out_spin0and1, complex_double *out_spin2and3, const complex_double *in, int elements, int mu, double sign ) {}
+static inline void sse_twospin_double( complex_double *out_spin0and1, complex_double *out_spin2and3,
+                                       const complex_double *in, int elements, int mu, double sign ) {}
 /**
  * SSE: spinwise out -= (1 - sign gamma_mu) in for several vectors (mu is according to the enum for T, Z,
  * Y, X defined in clifford.h).
@@ -272,7 +278,8 @@ static inline void sse_twospin_double( complex_double *out_spin0and1, complex_do
  * @param mu direction (0..3)
  * @param sign sign of the term (+1 or -1)
  */
-static inline void sse_twospin_float( complex_float *out_spin0and1, complex_float *out_spin2and3, const complex_float *in, int elements, int mu, double sign ) {
+static inline void sse_twospin_float( complex_float *out_spin0and1, complex_float *out_spin2and3,
+                                      const complex_float *in, int elements, int mu, double sign ) {
 
 #ifdef SSE
   __m128 scale_re;
@@ -282,41 +289,40 @@ static inline void sse_twospin_float( complex_float *out_spin0and1, complex_floa
   // components 6-11 are subtracted from out_spin2_and3
 
   // 6 complex components = 12
-  for(int i=0; i<12*elements; i+=SIMD_LENGTH_float) {
-    __m128 tmp = _mm_load_ps((float *)in            + i);
-    __m128 out = _mm_load_ps((float *)out_spin0and1 + i);
+  for ( int i = 0; i < 12 * elements; i += SIMD_LENGTH_float ) {
+    __m128 tmp = _mm_load_ps( (float *)in + i );
+    __m128 out = _mm_load_ps( (float *)out_spin0and1 + i );
 
-    out = _mm_sub_ps(out, tmp);
+    out = _mm_sub_ps( out, tmp );
 
-    _mm_store_ps((float *)out_spin0and1 + i, out);
+    _mm_store_ps( (float *)out_spin0and1 + i, out );
   }
-  for(int i=12*elements; i<24*elements; i+=SIMD_LENGTH_float) {
-    __m128 tmp = _mm_load_ps((float *)in            + i);
-    __m128 out = _mm_load_ps((float *)out_spin2and3 + i);
+  for ( int i = 12 * elements; i < 24 * elements; i += SIMD_LENGTH_float ) {
+    __m128 tmp = _mm_load_ps( (float *)in + i );
+    __m128 out = _mm_load_ps( (float *)out_spin2and3 + i );
 
-    out = _mm_sub_ps(out, tmp);
+    out = _mm_sub_ps( out, tmp );
 
-    _mm_store_ps((float *)out_spin2and3 + i, out);
+    _mm_store_ps( (float *)out_spin2and3 + i, out );
   }
 
   out = out_spin2and3;
-  for(int spin=0; spin<4; spin++) {
-    if(spin == 2)
-      out = out_spin0and1;
-    scale_re = _mm_set1_ps(sign*creal(gamma_val[mu][spin]));
-    scale_im = _mm_set1_ps(sign*cimag(gamma_val[mu][spin]));
+  for ( int spin = 0; spin < 4; spin++ ) {
+    if ( spin == 2 ) out = out_spin0and1;
+    scale_re = _mm_set1_ps( sign * creal( gamma_val[mu][spin] ) );
+    scale_im = _mm_set1_ps( sign * cimag( gamma_val[mu][spin] ) );
     // factors of 2 are for complex
-    for(int j=0; j<3; j++) {
-      for(int i=0; i<elements; i+=SIMD_LENGTH_float) {
-        __m128 in_re  = _mm_load_ps((float *)in  + i + (2*(3*gamma_co[mu][spin]+j)+0)*elements);
-        __m128 in_im  = _mm_load_ps((float *)in  + i + (2*(3*gamma_co[mu][spin]+j)+1)*elements);
-        __m128 out_re = _mm_load_ps((float *)out + i + (2*(3*spin+j)+0)*elements);
-        __m128 out_im = _mm_load_ps((float *)out + i + (2*(3*spin+j)+1)*elements);
+    for ( int j = 0; j < 3; j++ ) {
+      for ( int i = 0; i < elements; i += SIMD_LENGTH_float ) {
+        __m128 in_re = _mm_load_ps( (float *)in + i + ( 2 * ( 3 * gamma_co[mu][spin] + j ) + 0 ) * elements );
+        __m128 in_im = _mm_load_ps( (float *)in + i + ( 2 * ( 3 * gamma_co[mu][spin] + j ) + 1 ) * elements );
+        __m128 out_re = _mm_load_ps( (float *)out + i + ( 2 * ( 3 * spin + j ) + 0 ) * elements );
+        __m128 out_im = _mm_load_ps( (float *)out + i + ( 2 * ( 3 * spin + j ) + 1 ) * elements );
 
-        cfmadd(scale_re, scale_im, in_re, in_im, &out_re, &out_im);
+        cfmadd( scale_re, scale_im, in_re, in_im, &out_re, &out_im );
 
-        _mm_store_ps((float *)out + i + (2*(3*spin+j)+0)*elements, out_re);
-        _mm_store_ps((float *)out + i + (2*(3*spin+j)+1)*elements, out_im);
+        _mm_store_ps( (float *)out + i + ( 2 * ( 3 * spin + j ) + 0 ) * elements, out_re );
+        _mm_store_ps( (float *)out + i + ( 2 * ( 3 * spin + j ) + 1 ) * elements, out_im );
       }
     }
   }
@@ -332,7 +338,8 @@ static inline void sse_twospin_float( complex_float *out_spin0and1, complex_floa
  * @param in input vectors (one site)
  * @param mu direction (0..3)
  */
-static inline void sse_twospin2_p_double_simd_length( complex_double *out_spin0and1, complex_double *out_spin2and3, const complex_double *in, int mu ) {}
+static inline void sse_twospin2_p_double_simd_length( complex_double *out_spin0and1, complex_double *out_spin2and3,
+                                                      const complex_double *in, int mu ) {}
 /**
  * SSE: spinwise out = (1 - gamma_mu) in for SIMD-length vectors (mu is according to the enum for T, Z, Y, X
  * defined in clifford.h).
@@ -342,44 +349,44 @@ static inline void sse_twospin2_p_double_simd_length( complex_double *out_spin0a
  * @param in input vectors (one site)
  * @param mu direction (0..3)
  */
-static inline void sse_twospin2_p_float_simd_length( complex_float *out_spin0and1, complex_float *out_spin2and3, const complex_float *in, int mu ) {
+static inline void sse_twospin2_p_float_simd_length( complex_float *out_spin0and1, complex_float *out_spin2and3,
+                                                     const complex_float *in, int mu ) {
 #ifdef SSE
   __m128 scale_re;
   __m128 scale_im;
-//   __m128 out_re;
-//   __m128 out_im;
+  //   __m128 out_re;
+  //   __m128 out_im;
   complex_float *out;
   int elements = SIMD_LENGTH_float;
   // components 0-5  are subtracted from out_spin0_and1
   // components 6-11 are subtracted from out_spin2_and3
 
   // 6 complex components = 12
-  for(int i=0; i<12*elements; i+=SIMD_LENGTH_float) {
-    __m128 tmp = _mm_load_ps((float *)in + i);
-    _mm_store_ps((float *)out_spin0and1 + i, tmp);
+  for ( int i = 0; i < 12 * elements; i += SIMD_LENGTH_float ) {
+    __m128 tmp = _mm_load_ps( (float *)in + i );
+    _mm_store_ps( (float *)out_spin0and1 + i, tmp );
   }
-  for(int i=12*elements; i<24*elements; i+=SIMD_LENGTH_float) {
-    __m128 tmp = _mm_load_ps((float *)in + i);
-    _mm_store_ps((float *)out_spin2and3 + i, tmp);
+  for ( int i = 12 * elements; i < 24 * elements; i += SIMD_LENGTH_float ) {
+    __m128 tmp = _mm_load_ps( (float *)in + i );
+    _mm_store_ps( (float *)out_spin2and3 + i, tmp );
   }
 
   out = out_spin2and3;
-  for(int spin=0; spin<4; spin++) {
-    if(spin == 2)
-      out = out_spin0and1;
-    scale_re = _mm_set1_ps(-creal(gamma_val[mu][spin]));
-    scale_im = _mm_set1_ps(-cimag(gamma_val[mu][spin]));
+  for ( int spin = 0; spin < 4; spin++ ) {
+    if ( spin == 2 ) out = out_spin0and1;
+    scale_re = _mm_set1_ps( -creal( gamma_val[mu][spin] ) );
+    scale_im = _mm_set1_ps( -cimag( gamma_val[mu][spin] ) );
     // factors of 2 are for complex
-    for(int j=0; j<3; j++) {
-      __m128 in_re  = _mm_load_ps((float *)in   + (2*(3*gamma_co[mu][spin]+j)+0)*elements);
-      __m128 in_im  = _mm_load_ps((float *)in   + (2*(3*gamma_co[mu][spin]+j)+1)*elements);
-      __m128 out_re = _mm_load_ps((float *)out  + (2*(3*spin+j)+0)*elements);
-      __m128 out_im = _mm_load_ps((float *)out  + (2*(3*spin+j)+1)*elements);
+    for ( int j = 0; j < 3; j++ ) {
+      __m128 in_re = _mm_load_ps( (float *)in + ( 2 * ( 3 * gamma_co[mu][spin] + j ) + 0 ) * elements );
+      __m128 in_im = _mm_load_ps( (float *)in + ( 2 * ( 3 * gamma_co[mu][spin] + j ) + 1 ) * elements );
+      __m128 out_re = _mm_load_ps( (float *)out + ( 2 * ( 3 * spin + j ) + 0 ) * elements );
+      __m128 out_im = _mm_load_ps( (float *)out + ( 2 * ( 3 * spin + j ) + 1 ) * elements );
 
-      cmul(scale_re, scale_im, in_re, in_im, &out_re, &out_im);
+      cmul( scale_re, scale_im, in_re, in_im, &out_re, &out_im );
 
-      _mm_store_ps((float *)out  + (2*(3*spin+j)+0)*elements, out_re);
-      _mm_store_ps((float *)out  + (2*(3*spin+j)+1)*elements, out_im);
+      _mm_store_ps( (float *)out + ( 2 * ( 3 * spin + j ) + 0 ) * elements, out_re );
+      _mm_store_ps( (float *)out + ( 2 * ( 3 * spin + j ) + 1 ) * elements, out_im );
     }
   }
 #endif
@@ -395,7 +402,8 @@ static inline void sse_twospin2_p_float_simd_length( complex_float *out_spin0and
  * @param elements number of vectors (multiple of the SIMD length)
  * @param mu direction (0..3)
  */
-static inline void sse_twospin2_p_double( complex_double *out_spin0and1, complex_double *out_spin2and3, const complex_double *in, int elements, int mu ) {}
+static inline void sse_twospin2_p_double( complex_double *out_spin0and1, complex_double *out_spin2and3,
+                                          const complex_double *in, int elements, int mu ) {}
 /**
  * SSE: spinwise out = (1 - gamma_mu) in for several vectors (mu is according to the enum for T, Z, Y, X
  * defined in clifford.h).
@@ -406,45 +414,45 @@ static inline void sse_twospin2_p_double( complex_double *out_spin0and1, complex
  * @param elements number of vectors (multiple of the SIMD length)
  * @param mu direction (0..3)
  */
-static inline void sse_twospin2_p_float( complex_float *out_spin0and1, complex_float *out_spin2and3, const complex_float *in, int elements, int mu ) {
+static inline void sse_twospin2_p_float( complex_float *out_spin0and1, complex_float *out_spin2and3,
+                                         const complex_float *in, int elements, int mu ) {
 
 #ifdef SSE
   __m128 scale_re;
   __m128 scale_im;
-//   __m128 out_re;
-//   __m128 out_im;
+  //   __m128 out_re;
+  //   __m128 out_im;
   complex_float *out;
   // components 0-5  are subtracted from out_spin0_and1
   // components 6-11 are subtracted from out_spin2_and3
 
   // 6 complex components = 12
-  for(int i=0; i<12*elements; i+=SIMD_LENGTH_float) {
-    __m128 tmp = _mm_load_ps((float *)in + i);
-    _mm_store_ps((float *)out_spin0and1 + i, tmp);
+  for ( int i = 0; i < 12 * elements; i += SIMD_LENGTH_float ) {
+    __m128 tmp = _mm_load_ps( (float *)in + i );
+    _mm_store_ps( (float *)out_spin0and1 + i, tmp );
   }
-  for(int i=12*elements; i<24*elements; i+=SIMD_LENGTH_float) {
-    __m128 tmp = _mm_load_ps((float *)in + i);
-    _mm_store_ps((float *)out_spin2and3 + i, tmp);
+  for ( int i = 12 * elements; i < 24 * elements; i += SIMD_LENGTH_float ) {
+    __m128 tmp = _mm_load_ps( (float *)in + i );
+    _mm_store_ps( (float *)out_spin2and3 + i, tmp );
   }
 
   out = out_spin2and3;
-  for(int spin=0; spin<4; spin++) {
-    if(spin == 2)
-      out = out_spin0and1;
-    scale_re = _mm_set1_ps(-creal(gamma_val[mu][spin]));
-    scale_im = _mm_set1_ps(-cimag(gamma_val[mu][spin]));
+  for ( int spin = 0; spin < 4; spin++ ) {
+    if ( spin == 2 ) out = out_spin0and1;
+    scale_re = _mm_set1_ps( -creal( gamma_val[mu][spin] ) );
+    scale_im = _mm_set1_ps( -cimag( gamma_val[mu][spin] ) );
     // factors of 2 are for complex
-    for(int j=0; j<3; j++) {
-      for(int i=0; i<elements; i+=SIMD_LENGTH_float) {
-        __m128 in_re  = _mm_load_ps((float *)in  + i + (2*(3*gamma_co[mu][spin]+j)+0)*elements);
-        __m128 in_im  = _mm_load_ps((float *)in  + i + (2*(3*gamma_co[mu][spin]+j)+1)*elements);
-        __m128 out_re = _mm_load_ps((float *)out + i + (2*(3*spin+j)+0)*elements);
-        __m128 out_im = _mm_load_ps((float *)out + i + (2*(3*spin+j)+1)*elements);
+    for ( int j = 0; j < 3; j++ ) {
+      for ( int i = 0; i < elements; i += SIMD_LENGTH_float ) {
+        __m128 in_re = _mm_load_ps( (float *)in + i + ( 2 * ( 3 * gamma_co[mu][spin] + j ) + 0 ) * elements );
+        __m128 in_im = _mm_load_ps( (float *)in + i + ( 2 * ( 3 * gamma_co[mu][spin] + j ) + 1 ) * elements );
+        __m128 out_re = _mm_load_ps( (float *)out + i + ( 2 * ( 3 * spin + j ) + 0 ) * elements );
+        __m128 out_im = _mm_load_ps( (float *)out + i + ( 2 * ( 3 * spin + j ) + 1 ) * elements );
 
-        cmul(scale_re, scale_im, in_re, in_im, &out_re, &out_im);
+        cmul( scale_re, scale_im, in_re, in_im, &out_re, &out_im );
 
-        _mm_store_ps((float *)out + i + (2*(3*spin+j)+0)*elements, out_re);
-        _mm_store_ps((float *)out + i + (2*(3*spin+j)+1)*elements, out_im);
+        _mm_store_ps( (float *)out + i + ( 2 * ( 3 * spin + j ) + 0 ) * elements, out_re );
+        _mm_store_ps( (float *)out + i + ( 2 * ( 3 * spin + j ) + 1 ) * elements, out_im );
       }
     }
   }
@@ -461,7 +469,8 @@ static inline void sse_twospin2_p_float( complex_float *out_spin0and1, complex_f
  * @param shift diagonal shift (used if csw = 0)
  * @param elements number of vectors (multiple of the SIMD length)
  */
-static inline void sse_spin0and1_site_clover_double( const complex_double *eta, const complex_double *phi, const config_double clover, double shift, int elements ) {}
+static inline void sse_spin0and1_site_clover_double( const complex_double *eta, const complex_double *phi,
+                                                     const config_double clover, double shift, int elements ) {}
 
 /**
  * SSE: eta = the spin 0, 1 diagonal block of the clover term of one site applied to several vectors (offsets
@@ -473,48 +482,50 @@ static inline void sse_spin0and1_site_clover_double( const complex_double *eta, 
  * @param shift diagonal shift (used if csw = 0)
  * @param elements number of vectors (multiple of the SIMD length)
  */
-static inline void sse_spin0and1_site_clover_float( const complex_float *eta, const complex_float *phi, const config_float clover, double shift, int elements ) {
+static inline void sse_spin0and1_site_clover_float( const complex_float *eta, const complex_float *phi,
+                                                    const config_float clover, double shift, int elements ) {
 #ifdef SSE
   // offset computations 2*index+0/1 are for real and imaginary parts
 
   // diagonal
   if ( g.csw == 0.0 ) {
-    for(int i=0; i<elements; i+=SIMD_LENGTH_float) {
-      for(int j=0; j<6; j++) {
-        __m128 factor = _mm_set1_ps((float)shift);
-        __m128 in_re  = _mm_load_ps((float *)phi + i + (2*j+0)*elements);
-        __m128 in_im  = _mm_load_ps((float *)phi + i + (2*j+1)*elements);
+    for ( int i = 0; i < elements; i += SIMD_LENGTH_float ) {
+      for ( int j = 0; j < 6; j++ ) {
+        __m128 factor = _mm_set1_ps( (float)shift );
+        __m128 in_re = _mm_load_ps( (float *)phi + i + ( 2 * j + 0 ) * elements );
+        __m128 in_im = _mm_load_ps( (float *)phi + i + ( 2 * j + 1 ) * elements );
 
         in_re = _mm_mul_ps( factor, in_re );
         in_im = _mm_mul_ps( factor, in_im );
 
-        _mm_store_ps((float *)eta + i + (2*j+0)*elements, in_re);
-        _mm_store_ps((float *)eta + i + (2*j+1)*elements, in_im);
+        _mm_store_ps( (float *)eta + i + ( 2 * j + 0 ) * elements, in_re );
+        _mm_store_ps( (float *)eta + i + ( 2 * j + 1 ) * elements, in_im );
       }
       __m128 zero = _mm_setzero_ps();
-      for(int j=6; j<12; j++) {
-        _mm_store_ps((float *)eta + i + (2*j+0)*elements, zero);
-        _mm_store_ps((float *)eta + i + (2*j+1)*elements, zero);
+      for ( int j = 6; j < 12; j++ ) {
+        _mm_store_ps( (float *)eta + i + ( 2 * j + 0 ) * elements, zero );
+        _mm_store_ps( (float *)eta + i + ( 2 * j + 1 ) * elements, zero );
       }
     }
   } else {
-    for(int i=0; i<elements; i+=SIMD_LENGTH_float) {
-      for(int j=0; j<6; j++) {
-        __m128 clover_re = _mm_set1_ps(creal(clover[j]));
-        __m128 clover_im = _mm_set1_ps(cimag(clover[j]));
-        __m128 in_re  = _mm_load_ps((float *)phi + i + (2*j+0)*elements);
-        __m128 in_im  = _mm_load_ps((float *)phi + i + (2*j+1)*elements);
-        __m128 out_re; __m128 out_im;
-        
-        cmul(clover_re, clover_im, in_re, in_im, &out_re, &out_im);
+    for ( int i = 0; i < elements; i += SIMD_LENGTH_float ) {
+      for ( int j = 0; j < 6; j++ ) {
+        __m128 clover_re = _mm_set1_ps( creal( clover[j] ) );
+        __m128 clover_im = _mm_set1_ps( cimag( clover[j] ) );
+        __m128 in_re = _mm_load_ps( (float *)phi + i + ( 2 * j + 0 ) * elements );
+        __m128 in_im = _mm_load_ps( (float *)phi + i + ( 2 * j + 1 ) * elements );
+        __m128 out_re;
+        __m128 out_im;
 
-        _mm_store_ps((float *)eta + i + (2*j+0)*elements, out_re);
-        _mm_store_ps((float *)eta + i + (2*j+1)*elements, out_im);
+        cmul( clover_re, clover_im, in_re, in_im, &out_re, &out_im );
+
+        _mm_store_ps( (float *)eta + i + ( 2 * j + 0 ) * elements, out_re );
+        _mm_store_ps( (float *)eta + i + ( 2 * j + 1 ) * elements, out_im );
       }
       __m128 zero = _mm_setzero_ps();
-      for(int j=6; j<12; j++) {
-        _mm_store_ps((float *)eta + i + (2*j+0)*elements, zero);
-        _mm_store_ps((float *)eta + i + (2*j+1)*elements, zero);
+      for ( int j = 6; j < 12; j++ ) {
+        _mm_store_ps( (float *)eta + i + ( 2 * j + 0 ) * elements, zero );
+        _mm_store_ps( (float *)eta + i + ( 2 * j + 1 ) * elements, zero );
       }
     }
 
@@ -525,41 +536,41 @@ static inline void sse_spin0and1_site_clover_float( const complex_float *eta, co
     __m128 in_im;
     __m128 out_re;
     __m128 out_im;
-    for(int i=0; i<elements; i+=SIMD_LENGTH_float) {
+    for ( int i = 0; i < elements; i += SIMD_LENGTH_float ) {
 
       // io = index out, ii = index in, ic = index clover
       int ic = 12;
-      for(int io=0; io<5; io++) {
-        out_re = _mm_load_ps((float *)eta + i + (2*io+0)*elements);
-        out_im = _mm_load_ps((float *)eta + i + (2*io+1)*elements);
-        for(int ii=io+1; ii<=5; ii++) {
-          clover_re = _mm_set1_ps(creal(clover[ic]));
-          clover_im = _mm_set1_ps(cimag(clover[ic]));
+      for ( int io = 0; io < 5; io++ ) {
+        out_re = _mm_load_ps( (float *)eta + i + ( 2 * io + 0 ) * elements );
+        out_im = _mm_load_ps( (float *)eta + i + ( 2 * io + 1 ) * elements );
+        for ( int ii = io + 1; ii <= 5; ii++ ) {
+          clover_re = _mm_set1_ps( creal( clover[ic] ) );
+          clover_im = _mm_set1_ps( cimag( clover[ic] ) );
           ic++;
-          in_re  = _mm_load_ps((float *)phi + i + (2*ii+0)*elements);
-          in_im  = _mm_load_ps((float *)phi + i + (2*ii+1)*elements);
+          in_re = _mm_load_ps( (float *)phi + i + ( 2 * ii + 0 ) * elements );
+          in_im = _mm_load_ps( (float *)phi + i + ( 2 * ii + 1 ) * elements );
 
-          cfmadd(clover_re, clover_im, in_re, in_im, &out_re, &out_im);
+          cfmadd( clover_re, clover_im, in_re, in_im, &out_re, &out_im );
         }
-        _mm_store_ps((float *)eta + i + (2*io+0)*elements, out_re);
-        _mm_store_ps((float *)eta + i + (2*io+1)*elements, out_im);
+        _mm_store_ps( (float *)eta + i + ( 2 * io + 0 ) * elements, out_re );
+        _mm_store_ps( (float *)eta + i + ( 2 * io + 1 ) * elements, out_im );
       }
 
       ic = 12;
-      for(int ii=0; ii<5; ii++) {
-        in_re  = _mm_load_ps((float *)phi + i + (2*ii+0)*elements);
-        in_im  = _mm_load_ps((float *)phi + i + (2*ii+1)*elements);
-        for(int io=ii+1; io<=5; io++) {
-          clover_re = _mm_set1_ps(creal(clover[ic]));
-          clover_im = _mm_set1_ps(cimag(clover[ic]));
+      for ( int ii = 0; ii < 5; ii++ ) {
+        in_re = _mm_load_ps( (float *)phi + i + ( 2 * ii + 0 ) * elements );
+        in_im = _mm_load_ps( (float *)phi + i + ( 2 * ii + 1 ) * elements );
+        for ( int io = ii + 1; io <= 5; io++ ) {
+          clover_re = _mm_set1_ps( creal( clover[ic] ) );
+          clover_im = _mm_set1_ps( cimag( clover[ic] ) );
           ic++;
-          out_re = _mm_load_ps((float *)eta + i + (2*io+0)*elements);
-          out_im = _mm_load_ps((float *)eta + i + (2*io+1)*elements);
+          out_re = _mm_load_ps( (float *)eta + i + ( 2 * io + 0 ) * elements );
+          out_im = _mm_load_ps( (float *)eta + i + ( 2 * io + 1 ) * elements );
 
-          cfmadd_conj(clover_re, clover_im, in_re, in_im, &out_re, &out_im);
+          cfmadd_conj( clover_re, clover_im, in_re, in_im, &out_re, &out_im );
 
-          _mm_store_ps((float *)eta + i + (2*io+0)*elements, out_re);
-          _mm_store_ps((float *)eta + i + (2*io+1)*elements, out_im);
+          _mm_store_ps( (float *)eta + i + ( 2 * io + 0 ) * elements, out_re );
+          _mm_store_ps( (float *)eta + i + ( 2 * io + 1 ) * elements, out_im );
         }
       }
     }
@@ -577,7 +588,8 @@ static inline void sse_spin0and1_site_clover_float( const complex_float *eta, co
  * @param shift diagonal shift (used if csw = 0)
  * @param elements number of vectors (multiple of the SIMD length)
  */
-static inline void sse_spin2and3_site_clover_double( const complex_double *eta, const complex_double *phi, const config_double clover, double shift, int elements ) {}
+static inline void sse_spin2and3_site_clover_double( const complex_double *eta, const complex_double *phi,
+                                                     const config_double clover, double shift, int elements ) {}
 
 /**
  * SSE: eta = the spin 2, 3 diagonal block of the clover term of one site applied to several vectors.
@@ -588,51 +600,52 @@ static inline void sse_spin2and3_site_clover_double( const complex_double *eta, 
  * @param shift diagonal shift (used if csw = 0)
  * @param elements number of vectors (multiple of the SIMD length)
  */
-static inline void sse_spin2and3_site_clover_float( const complex_float *eta, const complex_float *phi, const config_float clover, double shift, int elements ) {
+static inline void sse_spin2and3_site_clover_float( const complex_float *eta, const complex_float *phi,
+                                                    const config_float clover, double shift, int elements ) {
 #ifdef SSE
   // offset computations 2*index+0/1 are for real and imaginary parts
 
   // diagonal
   if ( g.csw == 0.0 ) {
-    for(int i=0; i<elements; i+=SIMD_LENGTH_float) {
+    for ( int i = 0; i < elements; i += SIMD_LENGTH_float ) {
       __m128 zero = _mm_setzero_ps();
-      for(int j=0; j<6; j++) {
-        _mm_store_ps((float *)eta + i + (2*j+0)*elements, zero);
-        _mm_store_ps((float *)eta + i + (2*j+1)*elements, zero);
+      for ( int j = 0; j < 6; j++ ) {
+        _mm_store_ps( (float *)eta + i + ( 2 * j + 0 ) * elements, zero );
+        _mm_store_ps( (float *)eta + i + ( 2 * j + 1 ) * elements, zero );
       }
-      for(int j=6; j<12; j++) {
-        __m128 factor = _mm_set1_ps((float)shift);
-        __m128 in_re  = _mm_load_ps((float *)phi + i + (2*j+0)*elements);
-        __m128 in_im  = _mm_load_ps((float *)phi + i + (2*j+1)*elements);
+      for ( int j = 6; j < 12; j++ ) {
+        __m128 factor = _mm_set1_ps( (float)shift );
+        __m128 in_re = _mm_load_ps( (float *)phi + i + ( 2 * j + 0 ) * elements );
+        __m128 in_im = _mm_load_ps( (float *)phi + i + ( 2 * j + 1 ) * elements );
 
         in_re = _mm_mul_ps( factor, in_re );
         in_im = _mm_mul_ps( factor, in_im );
 
-        _mm_store_ps((float *)eta + i + (2*j+0)*elements, in_re);
-        _mm_store_ps((float *)eta + i + (2*j+1)*elements, in_im);
+        _mm_store_ps( (float *)eta + i + ( 2 * j + 0 ) * elements, in_re );
+        _mm_store_ps( (float *)eta + i + ( 2 * j + 1 ) * elements, in_im );
       }
     }
-    
-    
-    
+
+
   } else {
-    for(int i=0; i<elements; i+=SIMD_LENGTH_float) {
+    for ( int i = 0; i < elements; i += SIMD_LENGTH_float ) {
       __m128 zero = _mm_setzero_ps();
-      for(int j=0; j<6; j++) {
-        _mm_store_ps((float *)eta + i + (2*j+0)*elements, zero);
-        _mm_store_ps((float *)eta + i + (2*j+1)*elements, zero);
+      for ( int j = 0; j < 6; j++ ) {
+        _mm_store_ps( (float *)eta + i + ( 2 * j + 0 ) * elements, zero );
+        _mm_store_ps( (float *)eta + i + ( 2 * j + 1 ) * elements, zero );
       }
-      for(int j=6; j<12; j++) {
-        __m128 clover_re = _mm_set1_ps(creal(clover[j]));
-        __m128 clover_im = _mm_set1_ps(cimag(clover[j]));
-        __m128 in_re  = _mm_load_ps((float *)phi + i + (2*j+0)*elements);
-        __m128 in_im  = _mm_load_ps((float *)phi + i + (2*j+1)*elements);
-        __m128 out_re; __m128 out_im;
+      for ( int j = 6; j < 12; j++ ) {
+        __m128 clover_re = _mm_set1_ps( creal( clover[j] ) );
+        __m128 clover_im = _mm_set1_ps( cimag( clover[j] ) );
+        __m128 in_re = _mm_load_ps( (float *)phi + i + ( 2 * j + 0 ) * elements );
+        __m128 in_im = _mm_load_ps( (float *)phi + i + ( 2 * j + 1 ) * elements );
+        __m128 out_re;
+        __m128 out_im;
 
-        cmul(clover_re, clover_im, in_re, in_im, &out_re, &out_im);
+        cmul( clover_re, clover_im, in_re, in_im, &out_re, &out_im );
 
-        _mm_store_ps((float *)eta + i + (2*j+0)*elements, out_re);
-        _mm_store_ps((float *)eta + i + (2*j+1)*elements, out_im);
+        _mm_store_ps( (float *)eta + i + ( 2 * j + 0 ) * elements, out_re );
+        _mm_store_ps( (float *)eta + i + ( 2 * j + 1 ) * elements, out_im );
       }
     }
 
@@ -643,41 +656,41 @@ static inline void sse_spin2and3_site_clover_float( const complex_float *eta, co
     __m128 in_im;
     __m128 out_re;
     __m128 out_im;
-    for(int i=0; i<elements; i+=SIMD_LENGTH_float) {
+    for ( int i = 0; i < elements; i += SIMD_LENGTH_float ) {
 
       // io = index out, ii = index in, ic = index clover
       int ic = 27;
-      for(int io=6; io<11; io++) {
-        out_re = _mm_load_ps((float *)eta + i + (2*io+0)*elements);
-        out_im = _mm_load_ps((float *)eta + i + (2*io+1)*elements);
-        for(int ii=io+1; ii<=11; ii++) {
-          clover_re = _mm_set1_ps(creal(clover[ic]));
-          clover_im = _mm_set1_ps(cimag(clover[ic]));
+      for ( int io = 6; io < 11; io++ ) {
+        out_re = _mm_load_ps( (float *)eta + i + ( 2 * io + 0 ) * elements );
+        out_im = _mm_load_ps( (float *)eta + i + ( 2 * io + 1 ) * elements );
+        for ( int ii = io + 1; ii <= 11; ii++ ) {
+          clover_re = _mm_set1_ps( creal( clover[ic] ) );
+          clover_im = _mm_set1_ps( cimag( clover[ic] ) );
           ic++;
-          in_re  = _mm_load_ps((float *)phi + i + (2*ii+0)*elements);
-          in_im  = _mm_load_ps((float *)phi + i + (2*ii+1)*elements);
+          in_re = _mm_load_ps( (float *)phi + i + ( 2 * ii + 0 ) * elements );
+          in_im = _mm_load_ps( (float *)phi + i + ( 2 * ii + 1 ) * elements );
 
-          cfmadd(clover_re, clover_im, in_re, in_im, &out_re, &out_im);
+          cfmadd( clover_re, clover_im, in_re, in_im, &out_re, &out_im );
         }
-        _mm_store_ps((float *)eta + i + (2*io+0)*elements, out_re);
-        _mm_store_ps((float *)eta + i + (2*io+1)*elements, out_im);
+        _mm_store_ps( (float *)eta + i + ( 2 * io + 0 ) * elements, out_re );
+        _mm_store_ps( (float *)eta + i + ( 2 * io + 1 ) * elements, out_im );
       }
 
       ic = 27;
-      for(int ii=6; ii<11; ii++) {
-        in_re  = _mm_load_ps((float *)phi + i + (2*ii+0)*elements);
-        in_im  = _mm_load_ps((float *)phi + i + (2*ii+1)*elements);
-        for(int io=ii+1; io<=11; io++) {
-          clover_re = _mm_set1_ps(creal(clover[ic]));
-          clover_im = _mm_set1_ps(cimag(clover[ic]));
+      for ( int ii = 6; ii < 11; ii++ ) {
+        in_re = _mm_load_ps( (float *)phi + i + ( 2 * ii + 0 ) * elements );
+        in_im = _mm_load_ps( (float *)phi + i + ( 2 * ii + 1 ) * elements );
+        for ( int io = ii + 1; io <= 11; io++ ) {
+          clover_re = _mm_set1_ps( creal( clover[ic] ) );
+          clover_im = _mm_set1_ps( cimag( clover[ic] ) );
           ic++;
-          out_re = _mm_load_ps((float *)eta + i + (2*io+0)*elements);
-          out_im = _mm_load_ps((float *)eta + i + (2*io+1)*elements);
+          out_re = _mm_load_ps( (float *)eta + i + ( 2 * io + 0 ) * elements );
+          out_im = _mm_load_ps( (float *)eta + i + ( 2 * io + 1 ) * elements );
 
-          cfmadd_conj(clover_re, clover_im, in_re, in_im, &out_re, &out_im);
+          cfmadd_conj( clover_re, clover_im, in_re, in_im, &out_re, &out_im );
 
-          _mm_store_ps((float *)eta + i + (2*io+0)*elements, out_re);
-          _mm_store_ps((float *)eta + i + (2*io+1)*elements, out_im);
+          _mm_store_ps( (float *)eta + i + ( 2 * io + 0 ) * elements, out_re );
+          _mm_store_ps( (float *)eta + i + ( 2 * io + 1 ) * elements, out_im );
         }
       }
     }

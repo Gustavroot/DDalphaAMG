@@ -18,11 +18,11 @@
  *
  * @param p solver structure
  */
-void fgmres_MP_struct_init(gmres_MP_struct *p) {
+void fgmres_MP_struct_init( gmres_MP_struct *p ) {
 #ifdef CUDA_OPT
-  cuda_fgmres_MP_struct_init(p);
+  cuda_fgmres_MP_struct_init( p );
 #endif
-  cpu_fgmres_MP_struct_init(p);
+  cpu_fgmres_MP_struct_init( p );
 }
 
 /**
@@ -37,12 +37,12 @@ void fgmres_MP_struct_init(gmres_MP_struct *p) {
  * @param p solver structure
  * @param l level
  */
-void fgmres_MP_struct_alloc(int m, int n, int vl, double tol, const int prec_kind,
-                            void (*precond)(), gmres_MP_struct *p, level_struct *l) {
+void fgmres_MP_struct_alloc( int m, int n, int vl, double tol, const int prec_kind, void ( *precond )(),
+                             gmres_MP_struct *p, level_struct *l ) {
 #ifdef CUDA_OPT
-  cuda_fgmres_MP_struct_alloc(m, n, vl, tol, prec_kind, precond, p, l);
+  cuda_fgmres_MP_struct_alloc( m, n, vl, tol, prec_kind, precond, p, l );
 #endif
-  cpu_fgmres_MP_struct_alloc(m, n, vl, tol, prec_kind, precond, p, l);
+  cpu_fgmres_MP_struct_alloc( m, n, vl, tol, prec_kind, precond, p, l );
 }
 
 /**
@@ -50,11 +50,11 @@ void fgmres_MP_struct_alloc(int m, int n, int vl, double tol, const int prec_kin
  *
  * @param p solver structure
  */
-void fgmres_MP_struct_free(gmres_MP_struct *p) {
+void fgmres_MP_struct_free( gmres_MP_struct *p ) {
 #ifdef CUDA_OPT
-  cuda_fgmres_MP_struct_free(p);
+  cuda_fgmres_MP_struct_free( p );
 #endif
-  cpu_fgmres_MP_struct_free(p);
+  cpu_fgmres_MP_struct_free( p );
 }
 
 /**
@@ -67,10 +67,9 @@ void fgmres_MP_struct_free(gmres_MP_struct *p) {
  * @param threading thread information
  * @return number of iterations
  */
-int outer_fgmres_double(gmres_double_struct *p, level_struct *l, struct Thread *threading) {
+int outer_fgmres_double( gmres_double_struct *p, level_struct *l, struct Thread *threading ) {
 #ifdef CUDA_OPT
-  if (cuda_outer_fgmres_applicable(p, l))
-    return cuda_outer_fgmres_double(p, l, threading);
+  if ( cuda_outer_fgmres_applicable( p, l ) ) return cuda_outer_fgmres_double( p, l, threading );
 #endif
-  return fgmres_double(p, l, threading);
+  return fgmres_double( p, l, threading );
 }

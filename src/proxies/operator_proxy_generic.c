@@ -13,10 +13,10 @@
  *
  * @param op operator
  */
-void operator_PRECISION_init(operator_PRECISION_struct *op) {
-  cpu_operator_PRECISION_init(op);
+void operator_PRECISION_init( operator_PRECISION_struct *op ) {
+  cpu_operator_PRECISION_init( op );
 #ifdef CUDA_OPT
-  cuda_operator_PRECISION_init(op);
+  cuda_operator_PRECISION_init( op );
 #endif
 }
 
@@ -27,10 +27,10 @@ void operator_PRECISION_init(operator_PRECISION_struct *op) {
  * @param type _ORDINARY or _SCHWARZ
  * @param l level
  */
-void operator_PRECISION_alloc(operator_PRECISION_struct *op, const int type, level_struct *l) {
-  cpu_operator_PRECISION_alloc(op, type, l);
+void operator_PRECISION_alloc( operator_PRECISION_struct *op, const int type, level_struct *l ) {
+  cpu_operator_PRECISION_alloc( op, type, l );
 #ifdef CUDA_OPT
-  cuda_operator_PRECISION_alloc(op, type, l);
+  cuda_operator_PRECISION_alloc( op, type, l );
 #endif
 }
 
@@ -42,13 +42,13 @@ void operator_PRECISION_alloc(operator_PRECISION_struct *op, const int type, lev
  * @param type _ORDINARY or _SCHWARZ
  * @param l level
  */
-void operator_PRECISION_free(operator_PRECISION_struct *op, const int type, level_struct *l) {
+void operator_PRECISION_free( operator_PRECISION_struct *op, const int type, level_struct *l ) {
 #ifdef CUDA_OPT
   // GPU copy of a coarse operator (see cuda_coarse_operator_PRECISION_alloc), if any
-  cuda_coarse_operator_PRECISION_free(op, l);
+  cuda_coarse_operator_PRECISION_free( op, l );
 #endif
-  cpu_operator_PRECISION_free(op, type, l);
+  cpu_operator_PRECISION_free( op, type, l );
 #ifdef CUDA_OPT
-  cuda_operator_PRECISION_free(op, type, l);
+  cuda_operator_PRECISION_free( op, type, l );
 #endif
 }

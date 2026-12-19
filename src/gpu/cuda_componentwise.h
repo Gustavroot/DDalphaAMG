@@ -41,20 +41,17 @@
  *  \param[in]  chunkCount  The total number of chunks to copy.
  */
 template <typename ElementType>
-__device__ void copyChunksToConsecutiveAsBlock(ElementType* dst, ElementType const* src,
-                                               unsigned int chunkSize, unsigned int gapSize,
-                                               unsigned int chunkCount) {
+__device__ void copyChunksToConsecutiveAsBlock( ElementType *dst, ElementType const *src, unsigned int chunkSize,
+                                                unsigned int gapSize, unsigned int chunkCount ) {
   size_t elementCount = chunkCount * chunkSize;
-  size_t iterationCount = (elementCount - 1) / blockDim.x + 1;
-  for (size_t i = 0; i < iterationCount; i++) {
-    size_t consecutiveIdx = (i * blockDim.x) + threadIdx.x;
+  size_t iterationCount = ( elementCount - 1 ) / blockDim.x + 1;
+  for ( size_t i = 0; i < iterationCount; i++ ) {
+    size_t consecutiveIdx = ( i * blockDim.x ) + threadIdx.x;
     // thread does not need to handle another value
-    if (consecutiveIdx >= chunkSize * chunkCount) {
-      break;
-    }
+    if ( consecutiveIdx >= chunkSize * chunkCount ) { break; }
     size_t chunkIdx = consecutiveIdx / chunkSize;
     size_t valueIdx = consecutiveIdx % chunkSize;
-    dst[consecutiveIdx] = src[chunkIdx * (chunkSize + gapSize) + valueIdx];
+    dst[consecutiveIdx] = src[chunkIdx * ( chunkSize + gapSize ) + valueIdx];
   }
   __syncthreads();
 }
@@ -66,9 +63,8 @@ __device__ void copyChunksToConsecutiveAsBlock(ElementType* dst, ElementType con
  * as ComponentAccess(data, num_sites)[i]. The created object is reusable to
  * eliminate the excessive writing of the num_sites variable.
  */
-template <typename ElementType>
-class ComponentAccess {
- public:
+template <typename ElementType> class ComponentAccess {
+public:
   /** Constructs the wrapper object.
    * 
    *  Ownership of data is not assumed. Caller must ensure that operator[]
@@ -77,7 +73,7 @@ class ComponentAccess {
    *  \param[in]  data        A pointer to a vector in componentwise ordering.
    *  \param[in] num_sites   The number of lattice sites which are stored in data.
    */
-  __host__ __device__ ComponentAccess(ElementType* data, size_t num_sites) {
+  __host__ __device__ ComponentAccess( ElementType *data, size_t num_sites ) {
     this->data = data;
     this->num_sites = num_sites;
   }
@@ -85,16 +81,14 @@ class ComponentAccess {
   /** 
    *  \returns data[i * num_sites]
    */
-  __device__ ElementType& operator[](size_t i) {
-    return data[i * this->num_sites];
-  }
+  __device__ ElementType &operator[]( size_t i ) { return data[i * this->num_sites]; }
 
- private:
-  ElementType* data;
+private:
+  ElementType *data;
   size_t num_sites;
 };
 
- /** \brief Reorder a full vector from chunkwise to componentwise ordering using
+/** \brief Reorder a full vector from chunkwise to componentwise ordering using
  *          arbitrary block and grid dimensions.
  *
  *  \param[out] dst         The vector that will be set to the componentwise reordering of src.
@@ -105,20 +99,18 @@ class ComponentAccess {
  *  \param[in]  chunkCount  The count of subvectors/chunks/sites in the src vector.
  */
 template <typename ElementType>
-__global__ void reorderArrayByComponent(ElementType* dst, ElementType const* src, size_t chunkSize,
-                                         size_t chunkCount) {
-  assert(blockDim.x * gridDim.x >= chunkCount);
+__global__ void reorderArrayByComponent( ElementType *dst, ElementType const *src, size_t chunkSize,
+                                         size_t chunkCount ) {
+  assert( blockDim.x * gridDim.x >= chunkCount );
   const size_t idx = threadIdx.x + blockDim.x * blockIdx.x;
-  if (idx >= chunkCount) {
+  if ( idx >= chunkCount ) {
     // there is no more chunk for this index
     return;
   }
   // set src to first element that will be read
   src += chunkSize * idx;
-  auto caDst = ComponentAccess(dst + idx, chunkCount);
-  for (size_t i = 0; i < chunkSize; i++) {
-    caDst[i] = src[i];
-  }
+  auto caDst = ComponentAccess( dst + idx, chunkCount );
+  for ( size_t i = 0; i < chunkSize; i++ ) { caDst[i] = src[i]; }
 }
 
 /** \brief Reorder a vector that has gaps (uninteresting elements in between) by component.
@@ -133,21 +125,18 @@ __global__ void reorderArrayByComponent(ElementType* dst, ElementType const* src
  *  \param[in]  chunkCount  The count of subvectors/chunks/sites in the src vector.
  */
 template <typename ElementType>
-__global__ void reorderArrayWithGapsByComponent(ElementType* dst, ElementType const* src,
-                                                 unsigned int chunkSize, unsigned int gapSize,
-                                                 unsigned int chunkCount) {
-  assert(blockDim.x * gridDim.x >= chunkCount);
+__global__ void reorderArrayWithGapsByComponent( ElementType *dst, ElementType const *src, unsigned int chunkSize,
+                                                 unsigned int gapSize, unsigned int chunkCount ) {
+  assert( blockDim.x * gridDim.x >= chunkCount );
   const size_t idx = threadIdx.x + blockDim.x * blockIdx.x;
-  if (idx >= chunkCount) {
+  if ( idx >= chunkCount ) {
     // there is no more chunk for this index
     return;
   }
   // set src to first element that will be read (start of handled chunk)
-  src += (chunkSize + gapSize) * idx;
-  auto caDst = ComponentAccess(dst + idx, chunkCount);
-  for (size_t i = 0; i < chunkSize; i++) {
-    caDst[i] = src[i];
-  }
+  src += ( chunkSize + gapSize ) * idx;
+  auto caDst = ComponentAccess( dst + idx, chunkCount );
+  for ( size_t i = 0; i < chunkSize; i++ ) { caDst[i] = src[i]; }
 }
 
 /** \brief Reorder a full vector from componentwise to chunkwise ordering using
@@ -161,20 +150,17 @@ __global__ void reorderArrayWithGapsByComponent(ElementType* dst, ElementType co
  *  \param[in]  chunkCount  The count of subvectors/chunks/sites in the src vector.
  */
 template <typename ElementType>
-__global__ void reorderArrayByChunks(ElementType* dst, ElementType const* src, size_t chunkSize,
-                                      size_t chunkCount) {
-  assert(blockDim.x * gridDim.x >= chunkCount);
+__global__ void reorderArrayByChunks( ElementType *dst, ElementType const *src, size_t chunkSize, size_t chunkCount ) {
+  assert( blockDim.x * gridDim.x >= chunkCount );
   const size_t idx = threadIdx.x + blockDim.x * blockIdx.x;
-  if (idx >= chunkCount) {
+  if ( idx >= chunkCount ) {
     // there is no more chunk for this index
     return;
   }
   // set dst to first element that will be written
   dst += chunkSize * idx;
-  auto caSrc = ComponentAccess(src + idx, chunkCount);
-  for (size_t i = 0; i < chunkSize; i++) {
-    dst[i] = caSrc[i];
-  }
+  auto caSrc = ComponentAccess( src + idx, chunkCount );
+  for ( size_t i = 0; i < chunkSize; i++ ) { dst[i] = caSrc[i]; }
 }
 
-#endif  // CUDA_COMPONENTWISE_H
+#endif // CUDA_COMPONENTWISE_H

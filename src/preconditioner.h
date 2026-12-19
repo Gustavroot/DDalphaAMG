@@ -25,15 +25,15 @@
  */
 
 #ifndef PRECONDITIONER_HEADER
-  #define PRECONDITIONER_HEADER
-  
-  #include "linsolve_double.h"
-  #include "linsolve_float.h"
-  #include "vcycle_double.h"
-  #include "vcycle_float.h"
-  #include "schwarz_float.h"
-  #include "schwarz_double.h"
+#define PRECONDITIONER_HEADER
 
-  void preconditioner( vector_double phi, vector_double Dphi, vector_double eta,
-                       const int res, level_struct *l, struct Thread *threading );
+#include "linsolve_double.h"
+#include "linsolve_float.h"
+#include "vcycle_double.h"
+#include "vcycle_float.h"
+#include "schwarz_float.h"
+#include "schwarz_double.h"
+
+void preconditioner( vector_double phi, vector_double Dphi, vector_double eta, const int res, level_struct *l,
+                     struct Thread *threading );
 #endif

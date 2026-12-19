@@ -26,15 +26,15 @@
  */
 
 #ifndef MAIN_POST_DEF_PRECISION_HEADER
-  #define MAIN_POST_DEF_PRECISION_HEADER
-  
-  #include "coarse_oddeven_PRECISION.h"
-  #include "dirac_PRECISION.h"
-  #include "coarse_operator_PRECISION.h"
-  #include "block_jacobi_PRECISION.h"
+#define MAIN_POST_DEF_PRECISION_HEADER
+
+#include "coarse_oddeven_PRECISION.h"
+#include "dirac_PRECISION.h"
+#include "coarse_operator_PRECISION.h"
+#include "block_jacobi_PRECISION.h"
 
 
-  /**
+/**
    * output = the operator of the solver p (p->eval_operator) applied to input (time of the finest level
    * counted in g.matmul_time).
    *
@@ -44,7 +44,8 @@
    * @param l level
    * @param threading thread information
    */
-  static inline void apply_operator_PRECISION( vector_PRECISION output, vector_PRECISION input, gmres_PRECISION_struct *p, level_struct *l, struct Thread *threading ) {
+static inline void apply_operator_PRECISION( vector_PRECISION output, vector_PRECISION input, gmres_PRECISION_struct *p,
+                                             level_struct *l, struct Thread *threading ) {
 
 //#ifdef BLOCK_JACOBI
 #if 0
@@ -79,34 +80,31 @@
       END_MASTER(threading)
     }
 #else
-    // time of the operator applications on the coarsest level ("coarsest grid matmul time")
-    START_MASTER(threading)
-    if ( l->level==0 )
-      g.matmul_time -= MPI_Wtime();
-    END_MASTER(threading)
-    p->eval_operator( output, input, p->op, l, threading );
-    START_MASTER(threading)
-    if ( l->level==0 )
-      g.matmul_time += MPI_Wtime();
-    END_MASTER(threading)
+  // time of the operator applications on the coarsest level ("coarsest grid matmul time")
+  START_MASTER( threading )
+  if ( l->level == 0 ) g.matmul_time -= MPI_Wtime();
+  END_MASTER( threading )
+  p->eval_operator( output, input, p->op, l, threading );
+  START_MASTER( threading )
+  if ( l->level == 0 ) g.matmul_time += MPI_Wtime();
+  END_MASTER( threading )
 #endif
 
 #ifdef CUDA_OPT
-    //if (l->depth == 0)
+  //if (l->depth == 0)
 #endif
 
-    // RE-DISABLE !
-    {
-      if ( p->shift ) {
-        int start, end;
-        compute_core_start_end_custom(p->v_start, p->v_end, &start, &end, l, threading, l->num_lattice_site_var );
-        vector_PRECISION_saxpy( output, output, input, -p->shift, start, end, l );
-      }
+  // RE-DISABLE !
+  {
+    if ( p->shift ) {
+      int start, end;
+      compute_core_start_end_custom( p->v_start, p->v_end, &start, &end, l, threading, l->num_lattice_site_var );
+      vector_PRECISION_saxpy( output, output, input, -p->shift, start, end, l );
     }
-
   }
+}
 
-  /**
+/**
    * output = the adjoint of the operator of the level applied to input.
    *
    * @param output output vector
@@ -115,9 +113,13 @@
    * @param l level
    * @param threading thread information
    */
-  static inline void apply_operator_dagger_PRECISION( vector_PRECISION output, vector_PRECISION input, gmres_PRECISION_struct *p, level_struct *l, struct Thread *threading ) {
-    if ( l->depth > 0 ) apply_coarse_operator_dagger_PRECISION( output, input, &(l->s_PRECISION.op), l, threading );
-    else d_plus_clover_dagger_PRECISION( output, input, p->op, l, threading );
-  }
-  
+static inline void apply_operator_dagger_PRECISION( vector_PRECISION output, vector_PRECISION input,
+                                                    gmres_PRECISION_struct *p, level_struct *l,
+                                                    struct Thread *threading ) {
+  if ( l->depth > 0 )
+    apply_coarse_operator_dagger_PRECISION( output, input, &( l->s_PRECISION.op ), l, threading );
+  else
+    d_plus_clover_dagger_PRECISION( output, input, p->op, l, threading );
+}
+
 #endif

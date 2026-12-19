@@ -15,7 +15,7 @@
 #include <nvtx3/nvToolsExt.h>
 typedef nvtxRangeId_t RangeHandleType;
 #else
-typedef void * RangeHandleType;
+typedef void *RangeHandleType;
 #endif //CUDA_OPT
 
 /** \brief Starts a range for purposes of profiling if enabled.
@@ -27,7 +27,7 @@ typedef void * RangeHandleType;
  *  \returns A handle which can be used to close the range.
  *      Must be closed using endProfilingRange.
  */
-RangeHandleType startProfilingRange(char const * label);
+RangeHandleType startProfilingRange( char const *label );
 
 /** \brief Ends a range for purposes of profiling if enabled.
  * 
@@ -36,28 +36,28 @@ RangeHandleType startProfilingRange(char const * label);
  * 
  * \param handle A handle obtained from startProfilingRange.
  */
-void endProfilingRange(RangeHandleType handle);
+void endProfilingRange( RangeHandleType handle );
 
 
 /** \brief NVTX range on the master thread of a threaded region, label in printf format
  *  (only with -DPROF_NVTX and without NVTX_DISABLE; nothing otherwise). */
-#if defined(PROF_NVTX) && !defined(NVTX_DISABLE)
+#if defined( PROF_NVTX ) && !defined( NVTX_DISABLE )
 #include <stdio.h>
-#define NVTX_MASTER_PUSH(threading, ...)                                       \
-    do {                                                                       \
-        if ((threading)->core + (threading)->thread == 0) {                    \
-            char nvtx_label_[96];                                              \
-            snprintf(nvtx_label_, sizeof(nvtx_label_), __VA_ARGS__);           \
-            nvtxRangePushA(nvtx_label_);                                       \
-        }                                                                      \
-    } while (0)
-#define NVTX_MASTER_POP(threading)                                             \
-    do {                                                                       \
-        if ((threading)->core + (threading)->thread == 0) nvtxRangePop();      \
-    } while (0)
+#define NVTX_MASTER_PUSH( threading, ... )                                                                             \
+  do {                                                                                                                 \
+    if ( ( threading )->core + ( threading )->thread == 0 ) {                                                          \
+      char nvtx_label_[96];                                                                                            \
+      snprintf( nvtx_label_, sizeof( nvtx_label_ ), __VA_ARGS__ );                                                     \
+      nvtxRangePushA( nvtx_label_ );                                                                                   \
+    }                                                                                                                  \
+  } while ( 0 )
+#define NVTX_MASTER_POP( threading )                                                                                   \
+  do {                                                                                                                 \
+    if ( ( threading )->core + ( threading )->thread == 0 ) nvtxRangePop();                                            \
+  } while ( 0 )
 #else
-#define NVTX_MASTER_PUSH(threading, ...)
-#define NVTX_MASTER_POP(threading)
+#define NVTX_MASTER_PUSH( threading, ... )
+#define NVTX_MASTER_POP( threading )
 #endif
 
 #endif //PROFILING_H

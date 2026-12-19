@@ -25,11 +25,11 @@
  */
 
 #ifndef GHOST_HEADER
-  #define GHOST_HEADER
+#define GHOST_HEADER
 
-  void neighbor_define( level_struct *l );
-  void predefine_rank( void );
-  void cart_define( level_struct *l );
-  void cart_free( level_struct *l );
-  
-#endif 
+void neighbor_define( level_struct *l );
+void predefine_rank( void );
+void cart_define( level_struct *l );
+void cart_free( level_struct *l );
+
+#endif

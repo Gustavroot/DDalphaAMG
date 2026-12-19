@@ -21,10 +21,10 @@ extern "C" {
  *  \param[in,out]  l       Has the appropriate GPU arrays populated from the
  *                          contained CPU arrays.
  */
-void cuda_dirac_setup(config_double hopp, config_double clover, level_struct *l);
+void cuda_dirac_setup( config_double hopp, config_double clover, level_struct *l );
 
 #ifdef __cplusplus
 }
 #endif
 
-#endif  // CUDA_DIRAC_H
+#endif // CUDA_DIRAC_H

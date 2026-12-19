@@ -12,11 +12,9 @@
  * @param depth depth of the level
  * @return the number of entries
  */
-unsigned int clover_site_size(unsigned int num_lattice_site_var, unsigned int depth) {
-  if (depth == 0) {
-    return 42;
-  }
-  return (num_lattice_site_var * (num_lattice_site_var + 1)) / 2;
+unsigned int clover_site_size( unsigned int num_lattice_site_var, unsigned int depth ) {
+  if ( depth == 0 ) { return 42; }
+  return ( num_lattice_site_var * ( num_lattice_site_var + 1 ) ) / 2;
 }
 
 /**
@@ -26,7 +24,6 @@ unsigned int clover_site_size(unsigned int num_lattice_site_var, unsigned int de
  * @param num_lattice_sites number of lattice sites (with ghost sites)
  * @return the number of entries
  */
-unsigned int projection_buffer_size(unsigned int num_lattice_site_var,
-                                    unsigned int num_lattice_sites) {
-  return (num_lattice_site_var/2)*num_lattice_sites;
+unsigned int projection_buffer_size( unsigned int num_lattice_site_var, unsigned int num_lattice_sites ) {
+  return ( num_lattice_site_var / 2 ) * num_lattice_sites;
 }

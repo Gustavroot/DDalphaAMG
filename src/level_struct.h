@@ -19,8 +19,7 @@
  * One level of the multigrid hierarchy. Distributed: non-idling processes of the previous level; gathered:
  * non-idling processes of the current level.
  */
-typedef struct level_struct
-{
+typedef struct level_struct {
 
   /** Operator of the level, double precision (distributed). */
   operator_double_struct op_double;
@@ -129,7 +128,7 @@ typedef struct level_struct
   /** Threading of the level. */
   struct Thread *threading;
 
-#if defined(GCRODR) || defined(POLYPREC)
+#if defined( GCRODR ) || defined( POLYPREC )
   /** "bool", if on H will be copied. */
   int dup_H;
 #endif

@@ -24,7 +24,7 @@
  * Gamma matrices in the chosen basis (BASIS0..BASIS4) and the macros of the spin projections used by the
  * Wilson operator.
  */
- 
+
 #ifndef CLIFFORD_HEADER
 #define CLIFFORD_HEADER
 
@@ -34,543 +34,546 @@
 #include "gpu/cuda_complex_operators_float.h"
 #endif
 
-  // assertion: gamma5 = (+/-) diag( 1, 1, -1, -1 )
-  
-  // choose basis:
-  // BASIS0: Basis used within the OPENQCD/DD-HMC code
-  // BASIS1: Basis used for BMW-c lattices
-  // BASIS2: Basis used for QCDSF lattices
-  // BASIS3: Basis used in the QOPQDP Code
-  #define BASIS0 // change here
+// assertion: gamma5 = (+/-) diag( 1, 1, -1, -1 )
 
-  #ifdef __cplusplus
-  #undef I
-  #define I 1.0_cu_i_float
-  #endif
+// choose basis:
+// BASIS0: Basis used within the OPENQCD/DD-HMC code
+// BASIS1: Basis used for BMW-c lattices
+// BASIS2: Basis used for QCDSF lattices
+// BASIS3: Basis used in the QOPQDP Code
+#define BASIS0 // change here
 
-  #ifdef BASIS0
-    // Basis used within the OPENQCD/DD-HMC code
-    #define CLIFFORD_BASIS "BASIS0:OPENQCD/DD-HMC BASIS"
-    /* gamma_T = 
+#ifdef __cplusplus
+#undef I
+#define I 1.0_cu_i_float
+#endif
+
+#ifdef BASIS0
+// Basis used within the OPENQCD/DD-HMC code
+#define CLIFFORD_BASIS "BASIS0:OPENQCD/DD-HMC BASIS"
+/* gamma_T = 
      *  0  0 -1  0
      *  0  0  0 -1
      * -1  0  0  0
      *  0 -1  0  0
      */
-    #define GAMMA_T_SPIN0_CO   2
-    #define GAMMA_T_SPIN0_VAL -1
-    #define GAMMA_T_SPIN1_CO   3
-    #define GAMMA_T_SPIN1_VAL -1
-    #define GAMMA_T_SPIN2_CO   0
-    #define GAMMA_T_SPIN2_VAL -1
-    #define GAMMA_T_SPIN3_CO   1
-    #define GAMMA_T_SPIN3_VAL -1
-    
-    /* gamma_Z =
+#define GAMMA_T_SPIN0_CO 2
+#define GAMMA_T_SPIN0_VAL -1
+#define GAMMA_T_SPIN1_CO 3
+#define GAMMA_T_SPIN1_VAL -1
+#define GAMMA_T_SPIN2_CO 0
+#define GAMMA_T_SPIN2_VAL -1
+#define GAMMA_T_SPIN3_CO 1
+#define GAMMA_T_SPIN3_VAL -1
+
+/* gamma_Z =
      *  0  0  0 -I
      *  0  0 -I  0
      *  0  I  0  0
      *  I  0  0  0
      */
-    #define GAMMA_Z_SPIN0_CO   3
-    #define GAMMA_Z_SPIN0_VAL -I
-    #define GAMMA_Z_SPIN1_CO   2
-    #define GAMMA_Z_SPIN1_VAL -I
-    #define GAMMA_Z_SPIN2_CO   1
-    #define GAMMA_Z_SPIN2_VAL  I
-    #define GAMMA_Z_SPIN3_CO   0
-    #define GAMMA_Z_SPIN3_VAL  I
-    
-    /* gamma_Y =
+#define GAMMA_Z_SPIN0_CO 3
+#define GAMMA_Z_SPIN0_VAL -I
+#define GAMMA_Z_SPIN1_CO 2
+#define GAMMA_Z_SPIN1_VAL -I
+#define GAMMA_Z_SPIN2_CO 1
+#define GAMMA_Z_SPIN2_VAL I
+#define GAMMA_Z_SPIN3_CO 0
+#define GAMMA_Z_SPIN3_VAL I
+
+/* gamma_Y =
      *  0  0  0 -1
      *  0  0  1  0
      *  0  1  0  0
      * -1  0  0  0
      */
-    #define GAMMA_Y_SPIN0_CO   3
-    #define GAMMA_Y_SPIN0_VAL -1
-    #define GAMMA_Y_SPIN1_CO   2
-    #define GAMMA_Y_SPIN1_VAL  1
-    #define GAMMA_Y_SPIN2_CO   1
-    #define GAMMA_Y_SPIN2_VAL  1
-    #define GAMMA_Y_SPIN3_CO   0
-    #define GAMMA_Y_SPIN3_VAL -1   
-    
-    /* gamma_X = 
+#define GAMMA_Y_SPIN0_CO 3
+#define GAMMA_Y_SPIN0_VAL -1
+#define GAMMA_Y_SPIN1_CO 2
+#define GAMMA_Y_SPIN1_VAL 1
+#define GAMMA_Y_SPIN2_CO 1
+#define GAMMA_Y_SPIN2_VAL 1
+#define GAMMA_Y_SPIN3_CO 0
+#define GAMMA_Y_SPIN3_VAL -1
+
+/* gamma_X = 
      *  0  0 -I  0
      *  0  0  0  I
      *  I  0  0  0
      *  0 -I  0  0
      */
-    #define GAMMA_X_SPIN0_CO   2
-    #define GAMMA_X_SPIN0_VAL -I
-    #define GAMMA_X_SPIN1_CO   3
-    #define GAMMA_X_SPIN1_VAL  I
-    #define GAMMA_X_SPIN2_CO   0
-    #define GAMMA_X_SPIN2_VAL  I
-    #define GAMMA_X_SPIN3_CO   1
-    #define GAMMA_X_SPIN3_VAL -I
+#define GAMMA_X_SPIN0_CO 2
+#define GAMMA_X_SPIN0_VAL -I
+#define GAMMA_X_SPIN1_CO 3
+#define GAMMA_X_SPIN1_VAL I
+#define GAMMA_X_SPIN2_CO 0
+#define GAMMA_X_SPIN2_VAL I
+#define GAMMA_X_SPIN3_CO 1
+#define GAMMA_X_SPIN3_VAL -I
 #ifdef SSE
-    #define GAMMA_T_SPIN0_RE_SIGN -1
-    #define GAMMA_T_SPIN1_RE_SIGN -1
-    #define GAMMA_T_SPIN2_RE_SIGN -1
-    #define GAMMA_T_SPIN3_RE_SIGN -1
-    #define GAMMA_T_SPIN0_IM_SIGN -1
-    #define GAMMA_T_SPIN1_IM_SIGN -1
-    #define GAMMA_T_SPIN2_IM_SIGN -1
-    #define GAMMA_T_SPIN3_IM_SIGN -1
-    #define GAMMA_T_SPIN0_OFFSET 0
-    #define GAMMA_T_SPIN1_OFFSET 0
-    #define GAMMA_T_SPIN2_OFFSET 0
-    #define GAMMA_T_SPIN3_OFFSET 0
-    
-    #define GAMMA_Z_SPIN0_RE_SIGN +1
-    #define GAMMA_Z_SPIN1_RE_SIGN +1
-    #define GAMMA_Z_SPIN2_RE_SIGN -1
-    #define GAMMA_Z_SPIN3_RE_SIGN -1
-    #define GAMMA_Z_SPIN0_IM_SIGN -1
-    #define GAMMA_Z_SPIN1_IM_SIGN -1
-    #define GAMMA_Z_SPIN2_IM_SIGN +1
-    #define GAMMA_Z_SPIN3_IM_SIGN +1
-    #define GAMMA_Z_SPIN0_OFFSET 1
-    #define GAMMA_Z_SPIN1_OFFSET 1
-    #define GAMMA_Z_SPIN2_OFFSET 1
-    #define GAMMA_Z_SPIN3_OFFSET 1
-    
-    #define GAMMA_Y_SPIN0_RE_SIGN -1
-    #define GAMMA_Y_SPIN1_RE_SIGN +1
-    #define GAMMA_Y_SPIN2_RE_SIGN +1
-    #define GAMMA_Y_SPIN3_RE_SIGN -1
-    #define GAMMA_Y_SPIN0_IM_SIGN -1
-    #define GAMMA_Y_SPIN1_IM_SIGN +1
-    #define GAMMA_Y_SPIN2_IM_SIGN +1
-    #define GAMMA_Y_SPIN3_IM_SIGN -1
-    #define GAMMA_Y_SPIN0_OFFSET 0
-    #define GAMMA_Y_SPIN1_OFFSET 0
-    #define GAMMA_Y_SPIN2_OFFSET 0
-    #define GAMMA_Y_SPIN3_OFFSET 0
-    
-    #define GAMMA_X_SPIN0_RE_SIGN +1
-    #define GAMMA_X_SPIN1_RE_SIGN -1
-    #define GAMMA_X_SPIN2_RE_SIGN -1
-    #define GAMMA_X_SPIN3_RE_SIGN +1
-    #define GAMMA_X_SPIN0_IM_SIGN -1
-    #define GAMMA_X_SPIN1_IM_SIGN +1
-    #define GAMMA_X_SPIN2_IM_SIGN +1
-    #define GAMMA_X_SPIN3_IM_SIGN -1
-    #define GAMMA_X_SPIN0_OFFSET 1
-    #define GAMMA_X_SPIN1_OFFSET 1
-    #define GAMMA_X_SPIN2_OFFSET 1
-    #define GAMMA_X_SPIN3_OFFSET 1
-    
-    #define GAMMA_T_SHUFFLE(A) A
-    #define GAMMA_Z_SHUFFLE(A) _mm_shuffle_pd(A,A,_MM_SHUFFLE2(0,1))
-    #define GAMMA_Y_SHUFFLE(A) A
-    #define GAMMA_X_SHUFFLE(A) _mm_shuffle_pd(A,A,_MM_SHUFFLE2(0,1))
+#define GAMMA_T_SPIN0_RE_SIGN -1
+#define GAMMA_T_SPIN1_RE_SIGN -1
+#define GAMMA_T_SPIN2_RE_SIGN -1
+#define GAMMA_T_SPIN3_RE_SIGN -1
+#define GAMMA_T_SPIN0_IM_SIGN -1
+#define GAMMA_T_SPIN1_IM_SIGN -1
+#define GAMMA_T_SPIN2_IM_SIGN -1
+#define GAMMA_T_SPIN3_IM_SIGN -1
+#define GAMMA_T_SPIN0_OFFSET 0
+#define GAMMA_T_SPIN1_OFFSET 0
+#define GAMMA_T_SPIN2_OFFSET 0
+#define GAMMA_T_SPIN3_OFFSET 0
+
+#define GAMMA_Z_SPIN0_RE_SIGN +1
+#define GAMMA_Z_SPIN1_RE_SIGN +1
+#define GAMMA_Z_SPIN2_RE_SIGN -1
+#define GAMMA_Z_SPIN3_RE_SIGN -1
+#define GAMMA_Z_SPIN0_IM_SIGN -1
+#define GAMMA_Z_SPIN1_IM_SIGN -1
+#define GAMMA_Z_SPIN2_IM_SIGN +1
+#define GAMMA_Z_SPIN3_IM_SIGN +1
+#define GAMMA_Z_SPIN0_OFFSET 1
+#define GAMMA_Z_SPIN1_OFFSET 1
+#define GAMMA_Z_SPIN2_OFFSET 1
+#define GAMMA_Z_SPIN3_OFFSET 1
+
+#define GAMMA_Y_SPIN0_RE_SIGN -1
+#define GAMMA_Y_SPIN1_RE_SIGN +1
+#define GAMMA_Y_SPIN2_RE_SIGN +1
+#define GAMMA_Y_SPIN3_RE_SIGN -1
+#define GAMMA_Y_SPIN0_IM_SIGN -1
+#define GAMMA_Y_SPIN1_IM_SIGN +1
+#define GAMMA_Y_SPIN2_IM_SIGN +1
+#define GAMMA_Y_SPIN3_IM_SIGN -1
+#define GAMMA_Y_SPIN0_OFFSET 0
+#define GAMMA_Y_SPIN1_OFFSET 0
+#define GAMMA_Y_SPIN2_OFFSET 0
+#define GAMMA_Y_SPIN3_OFFSET 0
+
+#define GAMMA_X_SPIN0_RE_SIGN +1
+#define GAMMA_X_SPIN1_RE_SIGN -1
+#define GAMMA_X_SPIN2_RE_SIGN -1
+#define GAMMA_X_SPIN3_RE_SIGN +1
+#define GAMMA_X_SPIN0_IM_SIGN -1
+#define GAMMA_X_SPIN1_IM_SIGN +1
+#define GAMMA_X_SPIN2_IM_SIGN +1
+#define GAMMA_X_SPIN3_IM_SIGN -1
+#define GAMMA_X_SPIN0_OFFSET 1
+#define GAMMA_X_SPIN1_OFFSET 1
+#define GAMMA_X_SPIN2_OFFSET 1
+#define GAMMA_X_SPIN3_OFFSET 1
+
+#define GAMMA_T_SHUFFLE( A ) A
+#define GAMMA_Z_SHUFFLE( A ) _mm_shuffle_pd( A, A, _MM_SHUFFLE2( 0, 1 ) )
+#define GAMMA_Y_SHUFFLE( A ) A
+#define GAMMA_X_SHUFFLE( A ) _mm_shuffle_pd( A, A, _MM_SHUFFLE2( 0, 1 ) )
 #endif
-  
-  /* ------------------------------------------------- */
-  #else
-    #ifdef BASIS1
-      // Basis used for BMW-c lattices
-      #define CLIFFORD_BASIS "BASIS1:BMW-c BASIS"
-      // Stored negatively due to different interpretations
-      // of the Wilson Dirac operator
-      /* gamma_T =
+
+/* ------------------------------------------------- */
+#else
+#ifdef BASIS1
+// Basis used for BMW-c lattices
+#define CLIFFORD_BASIS "BASIS1:BMW-c BASIS"
+// Stored negatively due to different interpretations
+// of the Wilson Dirac operator
+/* gamma_T =
       *  0  0  1  0 
       *  0  0  0  1
       *  1  0  0  0
       *  0  1  0  0  
       */
-      #define GAMMA_T_SPIN0_CO   2
-      #define GAMMA_T_SPIN0_VAL -1
-      #define GAMMA_T_SPIN1_CO   3
-      #define GAMMA_T_SPIN1_VAL -1
-      #define GAMMA_T_SPIN2_CO   0
-      #define GAMMA_T_SPIN2_VAL -1
-      #define GAMMA_T_SPIN3_CO   1
-      #define GAMMA_T_SPIN3_VAL -1
+#define GAMMA_T_SPIN0_CO 2
+#define GAMMA_T_SPIN0_VAL -1
+#define GAMMA_T_SPIN1_CO 3
+#define GAMMA_T_SPIN1_VAL -1
+#define GAMMA_T_SPIN2_CO 0
+#define GAMMA_T_SPIN2_VAL -1
+#define GAMMA_T_SPIN3_CO 1
+#define GAMMA_T_SPIN3_VAL -1
 
-      /* gamma_Z =
+/* gamma_Z =
       *  0  0  I  0
       *  0  0  0 -I
       * -I  0  0  0
       *  0  I  0  0  
       */
-      #define GAMMA_Z_SPIN0_CO   2
-      #define GAMMA_Z_SPIN0_VAL -I
-      #define GAMMA_Z_SPIN1_CO   3
-      #define GAMMA_Z_SPIN1_VAL  I
-      #define GAMMA_Z_SPIN2_CO   0
-      #define GAMMA_Z_SPIN2_VAL  I
-      #define GAMMA_Z_SPIN3_CO   1
-      #define GAMMA_Z_SPIN3_VAL -I
+#define GAMMA_Z_SPIN0_CO 2
+#define GAMMA_Z_SPIN0_VAL -I
+#define GAMMA_Z_SPIN1_CO 3
+#define GAMMA_Z_SPIN1_VAL I
+#define GAMMA_Z_SPIN2_CO 0
+#define GAMMA_Z_SPIN2_VAL I
+#define GAMMA_Z_SPIN3_CO 1
+#define GAMMA_Z_SPIN3_VAL -I
 
-      /* gamma_Y =
+/* gamma_Y =
       *  0  0  0 -1
       *  0  0  1  0
       *  0  1  0  0
       * -1  0  0  0  
       */
-      #define GAMMA_Y_SPIN0_CO   3
-      #define GAMMA_Y_SPIN0_VAL  1
-      #define GAMMA_Y_SPIN1_CO   2
-      #define GAMMA_Y_SPIN1_VAL -1
-      #define GAMMA_Y_SPIN2_CO   1
-      #define GAMMA_Y_SPIN2_VAL -1
-      #define GAMMA_Y_SPIN3_CO   0
-      #define GAMMA_Y_SPIN3_VAL  1
+#define GAMMA_Y_SPIN0_CO 3
+#define GAMMA_Y_SPIN0_VAL 1
+#define GAMMA_Y_SPIN1_CO 2
+#define GAMMA_Y_SPIN1_VAL -1
+#define GAMMA_Y_SPIN2_CO 1
+#define GAMMA_Y_SPIN2_VAL -1
+#define GAMMA_Y_SPIN3_CO 0
+#define GAMMA_Y_SPIN3_VAL 1
 
-      /* gamma_X =
+/* gamma_X =
       *  0  0  0  I
       *  0  0  I  0
       *  0 -I  0  0
       * -I  0  0  0  
       */
-      #define GAMMA_X_SPIN0_CO   3
-      #define GAMMA_X_SPIN0_VAL -I
-      #define GAMMA_X_SPIN1_CO   2
-      #define GAMMA_X_SPIN1_VAL -I
-      #define GAMMA_X_SPIN2_CO   1
-      #define GAMMA_X_SPIN2_VAL  I
-      #define GAMMA_X_SPIN3_CO   0
-      #define GAMMA_X_SPIN3_VAL  I
+#define GAMMA_X_SPIN0_CO 3
+#define GAMMA_X_SPIN0_VAL -I
+#define GAMMA_X_SPIN1_CO 2
+#define GAMMA_X_SPIN1_VAL -I
+#define GAMMA_X_SPIN2_CO 1
+#define GAMMA_X_SPIN2_VAL I
+#define GAMMA_X_SPIN3_CO 0
+#define GAMMA_X_SPIN3_VAL I
 #ifdef SSE
-      #define GAMMA_T_SPIN0_RE_SIGN -1
-      #define GAMMA_T_SPIN1_RE_SIGN -1
-      #define GAMMA_T_SPIN2_RE_SIGN -1
-      #define GAMMA_T_SPIN3_RE_SIGN -1
-      #define GAMMA_T_SPIN0_IM_SIGN -1
-      #define GAMMA_T_SPIN1_IM_SIGN -1
-      #define GAMMA_T_SPIN2_IM_SIGN -1
-      #define GAMMA_T_SPIN3_IM_SIGN -1
-      #define GAMMA_T_SPIN0_OFFSET 0
-      #define GAMMA_T_SPIN1_OFFSET 0
-      #define GAMMA_T_SPIN2_OFFSET 0
-      #define GAMMA_T_SPIN3_OFFSET 0
-      
-      #define GAMMA_Z_SPIN0_RE_SIGN +1
-      #define GAMMA_Z_SPIN1_RE_SIGN -1
-      #define GAMMA_Z_SPIN2_RE_SIGN -1
-      #define GAMMA_Z_SPIN3_RE_SIGN +1
-      #define GAMMA_Z_SPIN0_IM_SIGN -1
-      #define GAMMA_Z_SPIN1_IM_SIGN +1
-      #define GAMMA_Z_SPIN2_IM_SIGN +1
-      #define GAMMA_Z_SPIN3_IM_SIGN -1
-      #define GAMMA_Z_SPIN0_OFFSET 1
-      #define GAMMA_Z_SPIN1_OFFSET 1
-      #define GAMMA_Z_SPIN2_OFFSET 1
-      #define GAMMA_Z_SPIN3_OFFSET 1
-      
-      #define GAMMA_Y_SPIN0_RE_SIGN +1
-      #define GAMMA_Y_SPIN1_RE_SIGN -1
-      #define GAMMA_Y_SPIN2_RE_SIGN -1
-      #define GAMMA_Y_SPIN3_RE_SIGN +1
-      #define GAMMA_Y_SPIN0_IM_SIGN +1
-      #define GAMMA_Y_SPIN1_IM_SIGN -1
-      #define GAMMA_Y_SPIN2_IM_SIGN -1
-      #define GAMMA_Y_SPIN3_IM_SIGN +1
-      #define GAMMA_Y_SPIN0_OFFSET 0
-      #define GAMMA_Y_SPIN1_OFFSET 0
-      #define GAMMA_Y_SPIN2_OFFSET 0
-      #define GAMMA_Y_SPIN3_OFFSET 0
-      
-      #define GAMMA_X_SPIN0_RE_SIGN +1
-      #define GAMMA_X_SPIN1_RE_SIGN +1
-      #define GAMMA_X_SPIN2_RE_SIGN -1
-      #define GAMMA_X_SPIN3_RE_SIGN -1
-      #define GAMMA_X_SPIN0_IM_SIGN -1
-      #define GAMMA_X_SPIN1_IM_SIGN -1
-      #define GAMMA_X_SPIN2_IM_SIGN +1
-      #define GAMMA_X_SPIN3_IM_SIGN +1
-      #define GAMMA_X_SPIN0_OFFSET 1
-      #define GAMMA_X_SPIN1_OFFSET 1
-      #define GAMMA_X_SPIN2_OFFSET 1
-      #define GAMMA_X_SPIN3_OFFSET 1
-      
-      #define GAMMA_T_SHUFFLE(A) A
-      #define GAMMA_Z_SHUFFLE(A) _mm_shuffle_pd(A,A,_MM_SHUFFLE2(0,1))
-      #define GAMMA_Y_SHUFFLE(A) A
-      #define GAMMA_X_SHUFFLE(A) _mm_shuffle_pd(A,A,_MM_SHUFFLE2(0,1))
-#endif    
-  /* ------------------------------------------------- */
-    #else
-      #ifdef BASIS2
-        // Bais used for QCDSF lattices
-        #define CLIFFORD_BASIS "BASIS2:QCDSF BASIS"
-        /* gamma_T =
+#define GAMMA_T_SPIN0_RE_SIGN -1
+#define GAMMA_T_SPIN1_RE_SIGN -1
+#define GAMMA_T_SPIN2_RE_SIGN -1
+#define GAMMA_T_SPIN3_RE_SIGN -1
+#define GAMMA_T_SPIN0_IM_SIGN -1
+#define GAMMA_T_SPIN1_IM_SIGN -1
+#define GAMMA_T_SPIN2_IM_SIGN -1
+#define GAMMA_T_SPIN3_IM_SIGN -1
+#define GAMMA_T_SPIN0_OFFSET 0
+#define GAMMA_T_SPIN1_OFFSET 0
+#define GAMMA_T_SPIN2_OFFSET 0
+#define GAMMA_T_SPIN3_OFFSET 0
+
+#define GAMMA_Z_SPIN0_RE_SIGN +1
+#define GAMMA_Z_SPIN1_RE_SIGN -1
+#define GAMMA_Z_SPIN2_RE_SIGN -1
+#define GAMMA_Z_SPIN3_RE_SIGN +1
+#define GAMMA_Z_SPIN0_IM_SIGN -1
+#define GAMMA_Z_SPIN1_IM_SIGN +1
+#define GAMMA_Z_SPIN2_IM_SIGN +1
+#define GAMMA_Z_SPIN3_IM_SIGN -1
+#define GAMMA_Z_SPIN0_OFFSET 1
+#define GAMMA_Z_SPIN1_OFFSET 1
+#define GAMMA_Z_SPIN2_OFFSET 1
+#define GAMMA_Z_SPIN3_OFFSET 1
+
+#define GAMMA_Y_SPIN0_RE_SIGN +1
+#define GAMMA_Y_SPIN1_RE_SIGN -1
+#define GAMMA_Y_SPIN2_RE_SIGN -1
+#define GAMMA_Y_SPIN3_RE_SIGN +1
+#define GAMMA_Y_SPIN0_IM_SIGN +1
+#define GAMMA_Y_SPIN1_IM_SIGN -1
+#define GAMMA_Y_SPIN2_IM_SIGN -1
+#define GAMMA_Y_SPIN3_IM_SIGN +1
+#define GAMMA_Y_SPIN0_OFFSET 0
+#define GAMMA_Y_SPIN1_OFFSET 0
+#define GAMMA_Y_SPIN2_OFFSET 0
+#define GAMMA_Y_SPIN3_OFFSET 0
+
+#define GAMMA_X_SPIN0_RE_SIGN +1
+#define GAMMA_X_SPIN1_RE_SIGN +1
+#define GAMMA_X_SPIN2_RE_SIGN -1
+#define GAMMA_X_SPIN3_RE_SIGN -1
+#define GAMMA_X_SPIN0_IM_SIGN -1
+#define GAMMA_X_SPIN1_IM_SIGN -1
+#define GAMMA_X_SPIN2_IM_SIGN +1
+#define GAMMA_X_SPIN3_IM_SIGN +1
+#define GAMMA_X_SPIN0_OFFSET 1
+#define GAMMA_X_SPIN1_OFFSET 1
+#define GAMMA_X_SPIN2_OFFSET 1
+#define GAMMA_X_SPIN3_OFFSET 1
+
+#define GAMMA_T_SHUFFLE( A ) A
+#define GAMMA_Z_SHUFFLE( A ) _mm_shuffle_pd( A, A, _MM_SHUFFLE2( 0, 1 ) )
+#define GAMMA_Y_SHUFFLE( A ) A
+#define GAMMA_X_SHUFFLE( A ) _mm_shuffle_pd( A, A, _MM_SHUFFLE2( 0, 1 ) )
+#endif
+/* ------------------------------------------------- */
+#else
+#ifdef BASIS2
+// Bais used for QCDSF lattices
+#define CLIFFORD_BASIS "BASIS2:QCDSF BASIS"
+/* gamma_T =
         *  0  0  1  0
         *  0  0  0  1
         *  1  0  0  0
         *  0  1  0  0  
         */
-        #define GAMMA_T_SPIN0_CO   2
-        #define GAMMA_T_SPIN0_VAL  1
-        #define GAMMA_T_SPIN1_CO   3
-        #define GAMMA_T_SPIN1_VAL  1
-        #define GAMMA_T_SPIN2_CO   0
-        #define GAMMA_T_SPIN2_VAL  1
-        #define GAMMA_T_SPIN3_CO   1
-        #define GAMMA_T_SPIN3_VAL  1
+#define GAMMA_T_SPIN0_CO 2
+#define GAMMA_T_SPIN0_VAL 1
+#define GAMMA_T_SPIN1_CO 3
+#define GAMMA_T_SPIN1_VAL 1
+#define GAMMA_T_SPIN2_CO 0
+#define GAMMA_T_SPIN2_VAL 1
+#define GAMMA_T_SPIN3_CO 1
+#define GAMMA_T_SPIN3_VAL 1
 
-        /* gamma_Z =
+/* gamma_Z =
         *  0  0  I  0
         *  0  0  0 -I
         * -I  0  0  0
         *  0  I  0  0  
         */
-        #define GAMMA_Z_SPIN0_CO   2
-        #define GAMMA_Z_SPIN0_VAL  I
-        #define GAMMA_Z_SPIN1_CO   3
-        #define GAMMA_Z_SPIN1_VAL -I
-        #define GAMMA_Z_SPIN2_CO   0
-        #define GAMMA_Z_SPIN2_VAL -I
-        #define GAMMA_Z_SPIN3_CO   1
-        #define GAMMA_Z_SPIN3_VAL  I
+#define GAMMA_Z_SPIN0_CO 2
+#define GAMMA_Z_SPIN0_VAL I
+#define GAMMA_Z_SPIN1_CO 3
+#define GAMMA_Z_SPIN1_VAL -I
+#define GAMMA_Z_SPIN2_CO 0
+#define GAMMA_Z_SPIN2_VAL -I
+#define GAMMA_Z_SPIN3_CO 1
+#define GAMMA_Z_SPIN3_VAL I
 
-        /* gamma_Y =
+/* gamma_Y =
         *  0  0  0 -1
         *  0  0  1  0
         *  0  1  0  0
         * -1  0  0  0  
         */
-        #define GAMMA_Y_SPIN0_CO   3
-        #define GAMMA_Y_SPIN0_VAL -1
-        #define GAMMA_Y_SPIN1_CO   2
-        #define GAMMA_Y_SPIN1_VAL  1
-        #define GAMMA_Y_SPIN2_CO   1
-        #define GAMMA_Y_SPIN2_VAL  1
-        #define GAMMA_Y_SPIN3_CO   0
-        #define GAMMA_Y_SPIN3_VAL -1
+#define GAMMA_Y_SPIN0_CO 3
+#define GAMMA_Y_SPIN0_VAL -1
+#define GAMMA_Y_SPIN1_CO 2
+#define GAMMA_Y_SPIN1_VAL 1
+#define GAMMA_Y_SPIN2_CO 1
+#define GAMMA_Y_SPIN2_VAL 1
+#define GAMMA_Y_SPIN3_CO 0
+#define GAMMA_Y_SPIN3_VAL -1
 
-        /* gamma_X =
+/* gamma_X =
         *  0  0  0  I
         *  0  0  I  0
         *  0 -I  0  0
         * -I  0  0  0  
         */
-        #define GAMMA_X_SPIN0_CO   3
-        #define GAMMA_X_SPIN0_VAL  I
-        #define GAMMA_X_SPIN1_CO   2
-        #define GAMMA_X_SPIN1_VAL  I
-        #define GAMMA_X_SPIN2_CO   1
-        #define GAMMA_X_SPIN2_VAL -I
-        #define GAMMA_X_SPIN3_CO   0
-        #define GAMMA_X_SPIN3_VAL -I
+#define GAMMA_X_SPIN0_CO 3
+#define GAMMA_X_SPIN0_VAL I
+#define GAMMA_X_SPIN1_CO 2
+#define GAMMA_X_SPIN1_VAL I
+#define GAMMA_X_SPIN2_CO 1
+#define GAMMA_X_SPIN2_VAL -I
+#define GAMMA_X_SPIN3_CO 0
+#define GAMMA_X_SPIN3_VAL -I
 #ifdef SSE
-        #define GAMMA_T_SPIN0_RE_SIGN +1
-        #define GAMMA_T_SPIN1_RE_SIGN +1
-        #define GAMMA_T_SPIN2_RE_SIGN +1
-        #define GAMMA_T_SPIN3_RE_SIGN +1
-        #define GAMMA_T_SPIN0_IM_SIGN +1
-        #define GAMMA_T_SPIN1_IM_SIGN +1
-        #define GAMMA_T_SPIN2_IM_SIGN +1
-        #define GAMMA_T_SPIN3_IM_SIGN +1
-        #define GAMMA_T_SPIN0_OFFSET 0
-        #define GAMMA_T_SPIN1_OFFSET 0
-        #define GAMMA_T_SPIN2_OFFSET 0
-        #define GAMMA_T_SPIN3_OFFSET 0
-        
-        #define GAMMA_Z_SPIN0_RE_SIGN -1
-        #define GAMMA_Z_SPIN1_RE_SIGN +1
-        #define GAMMA_Z_SPIN2_RE_SIGN +1
-        #define GAMMA_Z_SPIN3_RE_SIGN -1
-        #define GAMMA_Z_SPIN0_IM_SIGN +1
-        #define GAMMA_Z_SPIN1_IM_SIGN -1
-        #define GAMMA_Z_SPIN2_IM_SIGN -1
-        #define GAMMA_Z_SPIN3_IM_SIGN +1
-        #define GAMMA_Z_SPIN0_OFFSET 1
-        #define GAMMA_Z_SPIN1_OFFSET 1
-        #define GAMMA_Z_SPIN2_OFFSET 1
-        #define GAMMA_Z_SPIN3_OFFSET 1
-        
-        #define GAMMA_Y_SPIN0_RE_SIGN -1
-        #define GAMMA_Y_SPIN1_RE_SIGN +1
-        #define GAMMA_Y_SPIN2_RE_SIGN +1
-        #define GAMMA_Y_SPIN3_RE_SIGN -1
-        #define GAMMA_Y_SPIN0_IM_SIGN -1
-        #define GAMMA_Y_SPIN1_IM_SIGN +1
-        #define GAMMA_Y_SPIN2_IM_SIGN +1
-        #define GAMMA_Y_SPIN3_IM_SIGN -1
-        #define GAMMA_Y_SPIN0_OFFSET 0
-        #define GAMMA_Y_SPIN1_OFFSET 0
-        #define GAMMA_Y_SPIN2_OFFSET 0
-        #define GAMMA_Y_SPIN3_OFFSET 0
-        
-        #define GAMMA_X_SPIN0_RE_SIGN -1
-        #define GAMMA_X_SPIN1_RE_SIGN -1
-        #define GAMMA_X_SPIN2_RE_SIGN +1
-        #define GAMMA_X_SPIN3_RE_SIGN +1
-        #define GAMMA_X_SPIN0_IM_SIGN +1
-        #define GAMMA_X_SPIN1_IM_SIGN +1
-        #define GAMMA_X_SPIN2_IM_SIGN -1
-        #define GAMMA_X_SPIN3_IM_SIGN -1
-        #define GAMMA_X_SPIN0_OFFSET 1
-        #define GAMMA_X_SPIN1_OFFSET 1
-        #define GAMMA_X_SPIN2_OFFSET 1
-        #define GAMMA_X_SPIN3_OFFSET 1
- 
-        #define GAMMA_T_SHUFFLE(A) A
-        #define GAMMA_Z_SHUFFLE(A) _mm_shuffle_pd(A,A,_MM_SHUFFLE2(0,1))
-        #define GAMMA_Y_SHUFFLE(A) A
-        #define GAMMA_X_SHUFFLE(A) _mm_shuffle_pd(A,A,_MM_SHUFFLE2(0,1))
+#define GAMMA_T_SPIN0_RE_SIGN +1
+#define GAMMA_T_SPIN1_RE_SIGN +1
+#define GAMMA_T_SPIN2_RE_SIGN +1
+#define GAMMA_T_SPIN3_RE_SIGN +1
+#define GAMMA_T_SPIN0_IM_SIGN +1
+#define GAMMA_T_SPIN1_IM_SIGN +1
+#define GAMMA_T_SPIN2_IM_SIGN +1
+#define GAMMA_T_SPIN3_IM_SIGN +1
+#define GAMMA_T_SPIN0_OFFSET 0
+#define GAMMA_T_SPIN1_OFFSET 0
+#define GAMMA_T_SPIN2_OFFSET 0
+#define GAMMA_T_SPIN3_OFFSET 0
+
+#define GAMMA_Z_SPIN0_RE_SIGN -1
+#define GAMMA_Z_SPIN1_RE_SIGN +1
+#define GAMMA_Z_SPIN2_RE_SIGN +1
+#define GAMMA_Z_SPIN3_RE_SIGN -1
+#define GAMMA_Z_SPIN0_IM_SIGN +1
+#define GAMMA_Z_SPIN1_IM_SIGN -1
+#define GAMMA_Z_SPIN2_IM_SIGN -1
+#define GAMMA_Z_SPIN3_IM_SIGN +1
+#define GAMMA_Z_SPIN0_OFFSET 1
+#define GAMMA_Z_SPIN1_OFFSET 1
+#define GAMMA_Z_SPIN2_OFFSET 1
+#define GAMMA_Z_SPIN3_OFFSET 1
+
+#define GAMMA_Y_SPIN0_RE_SIGN -1
+#define GAMMA_Y_SPIN1_RE_SIGN +1
+#define GAMMA_Y_SPIN2_RE_SIGN +1
+#define GAMMA_Y_SPIN3_RE_SIGN -1
+#define GAMMA_Y_SPIN0_IM_SIGN -1
+#define GAMMA_Y_SPIN1_IM_SIGN +1
+#define GAMMA_Y_SPIN2_IM_SIGN +1
+#define GAMMA_Y_SPIN3_IM_SIGN -1
+#define GAMMA_Y_SPIN0_OFFSET 0
+#define GAMMA_Y_SPIN1_OFFSET 0
+#define GAMMA_Y_SPIN2_OFFSET 0
+#define GAMMA_Y_SPIN3_OFFSET 0
+
+#define GAMMA_X_SPIN0_RE_SIGN -1
+#define GAMMA_X_SPIN1_RE_SIGN -1
+#define GAMMA_X_SPIN2_RE_SIGN +1
+#define GAMMA_X_SPIN3_RE_SIGN +1
+#define GAMMA_X_SPIN0_IM_SIGN +1
+#define GAMMA_X_SPIN1_IM_SIGN +1
+#define GAMMA_X_SPIN2_IM_SIGN -1
+#define GAMMA_X_SPIN3_IM_SIGN -1
+#define GAMMA_X_SPIN0_OFFSET 1
+#define GAMMA_X_SPIN1_OFFSET 1
+#define GAMMA_X_SPIN2_OFFSET 1
+#define GAMMA_X_SPIN3_OFFSET 1
+
+#define GAMMA_T_SHUFFLE( A ) A
+#define GAMMA_Z_SHUFFLE( A ) _mm_shuffle_pd( A, A, _MM_SHUFFLE2( 0, 1 ) )
+#define GAMMA_Y_SHUFFLE( A ) A
+#define GAMMA_X_SHUFFLE( A ) _mm_shuffle_pd( A, A, _MM_SHUFFLE2( 0, 1 ) )
 #endif
-      #else
-        #ifdef BASIS3
-          // Basis used in the QOPQDP Code (by James Osborn/USQCD)
-          #define CLIFFORD_BASIS "BASIS3:QOPQDP BASIS"
-          /* gamma_T =
+#else
+#ifdef BASIS3
+// Basis used in the QOPQDP Code (by James Osborn/USQCD)
+#define CLIFFORD_BASIS "BASIS3:QOPQDP BASIS"
+/* gamma_T =
           *  0  0  1  0 
           *  0  0  0  1
           *  1  0  0  0
           *  0  1  0  0  
           */
-          #define GAMMA_T_SPIN0_CO   2
-          #define GAMMA_T_SPIN0_VAL  1
-          #define GAMMA_T_SPIN1_CO   3
-          #define GAMMA_T_SPIN1_VAL  1
-          #define GAMMA_T_SPIN2_CO   0
-          #define GAMMA_T_SPIN2_VAL  1
-          #define GAMMA_T_SPIN3_CO   1
-          #define GAMMA_T_SPIN3_VAL  1
+#define GAMMA_T_SPIN0_CO 2
+#define GAMMA_T_SPIN0_VAL 1
+#define GAMMA_T_SPIN1_CO 3
+#define GAMMA_T_SPIN1_VAL 1
+#define GAMMA_T_SPIN2_CO 0
+#define GAMMA_T_SPIN2_VAL 1
+#define GAMMA_T_SPIN3_CO 1
+#define GAMMA_T_SPIN3_VAL 1
 
-          /* gamma_Z =
+/* gamma_Z =
           *  0  0  0  I
           *  0  0  I  0
           *  0 -I  0  0
           * -I  0  0  0  
           */
-          #define GAMMA_Z_SPIN0_CO   3
-          #define GAMMA_Z_SPIN0_VAL  I
-          #define GAMMA_Z_SPIN1_CO   2
-          #define GAMMA_Z_SPIN1_VAL  I
-          #define GAMMA_Z_SPIN2_CO   1
-          #define GAMMA_Z_SPIN2_VAL -I
-          #define GAMMA_Z_SPIN3_CO   0
-          #define GAMMA_Z_SPIN3_VAL -I
-          
-          /* gamma_Y =
+#define GAMMA_Z_SPIN0_CO 3
+#define GAMMA_Z_SPIN0_VAL I
+#define GAMMA_Z_SPIN1_CO 2
+#define GAMMA_Z_SPIN1_VAL I
+#define GAMMA_Z_SPIN2_CO 1
+#define GAMMA_Z_SPIN2_VAL -I
+#define GAMMA_Z_SPIN3_CO 0
+#define GAMMA_Z_SPIN3_VAL -I
+
+/* gamma_Y =
           *  0  0  0 -1
           *  0  0  1  0
           *  0  1  0  0
           * -1  0  0  0  
           */
-          #define GAMMA_Y_SPIN0_CO   3
-          #define GAMMA_Y_SPIN0_VAL -1
-          #define GAMMA_Y_SPIN1_CO   2
-          #define GAMMA_Y_SPIN1_VAL  1
-          #define GAMMA_Y_SPIN2_CO   1
-          #define GAMMA_Y_SPIN2_VAL  1
-          #define GAMMA_Y_SPIN3_CO   0
-          #define GAMMA_Y_SPIN3_VAL -1
-          
-          /* gamma_X =
+#define GAMMA_Y_SPIN0_CO 3
+#define GAMMA_Y_SPIN0_VAL -1
+#define GAMMA_Y_SPIN1_CO 2
+#define GAMMA_Y_SPIN1_VAL 1
+#define GAMMA_Y_SPIN2_CO 1
+#define GAMMA_Y_SPIN2_VAL 1
+#define GAMMA_Y_SPIN3_CO 0
+#define GAMMA_Y_SPIN3_VAL -1
+
+/* gamma_X =
           *  0  0  I  0
           *  0  0  0 -I
           * -I  0  0  0
           *  0  I  0  0  
           */
-          #define GAMMA_X_SPIN0_CO   2
-          #define GAMMA_X_SPIN0_VAL  I
-          #define GAMMA_X_SPIN1_CO   3
-          #define GAMMA_X_SPIN1_VAL -I
-          #define GAMMA_X_SPIN2_CO   0
-          #define GAMMA_X_SPIN2_VAL -I
-          #define GAMMA_X_SPIN3_CO   1
-          #define GAMMA_X_SPIN3_VAL  I
+#define GAMMA_X_SPIN0_CO 2
+#define GAMMA_X_SPIN0_VAL I
+#define GAMMA_X_SPIN1_CO 3
+#define GAMMA_X_SPIN1_VAL -I
+#define GAMMA_X_SPIN2_CO 0
+#define GAMMA_X_SPIN2_VAL -I
+#define GAMMA_X_SPIN3_CO 1
+#define GAMMA_X_SPIN3_VAL I
 #ifdef SSE
-          #define GAMMA_T_SPIN0_RE_SIGN +1
-          #define GAMMA_T_SPIN1_RE_SIGN +1
-          #define GAMMA_T_SPIN2_RE_SIGN +1
-          #define GAMMA_T_SPIN3_RE_SIGN +1
-          #define GAMMA_T_SPIN0_IM_SIGN +1
-          #define GAMMA_T_SPIN1_IM_SIGN +1
-          #define GAMMA_T_SPIN2_IM_SIGN +1
-          #define GAMMA_T_SPIN3_IM_SIGN +1
-          #define GAMMA_T_SPIN0_OFFSET 0
-          #define GAMMA_T_SPIN1_OFFSET 0
-          #define GAMMA_T_SPIN2_OFFSET 0
-          #define GAMMA_T_SPIN3_OFFSET 0
-          
-          #define GAMMA_Z_SPIN0_RE_SIGN -1
-          #define GAMMA_Z_SPIN1_RE_SIGN -1
-          #define GAMMA_Z_SPIN2_RE_SIGN +1
-          #define GAMMA_Z_SPIN3_RE_SIGN +1
-          #define GAMMA_Z_SPIN0_IM_SIGN +1
-          #define GAMMA_Z_SPIN1_IM_SIGN +1
-          #define GAMMA_Z_SPIN2_IM_SIGN -1
-          #define GAMMA_Z_SPIN3_IM_SIGN -1
-          #define GAMMA_Z_SPIN0_OFFSET 1
-          #define GAMMA_Z_SPIN1_OFFSET 1
-          #define GAMMA_Z_SPIN2_OFFSET 1
-          #define GAMMA_Z_SPIN3_OFFSET 1
-          
-          #define GAMMA_Y_SPIN0_RE_SIGN -1
-          #define GAMMA_Y_SPIN1_RE_SIGN +1
-          #define GAMMA_Y_SPIN2_RE_SIGN +1
-          #define GAMMA_Y_SPIN3_RE_SIGN -1
-          #define GAMMA_Y_SPIN0_IM_SIGN -1
-          #define GAMMA_Y_SPIN1_IM_SIGN +1
-          #define GAMMA_Y_SPIN2_IM_SIGN +1
-          #define GAMMA_Y_SPIN3_IM_SIGN -1
-          #define GAMMA_Y_SPIN0_OFFSET 0
-          #define GAMMA_Y_SPIN1_OFFSET 0
-          #define GAMMA_Y_SPIN2_OFFSET 0
-          #define GAMMA_Y_SPIN3_OFFSET 0
-          
-          #define GAMMA_X_SPIN0_RE_SIGN -1
-          #define GAMMA_X_SPIN1_RE_SIGN +1
-          #define GAMMA_X_SPIN2_RE_SIGN +1
-          #define GAMMA_X_SPIN3_RE_SIGN -1
-          #define GAMMA_X_SPIN0_IM_SIGN +1
-          #define GAMMA_X_SPIN1_IM_SIGN -1
-          #define GAMMA_X_SPIN2_IM_SIGN -1
-          #define GAMMA_X_SPIN3_IM_SIGN +1
-          #define GAMMA_X_SPIN0_OFFSET 1
-          #define GAMMA_X_SPIN1_OFFSET 1
-          #define GAMMA_X_SPIN2_OFFSET 1
-          #define GAMMA_X_SPIN3_OFFSET 1
-          
-          #define GAMMA_T_SHUFFLE(A) A
-          #define GAMMA_Z_SHUFFLE(A) _mm_shuffle_pd(A,A,_MM_SHUFFLE2(0,1))
-          #define GAMMA_Y_SHUFFLE(A) A
-          #define GAMMA_X_SHUFFLE(A) _mm_shuffle_pd(A,A,_MM_SHUFFLE2(0,1))
+#define GAMMA_T_SPIN0_RE_SIGN +1
+#define GAMMA_T_SPIN1_RE_SIGN +1
+#define GAMMA_T_SPIN2_RE_SIGN +1
+#define GAMMA_T_SPIN3_RE_SIGN +1
+#define GAMMA_T_SPIN0_IM_SIGN +1
+#define GAMMA_T_SPIN1_IM_SIGN +1
+#define GAMMA_T_SPIN2_IM_SIGN +1
+#define GAMMA_T_SPIN3_IM_SIGN +1
+#define GAMMA_T_SPIN0_OFFSET 0
+#define GAMMA_T_SPIN1_OFFSET 0
+#define GAMMA_T_SPIN2_OFFSET 0
+#define GAMMA_T_SPIN3_OFFSET 0
+
+#define GAMMA_Z_SPIN0_RE_SIGN -1
+#define GAMMA_Z_SPIN1_RE_SIGN -1
+#define GAMMA_Z_SPIN2_RE_SIGN +1
+#define GAMMA_Z_SPIN3_RE_SIGN +1
+#define GAMMA_Z_SPIN0_IM_SIGN +1
+#define GAMMA_Z_SPIN1_IM_SIGN +1
+#define GAMMA_Z_SPIN2_IM_SIGN -1
+#define GAMMA_Z_SPIN3_IM_SIGN -1
+#define GAMMA_Z_SPIN0_OFFSET 1
+#define GAMMA_Z_SPIN1_OFFSET 1
+#define GAMMA_Z_SPIN2_OFFSET 1
+#define GAMMA_Z_SPIN3_OFFSET 1
+
+#define GAMMA_Y_SPIN0_RE_SIGN -1
+#define GAMMA_Y_SPIN1_RE_SIGN +1
+#define GAMMA_Y_SPIN2_RE_SIGN +1
+#define GAMMA_Y_SPIN3_RE_SIGN -1
+#define GAMMA_Y_SPIN0_IM_SIGN -1
+#define GAMMA_Y_SPIN1_IM_SIGN +1
+#define GAMMA_Y_SPIN2_IM_SIGN +1
+#define GAMMA_Y_SPIN3_IM_SIGN -1
+#define GAMMA_Y_SPIN0_OFFSET 0
+#define GAMMA_Y_SPIN1_OFFSET 0
+#define GAMMA_Y_SPIN2_OFFSET 0
+#define GAMMA_Y_SPIN3_OFFSET 0
+
+#define GAMMA_X_SPIN0_RE_SIGN -1
+#define GAMMA_X_SPIN1_RE_SIGN +1
+#define GAMMA_X_SPIN2_RE_SIGN +1
+#define GAMMA_X_SPIN3_RE_SIGN -1
+#define GAMMA_X_SPIN0_IM_SIGN +1
+#define GAMMA_X_SPIN1_IM_SIGN -1
+#define GAMMA_X_SPIN2_IM_SIGN -1
+#define GAMMA_X_SPIN3_IM_SIGN +1
+#define GAMMA_X_SPIN0_OFFSET 1
+#define GAMMA_X_SPIN1_OFFSET 1
+#define GAMMA_X_SPIN2_OFFSET 1
+#define GAMMA_X_SPIN3_OFFSET 1
+
+#define GAMMA_T_SHUFFLE( A ) A
+#define GAMMA_Z_SHUFFLE( A ) _mm_shuffle_pd( A, A, _MM_SHUFFLE2( 0, 1 ) )
+#define GAMMA_Y_SHUFFLE( A ) A
+#define GAMMA_X_SHUFFLE( A ) _mm_shuffle_pd( A, A, _MM_SHUFFLE2( 0, 1 ) )
 #endif
-        #endif
-      #endif
-    #endif
-  #endif
+#endif
+#endif
+#endif
+#endif
 
-  #if defined(SSE) && !defined(__cplusplus)
-  static const int gamma_co[4][4] = {
-    {GAMMA_T_SPIN0_CO, GAMMA_T_SPIN1_CO, GAMMA_T_SPIN2_CO, GAMMA_T_SPIN3_CO},
-    {GAMMA_Z_SPIN0_CO, GAMMA_Z_SPIN1_CO, GAMMA_Z_SPIN2_CO, GAMMA_Z_SPIN3_CO},
-    {GAMMA_Y_SPIN0_CO, GAMMA_Y_SPIN1_CO, GAMMA_Y_SPIN2_CO, GAMMA_Y_SPIN3_CO},
-    {GAMMA_X_SPIN0_CO, GAMMA_X_SPIN1_CO, GAMMA_X_SPIN2_CO, GAMMA_X_SPIN3_CO}};
+#if defined( SSE ) && !defined( __cplusplus )
+static const int gamma_co[4][4] = { { GAMMA_T_SPIN0_CO, GAMMA_T_SPIN1_CO, GAMMA_T_SPIN2_CO, GAMMA_T_SPIN3_CO },
+                                    { GAMMA_Z_SPIN0_CO, GAMMA_Z_SPIN1_CO, GAMMA_Z_SPIN2_CO, GAMMA_Z_SPIN3_CO },
+                                    { GAMMA_Y_SPIN0_CO, GAMMA_Y_SPIN1_CO, GAMMA_Y_SPIN2_CO, GAMMA_Y_SPIN3_CO },
+                                    { GAMMA_X_SPIN0_CO, GAMMA_X_SPIN1_CO, GAMMA_X_SPIN2_CO, GAMMA_X_SPIN3_CO } };
 
-  static const double _Complex gamma_val[4][4] = {
-    {GAMMA_T_SPIN0_VAL, GAMMA_T_SPIN1_VAL, GAMMA_T_SPIN2_VAL, GAMMA_T_SPIN3_VAL},
-    {GAMMA_Z_SPIN0_VAL, GAMMA_Z_SPIN1_VAL, GAMMA_Z_SPIN2_VAL, GAMMA_Z_SPIN3_VAL},
-    {GAMMA_Y_SPIN0_VAL, GAMMA_Y_SPIN1_VAL, GAMMA_Y_SPIN2_VAL, GAMMA_Y_SPIN3_VAL},
-    {GAMMA_X_SPIN0_VAL, GAMMA_X_SPIN1_VAL, GAMMA_X_SPIN2_VAL, GAMMA_X_SPIN3_VAL}};
-    
-  static const int gamma_offset[4][4] = { 
-    {GAMMA_T_SPIN0_OFFSET,GAMMA_T_SPIN1_OFFSET,GAMMA_T_SPIN2_OFFSET,GAMMA_T_SPIN3_OFFSET},
-    {GAMMA_Z_SPIN0_OFFSET,GAMMA_Z_SPIN1_OFFSET,GAMMA_Z_SPIN2_OFFSET,GAMMA_Z_SPIN3_OFFSET},
-    {GAMMA_Y_SPIN0_OFFSET,GAMMA_Y_SPIN1_OFFSET,GAMMA_Y_SPIN2_OFFSET,GAMMA_Y_SPIN3_OFFSET},
-    {GAMMA_X_SPIN0_OFFSET,GAMMA_X_SPIN1_OFFSET,GAMMA_X_SPIN2_OFFSET,GAMMA_X_SPIN3_OFFSET}};
-    
-  static const int gamma_re_sign[4][4] = { 
-    {GAMMA_T_SPIN0_RE_SIGN,GAMMA_T_SPIN1_RE_SIGN,GAMMA_T_SPIN2_RE_SIGN,GAMMA_T_SPIN3_RE_SIGN},
-    {GAMMA_Z_SPIN0_RE_SIGN,GAMMA_Z_SPIN1_RE_SIGN,GAMMA_Z_SPIN2_RE_SIGN,GAMMA_Z_SPIN3_RE_SIGN},
-    {GAMMA_Y_SPIN0_RE_SIGN,GAMMA_Y_SPIN1_RE_SIGN,GAMMA_Y_SPIN2_RE_SIGN,GAMMA_Y_SPIN3_RE_SIGN},
-    {GAMMA_X_SPIN0_RE_SIGN,GAMMA_X_SPIN1_RE_SIGN,GAMMA_X_SPIN2_RE_SIGN,GAMMA_X_SPIN3_RE_SIGN}};
-    
-  static const int gamma_im_sign[4][4] = { 
-    {GAMMA_T_SPIN0_IM_SIGN,GAMMA_T_SPIN1_IM_SIGN,GAMMA_T_SPIN2_IM_SIGN,GAMMA_T_SPIN3_IM_SIGN},
-    {GAMMA_Z_SPIN0_IM_SIGN,GAMMA_Z_SPIN1_IM_SIGN,GAMMA_Z_SPIN2_IM_SIGN,GAMMA_Z_SPIN3_IM_SIGN},
-    {GAMMA_Y_SPIN0_IM_SIGN,GAMMA_Y_SPIN1_IM_SIGN,GAMMA_Y_SPIN2_IM_SIGN,GAMMA_Y_SPIN3_IM_SIGN},
-    {GAMMA_X_SPIN0_IM_SIGN,GAMMA_X_SPIN1_IM_SIGN,GAMMA_X_SPIN2_IM_SIGN,GAMMA_X_SPIN3_IM_SIGN}};
-  #endif  // defined(SSE) && !defined(__cplusplus)
-  
-#endif  // CLIFFORD_HEADER
+static const double _Complex gamma_val[4][4] = {
+  { GAMMA_T_SPIN0_VAL, GAMMA_T_SPIN1_VAL, GAMMA_T_SPIN2_VAL, GAMMA_T_SPIN3_VAL },
+  { GAMMA_Z_SPIN0_VAL, GAMMA_Z_SPIN1_VAL, GAMMA_Z_SPIN2_VAL, GAMMA_Z_SPIN3_VAL },
+  { GAMMA_Y_SPIN0_VAL, GAMMA_Y_SPIN1_VAL, GAMMA_Y_SPIN2_VAL, GAMMA_Y_SPIN3_VAL },
+  { GAMMA_X_SPIN0_VAL, GAMMA_X_SPIN1_VAL, GAMMA_X_SPIN2_VAL, GAMMA_X_SPIN3_VAL }
+};
+
+static const int gamma_offset[4][4] = {
+  { GAMMA_T_SPIN0_OFFSET, GAMMA_T_SPIN1_OFFSET, GAMMA_T_SPIN2_OFFSET, GAMMA_T_SPIN3_OFFSET },
+  { GAMMA_Z_SPIN0_OFFSET, GAMMA_Z_SPIN1_OFFSET, GAMMA_Z_SPIN2_OFFSET, GAMMA_Z_SPIN3_OFFSET },
+  { GAMMA_Y_SPIN0_OFFSET, GAMMA_Y_SPIN1_OFFSET, GAMMA_Y_SPIN2_OFFSET, GAMMA_Y_SPIN3_OFFSET },
+  { GAMMA_X_SPIN0_OFFSET, GAMMA_X_SPIN1_OFFSET, GAMMA_X_SPIN2_OFFSET, GAMMA_X_SPIN3_OFFSET }
+};
+
+static const int gamma_re_sign[4][4] = {
+  { GAMMA_T_SPIN0_RE_SIGN, GAMMA_T_SPIN1_RE_SIGN, GAMMA_T_SPIN2_RE_SIGN, GAMMA_T_SPIN3_RE_SIGN },
+  { GAMMA_Z_SPIN0_RE_SIGN, GAMMA_Z_SPIN1_RE_SIGN, GAMMA_Z_SPIN2_RE_SIGN, GAMMA_Z_SPIN3_RE_SIGN },
+  { GAMMA_Y_SPIN0_RE_SIGN, GAMMA_Y_SPIN1_RE_SIGN, GAMMA_Y_SPIN2_RE_SIGN, GAMMA_Y_SPIN3_RE_SIGN },
+  { GAMMA_X_SPIN0_RE_SIGN, GAMMA_X_SPIN1_RE_SIGN, GAMMA_X_SPIN2_RE_SIGN, GAMMA_X_SPIN3_RE_SIGN }
+};
+
+static const int gamma_im_sign[4][4] = {
+  { GAMMA_T_SPIN0_IM_SIGN, GAMMA_T_SPIN1_IM_SIGN, GAMMA_T_SPIN2_IM_SIGN, GAMMA_T_SPIN3_IM_SIGN },
+  { GAMMA_Z_SPIN0_IM_SIGN, GAMMA_Z_SPIN1_IM_SIGN, GAMMA_Z_SPIN2_IM_SIGN, GAMMA_Z_SPIN3_IM_SIGN },
+  { GAMMA_Y_SPIN0_IM_SIGN, GAMMA_Y_SPIN1_IM_SIGN, GAMMA_Y_SPIN2_IM_SIGN, GAMMA_Y_SPIN3_IM_SIGN },
+  { GAMMA_X_SPIN0_IM_SIGN, GAMMA_X_SPIN1_IM_SIGN, GAMMA_X_SPIN2_IM_SIGN, GAMMA_X_SPIN3_IM_SIGN }
+};
+#endif // defined(SSE) && !defined(__cplusplus)
+
+#endif // CLIFFORD_HEADER

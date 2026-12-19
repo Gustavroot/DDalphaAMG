@@ -25,19 +25,19 @@
  */
 
 #ifndef INIT_PRECISION_HEADER
-  #define INIT_PRECISION_HEADER
+#define INIT_PRECISION_HEADER
 
 struct Thread;
-  
-  void prof_PRECISION_init( level_struct *l );
-  double prof_PRECISION_print( level_struct *l );
-  
-  void fine_level_PRECISION_alloc( level_struct *l );
-  void fine_level_PRECISION_free( level_struct *l );
-  void next_level_PRECISION_setup( level_struct *l );
-  void next_level_PRECISION_free( level_struct *l );
-  void level_PRECISION_init( level_struct *l );
-  
-  void vcycle_timing_PRECISION( int n, level_struct *l, struct Thread *threading );
+
+void prof_PRECISION_init( level_struct *l );
+double prof_PRECISION_print( level_struct *l );
+
+void fine_level_PRECISION_alloc( level_struct *l );
+void fine_level_PRECISION_free( level_struct *l );
+void next_level_PRECISION_setup( level_struct *l );
+void next_level_PRECISION_free( level_struct *l );
+void level_PRECISION_init( level_struct *l );
+
+void vcycle_timing_PRECISION( int n, level_struct *l, struct Thread *threading );
 
 #endif

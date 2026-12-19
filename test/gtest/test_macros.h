@@ -3,6 +3,6 @@
 
 #include <cuda_runtime.h>
 
-#define RC_ASSERT_CUDA_SUCCESS(err) RC_ASSERT(cudaSuccess == err)
+#define RC_ASSERT_CUDA_SUCCESS( err ) RC_ASSERT( cudaSuccess == err )
 
 #endif // TEST_MACROS_H

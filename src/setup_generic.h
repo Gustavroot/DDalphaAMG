@@ -25,21 +25,20 @@
  */
 
 #ifndef SETUP_PRECISION_HEADER
-  #define SETUP_PRECISION_HEADER
+#define SETUP_PRECISION_HEADER
 
-  struct Thread;
-  
-  void coarse_grid_correction_PRECISION_setup( level_struct *l, struct Thread *threading );
-  void coarse_grid_correction_PRECISION_free( level_struct *l );
-  void interpolation_PRECISION_define( vector_double* V, level_struct *l, struct Thread *threading );
-  void iterative_PRECISION_setup( int setup_iter, level_struct *l, struct Thread *threading );
-  void re_setup_PRECISION( level_struct *l, struct Thread *threading );
-  void inv_iter_inv_fcycle_PRECISION( int setup_iter, level_struct *l, struct Thread *threading );
+struct Thread;
+
+void coarse_grid_correction_PRECISION_setup( level_struct *l, struct Thread *threading );
+void coarse_grid_correction_PRECISION_free( level_struct *l );
+void interpolation_PRECISION_define( vector_double *V, level_struct *l, struct Thread *threading );
+void iterative_PRECISION_setup( int setup_iter, level_struct *l, struct Thread *threading );
+void re_setup_PRECISION( level_struct *l, struct Thread *threading );
+void inv_iter_inv_fcycle_PRECISION( int setup_iter, level_struct *l, struct Thread *threading );
 #ifdef HALF_TEST_VECTORS
-  void test_vectors_PRECISION_to_half( level_struct *l, struct Thread *threading );
-  void test_vectors_PRECISION_to_float( level_struct *l, struct Thread *threading );
-  void test_vectors_PRECISION_half_free( level_struct *l );
+void test_vectors_PRECISION_to_half( level_struct *l, struct Thread *threading );
+void test_vectors_PRECISION_to_float( level_struct *l, struct Thread *threading );
+void test_vectors_PRECISION_half_free( level_struct *l );
 #endif
 
 #endif
-

@@ -39,36 +39,35 @@
  * @param end index after the last
  * @param l level
  */
-void vector_double_scale( vector_double z, vector_double x, complex_double alpha, int start, int end, level_struct *l ) {
-  
+void vector_double_scale( vector_double z, vector_double x, complex_double alpha, int start, int end,
+                          level_struct *l ) {
+
   int thread = omp_get_thread_num();
-  if(thread == 0 && start != end)
-  PROF_double_START( _LA6 );
-  
-  __m128d alpha_re = _mm_set1_pd( creal_double(alpha) );
-  __m128d alpha_im = _mm_set1_pd( cimag_double(alpha) );
-  double *zd = (double*)(z+start);
-  double *xd = (double*)(x+start);
-  
-  for( int i=start; i<end; ) {
-    FOR6(
-      {
-        __m128d z_re; __m128d z_im;
-        __m128d x_re; __m128d x_im;
-        sse_complex_deinterleaved_load_pd( xd, &x_re, &x_im );
-        
-        cmul_pd( alpha_re, alpha_im, x_re, x_im, &z_re, &z_im );
-        
-        sse_complex_interleaved_store_pd( z_re, z_im, zd );
-        zd += SIMD_LENGTH_double*2;
-        xd += SIMD_LENGTH_double*2;
-        i += SIMD_LENGTH_double;
-      }
-    )
+  if ( thread == 0 && start != end ) PROF_double_START( _LA6 );
+
+  __m128d alpha_re = _mm_set1_pd( creal_double( alpha ) );
+  __m128d alpha_im = _mm_set1_pd( cimag_double( alpha ) );
+  double *zd = (double *)( z + start );
+  double *xd = (double *)( x + start );
+
+  for ( int i = start; i < end; ) {
+    FOR6( {
+      __m128d z_re;
+      __m128d z_im;
+      __m128d x_re;
+      __m128d x_im;
+      sse_complex_deinterleaved_load_pd( xd, &x_re, &x_im );
+
+      cmul_pd( alpha_re, alpha_im, x_re, x_im, &z_re, &z_im );
+
+      sse_complex_interleaved_store_pd( z_re, z_im, zd );
+      zd += SIMD_LENGTH_double * 2;
+      xd += SIMD_LENGTH_double * 2;
+      i += SIMD_LENGTH_double;
+    } )
   }
-  
-  if(thread == 0 && start != end)
-  PROF_double_STOP( _LA6, (double)(end-start)/(double)l->inner_vector_size );
+
+  if ( thread == 0 && start != end ) PROF_double_STOP( _LA6, (double)( end - start ) / (double)l->inner_vector_size );
 }
 #endif
 
@@ -84,50 +83,50 @@ void vector_double_scale( vector_double z, vector_double x, complex_double alpha
  * @param l level
  */
 void vector_float_scale( vector_float z, vector_float x, complex_float alpha, int start, int end, level_struct *l ) {
-  
+
   int thread = omp_get_thread_num();
-  if(thread == 0 && start != end)
-  PROF_float_START( _LA6 );
-  
-  __m128 alpha_re = _mm_set1_ps( creal_float(alpha) );
-  __m128 alpha_im = _mm_set1_ps( cimag_float(alpha) );
-  float *zf = (float*)(z+start);
-  float *xf = (float*)(x+start);
-  
+  if ( thread == 0 && start != end ) PROF_float_START( _LA6 );
+
+  __m128 alpha_re = _mm_set1_ps( creal_float( alpha ) );
+  __m128 alpha_im = _mm_set1_ps( cimag_float( alpha ) );
+  float *zf = (float *)( z + start );
+  float *xf = (float *)( x + start );
+
   if ( l->depth == 0 ) {
-    for( int i=start; i<end; ) {
-      FOR3(
-        {
-          __m128 z_re; __m128 z_im;
-          __m128 x_re; __m128 x_im;
-          sse_complex_deinterleaved_load( xf, &x_re, &x_im );
-          
-          cmul( alpha_re, alpha_im, x_re, x_im, &z_re, &z_im );
-          
-          sse_complex_interleaved_store( z_re, z_im, zf );
-          zf += SIMD_LENGTH_float*2;
-          xf += SIMD_LENGTH_float*2;
-          i += SIMD_LENGTH_float;
-        }
-      )
+    for ( int i = start; i < end; ) {
+      FOR3( {
+        __m128 z_re;
+        __m128 z_im;
+        __m128 x_re;
+        __m128 x_im;
+        sse_complex_deinterleaved_load( xf, &x_re, &x_im );
+
+        cmul( alpha_re, alpha_im, x_re, x_im, &z_re, &z_im );
+
+        sse_complex_interleaved_store( z_re, z_im, zf );
+        zf += SIMD_LENGTH_float * 2;
+        xf += SIMD_LENGTH_float * 2;
+        i += SIMD_LENGTH_float;
+      } )
     }
   } else {
-    for( int i=start; i<end; ) {
-      __m128 z_re; __m128 z_im;
-      __m128 x_re; __m128 x_im;
+    for ( int i = start; i < end; ) {
+      __m128 z_re;
+      __m128 z_im;
+      __m128 x_re;
+      __m128 x_im;
       sse_complex_deinterleaved_load( xf, &x_re, &x_im );
-      
+
       cmul( alpha_re, alpha_im, x_re, x_im, &z_re, &z_im );
-      
+
       sse_complex_interleaved_store( z_re, z_im, zf );
-      zf += SIMD_LENGTH_float*2;
-      xf += SIMD_LENGTH_float*2;
+      zf += SIMD_LENGTH_float * 2;
+      xf += SIMD_LENGTH_float * 2;
       i += SIMD_LENGTH_float;
     }
   }
-  
-  if(thread == 0 && start != end)
-  PROF_float_STOP( _LA6, (double)(end-start)/(double)l->inner_vector_size );
+
+  if ( thread == 0 && start != end ) PROF_float_STOP( _LA6, (double)( end - start ) / (double)l->inner_vector_size );
 }
 #endif
 
@@ -143,41 +142,44 @@ void vector_float_scale( vector_float z, vector_float x, complex_float alpha, in
  * @param end index after the last
  * @param l level
  */
-void vector_float_saxpy( vector_float z, vector_float x, vector_float y, complex_float alpha, int start, int end, level_struct *l ) {
-  
+void vector_float_saxpy( vector_float z, vector_float x, vector_float y, complex_float alpha, int start, int end,
+                         level_struct *l ) {
+
   int thread = omp_get_thread_num();
-  if (thread == 0 && start != end )
-  PROF_float_START( _LA8 );
-  
-  __m128 alpha_re = _mm_set1_ps( creal_float(alpha) );
-  __m128 alpha_im = _mm_set1_ps( cimag_float(alpha) );
-  
+  if ( thread == 0 && start != end ) PROF_float_START( _LA8 );
+
+  __m128 alpha_re = _mm_set1_ps( creal_float( alpha ) );
+  __m128 alpha_im = _mm_set1_ps( cimag_float( alpha ) );
+
   if ( l->depth == 0 ) {
-    for ( int i=start; i<end; ) {
-      FOR3(
-        {
-          __m128 x_re; __m128 x_im; __m128 y_re; __m128 y_im;
-          sse_complex_deinterleaved_load( (float*)(x+i), &x_re, &x_im );
-          sse_complex_deinterleaved_load( (float*)(y+i), &y_re, &y_im );
-          cfmadd(alpha_re, alpha_im, y_re, y_im, &x_re, &x_im);
-          sse_complex_interleaved_store( x_re, x_im, (float*)(z+i) );
-          i+=SIMD_LENGTH_float;
-        }
-      )
+    for ( int i = start; i < end; ) {
+      FOR3( {
+        __m128 x_re;
+        __m128 x_im;
+        __m128 y_re;
+        __m128 y_im;
+        sse_complex_deinterleaved_load( (float *)( x + i ), &x_re, &x_im );
+        sse_complex_deinterleaved_load( (float *)( y + i ), &y_re, &y_im );
+        cfmadd( alpha_re, alpha_im, y_re, y_im, &x_re, &x_im );
+        sse_complex_interleaved_store( x_re, x_im, (float *)( z + i ) );
+        i += SIMD_LENGTH_float;
+      } )
     }
   } else {
-    for ( int i=start; i<end; ) {
-      __m128 x_re; __m128 x_im; __m128 y_re; __m128 y_im;
-      sse_complex_deinterleaved_load( (float*)(x+i), &x_re, &x_im );
-      sse_complex_deinterleaved_load( (float*)(y+i), &y_re, &y_im );
-      cfmadd(alpha_re, alpha_im, y_re, y_im, &x_re, &x_im);
-      sse_complex_interleaved_store( x_re, x_im, (float*)(z+i) );
-      i+=SIMD_LENGTH_float;
+    for ( int i = start; i < end; ) {
+      __m128 x_re;
+      __m128 x_im;
+      __m128 y_re;
+      __m128 y_im;
+      sse_complex_deinterleaved_load( (float *)( x + i ), &x_re, &x_im );
+      sse_complex_deinterleaved_load( (float *)( y + i ), &y_re, &y_im );
+      cfmadd( alpha_re, alpha_im, y_re, y_im, &x_re, &x_im );
+      sse_complex_interleaved_store( x_re, x_im, (float *)( z + i ) );
+      i += SIMD_LENGTH_float;
     }
   }
-  
-  if( thread == 0 && start != end )
-  PROF_float_STOP( _LA8, (double)(end-start)/(double)l->inner_vector_size );
+
+  if ( thread == 0 && start != end ) PROF_float_STOP( _LA8, (double)( end - start ) / (double)l->inner_vector_size );
 }
 #endif
 
@@ -193,30 +195,30 @@ void vector_float_saxpy( vector_float z, vector_float x, vector_float y, complex
  * @param end index after the last
  * @param l level
  */
-void vector_double_saxpy( vector_double z, vector_double x, vector_double y, complex_double alpha, int start, int end, level_struct *l ) {
-  
+void vector_double_saxpy( vector_double z, vector_double x, vector_double y, complex_double alpha, int start, int end,
+                          level_struct *l ) {
+
   int thread = omp_get_thread_num();
-  if (thread == 0 && start != end )
-  PROF_double_START( _LA8 );
-  
-  __m128d alpha_re = _mm_set1_pd( creal_double(alpha) );
-  __m128d alpha_im = _mm_set1_pd( cimag_double(alpha) );
-  
-  for ( int i=start; i<end; ) {
-    FOR6(
-      {
-        __m128d x_re; __m128d x_im; __m128d y_re; __m128d y_im;
-        sse_complex_deinterleaved_load_pd( (double*)(x+i), &x_re, &x_im );
-        sse_complex_deinterleaved_load_pd( (double*)(y+i), &y_re, &y_im );
-        cfmadd_pd(alpha_re, alpha_im, y_re, y_im, &x_re, &x_im);
-        sse_complex_interleaved_store_pd( x_re, x_im, (double*)(z+i) );
-        i+=SIMD_LENGTH_double;
-      }
-    )
+  if ( thread == 0 && start != end ) PROF_double_START( _LA8 );
+
+  __m128d alpha_re = _mm_set1_pd( creal_double( alpha ) );
+  __m128d alpha_im = _mm_set1_pd( cimag_double( alpha ) );
+
+  for ( int i = start; i < end; ) {
+    FOR6( {
+      __m128d x_re;
+      __m128d x_im;
+      __m128d y_re;
+      __m128d y_im;
+      sse_complex_deinterleaved_load_pd( (double *)( x + i ), &x_re, &x_im );
+      sse_complex_deinterleaved_load_pd( (double *)( y + i ), &y_re, &y_im );
+      cfmadd_pd( alpha_re, alpha_im, y_re, y_im, &x_re, &x_im );
+      sse_complex_interleaved_store_pd( x_re, x_im, (double *)( z + i ) );
+      i += SIMD_LENGTH_double;
+    } )
   }
-  
-  if( thread == 0 && start != end )
-  PROF_double_STOP( _LA8, (double)(end-start)/(double)l->inner_vector_size );
+
+  if ( thread == 0 && start != end ) PROF_double_STOP( _LA8, (double)( end - start ) / (double)l->inner_vector_size );
 }
 #endif
 
@@ -235,9 +237,9 @@ void vector_double_saxpy( vector_double z, vector_double x, vector_double y, com
  * @param threading thread information
  * @return the inner product, on all threads
  */
-complex_double global_inner_product_double_cpu( vector_double *V, vector_double psi,
-               complex_double *result, int n, int start, int end, gmres_double_struct *p,
-               level_struct *l, struct Thread *threading ) {
+complex_double global_inner_product_double_cpu( vector_double *V, vector_double psi, complex_double *result, int n,
+                                                int start, int end, gmres_double_struct *p, level_struct *l,
+                                                struct Thread *threading ) {
 
   vector_double phi = V[0];
 
@@ -246,68 +248,71 @@ complex_double global_inner_product_double_cpu( vector_double *V, vector_double 
 
   int thread_start;
   int thread_end;
-  compute_core_start_end(start, end, &thread_start, &thread_end, l, threading);
-  
-  SYNC_CORES(threading)
-  
+  compute_core_start_end( start, end, &thread_start, &thread_end, l, threading );
+
+  SYNC_CORES( threading )
+
   __m128d alpha_re = _mm_setzero_pd();
   __m128d alpha_im = _mm_setzero_pd();
-  
+
   if ( l->depth == 0 ) {
-    for( int i=thread_start; i<thread_end; ) {
-      FOR3(
-        {
-          __m128d phi_re; __m128d phi_im;
-          __m128d psi_re; __m128d psi_im;
-          sse_complex_deinterleaved_load_pd( (double*)(phi+i), &phi_re, &phi_im );
-          sse_complex_deinterleaved_load_pd( (double*)(psi+i), &psi_re, &psi_im );
-          cfmadd_conj_pd( phi_re, phi_im, psi_re, psi_im, &alpha_re, &alpha_im );
-          i+=SIMD_LENGTH_double;
-        }
-      )
+    for ( int i = thread_start; i < thread_end; ) {
+      FOR3( {
+        __m128d phi_re;
+        __m128d phi_im;
+        __m128d psi_re;
+        __m128d psi_im;
+        sse_complex_deinterleaved_load_pd( (double *)( phi + i ), &phi_re, &phi_im );
+        sse_complex_deinterleaved_load_pd( (double *)( psi + i ), &psi_re, &psi_im );
+        cfmadd_conj_pd( phi_re, phi_im, psi_re, psi_im, &alpha_re, &alpha_im );
+        i += SIMD_LENGTH_double;
+      } )
     }
   } else {
-    for( int i=thread_start; i<thread_end; ) {
-      __m128d phi_re; __m128d phi_im;
-      __m128d psi_re; __m128d psi_im;
-      sse_complex_deinterleaved_load_pd( (double*)(phi+i), &phi_re, &phi_im );
-      sse_complex_deinterleaved_load_pd( (double*)(psi+i), &psi_re, &psi_im );
+    for ( int i = thread_start; i < thread_end; ) {
+      __m128d phi_re;
+      __m128d phi_im;
+      __m128d psi_re;
+      __m128d psi_im;
+      sse_complex_deinterleaved_load_pd( (double *)( phi + i ), &phi_re, &phi_im );
+      sse_complex_deinterleaved_load_pd( (double *)( psi + i ), &psi_re, &psi_im );
       cfmadd_conj_pd( phi_re, phi_im, psi_re, psi_im, &alpha_re, &alpha_im );
-      i+=SIMD_LENGTH_double;
+      i += SIMD_LENGTH_double;
     }
   }
-  
-  local_alpha = sse_reduce_add_pd( alpha_re ) + I* sse_reduce_add_pd( alpha_im );
+
+  local_alpha = sse_reduce_add_pd( alpha_re ) + I * sse_reduce_add_pd( alpha_im );
 
   // sum over cores
-  START_NO_HYPERTHREADS(threading)
-  ((complex_double *)threading->workspace)[threading->core] = local_alpha;
-  END_NO_HYPERTHREADS(threading)
+  START_NO_HYPERTHREADS( threading )
+  ( (complex_double *)threading->workspace )[threading->core] = local_alpha;
+  END_NO_HYPERTHREADS( threading )
   // master sums up all results
-  SYNC_CORES(threading)
-  START_MASTER(threading)
-  for(int i=1; i<threading->n_core; i++)
-    ((complex_double *)threading->workspace)[0] += ((complex_double *)threading->workspace)[i];
-  local_alpha = ((complex_double *)threading->workspace)[0];
-  END_MASTER(threading)
-  
+  SYNC_CORES( threading )
+  START_MASTER( threading )
+  for ( int i = 1; i < threading->n_core; i++ )
+    ( (complex_double *)threading->workspace )[0] += ( (complex_double *)threading->workspace )[i];
+  local_alpha = ( (complex_double *)threading->workspace )[0];
+  END_MASTER( threading )
+
   if ( g.num_processes > 1 ) {
-    START_MASTER(threading)
+    START_MASTER( threading )
     PROF_double_START( _ALLR );
-    MPI_Allreduce( &local_alpha, &global_alpha, 1, MPI_COMPLEX_double, MPI_SUM, (l->depth==0)?g.comm_cart:l->gs_double.level_comm );
+    MPI_Allreduce( &local_alpha, &global_alpha, 1, MPI_COMPLEX_double, MPI_SUM,
+                   ( l->depth == 0 ) ? g.comm_cart : l->gs_double.level_comm );
     PROF_double_STOP( _ALLR, 1 );
-    ((complex_double *)threading->workspace)[0] = global_alpha;
-    END_MASTER(threading)
+    ( (complex_double *)threading->workspace )[0] = global_alpha;
+    END_MASTER( threading )
     // all threads need the result of the norm
-    SYNC_MASTER_TO_ALL(threading)
-    global_alpha = ((complex_double *)threading->workspace)[0];
-    PROF_double_STOP( _GIP, (double)(end-start)/(double)l->inner_vector_size, threading );
+    SYNC_MASTER_TO_ALL( threading )
+    global_alpha = ( (complex_double *)threading->workspace )[0];
+    PROF_double_STOP( _GIP, (double)( end - start ) / (double)l->inner_vector_size, threading );
     return global_alpha;
   } else {
     // all threads need the result of the norm
-    SYNC_MASTER_TO_ALL(threading)
-    local_alpha = ((complex_double *)threading->workspace)[0];
-    PROF_double_STOP( _GIP, (double)(end-start)/(double)l->inner_vector_size, threading );
+    SYNC_MASTER_TO_ALL( threading )
+    local_alpha = ( (complex_double *)threading->workspace )[0];
+    PROF_double_STOP( _GIP, (double)( end - start ) / (double)l->inner_vector_size, threading );
     return local_alpha;
   }
 }
@@ -328,9 +333,9 @@ complex_double global_inner_product_double_cpu( vector_double *V, vector_double 
  * @param threading thread information
  * @return the inner product, on all threads
  */
-complex_float global_inner_product_float_cpu( vector_float *V, vector_float psi,
-              complex_float *result, int n, int start, int end, gmres_float_struct *p,
-              level_struct *l, struct Thread *threading ) {
+complex_float global_inner_product_float_cpu( vector_float *V, vector_float psi, complex_float *result, int n,
+                                              int start, int end, gmres_float_struct *p, level_struct *l,
+                                              struct Thread *threading ) {
 
   vector_float phi = V[0];
 
@@ -339,75 +344,78 @@ complex_float global_inner_product_float_cpu( vector_float *V, vector_float psi,
 
   int thread_start;
   int thread_end;
-  compute_core_start_end(start, end, &thread_start, &thread_end, l, threading);
-  
-  SYNC_CORES(threading)
-  
+  compute_core_start_end( start, end, &thread_start, &thread_end, l, threading );
+
+  SYNC_CORES( threading )
+
   __m128 alpha_re = _mm_setzero_ps();
   __m128 alpha_im = _mm_setzero_ps();
-  
-  float *phif = (float*)(phi+thread_start);
-  float *psif = (float*)(psi+thread_start);
-  
+
+  float *phif = (float *)( phi + thread_start );
+  float *psif = (float *)( psi + thread_start );
+
   if ( l->depth == 0 ) {
-    for( int i=thread_start; i<thread_end; ) {
-      FOR3(
-        {
-          __m128 phi_re; __m128 phi_im;
-          __m128 psi_re; __m128 psi_im;
-          sse_complex_deinterleaved_load( phif, &phi_re, &phi_im );
-          sse_complex_deinterleaved_load( psif, &psi_re, &psi_im );
-          cfmadd_conj( phi_re, phi_im, psi_re, psi_im, &alpha_re, &alpha_im );
-          phif += 8;
-          psif += 8;
-          i+=SIMD_LENGTH_float;
-        }
-      )
+    for ( int i = thread_start; i < thread_end; ) {
+      FOR3( {
+        __m128 phi_re;
+        __m128 phi_im;
+        __m128 psi_re;
+        __m128 psi_im;
+        sse_complex_deinterleaved_load( phif, &phi_re, &phi_im );
+        sse_complex_deinterleaved_load( psif, &psi_re, &psi_im );
+        cfmadd_conj( phi_re, phi_im, psi_re, psi_im, &alpha_re, &alpha_im );
+        phif += 8;
+        psif += 8;
+        i += SIMD_LENGTH_float;
+      } )
     }
   } else {
-    for( int i=thread_start; i<thread_end; ) {
-      __m128 phi_re; __m128 phi_im;
-      __m128 psi_re; __m128 psi_im;
+    for ( int i = thread_start; i < thread_end; ) {
+      __m128 phi_re;
+      __m128 phi_im;
+      __m128 psi_re;
+      __m128 psi_im;
       sse_complex_deinterleaved_load( phif, &phi_re, &phi_im );
       sse_complex_deinterleaved_load( psif, &psi_re, &psi_im );
       cfmadd_conj( phi_re, phi_im, psi_re, psi_im, &alpha_re, &alpha_im );
       phif += 8;
       psif += 8;
-      i+=SIMD_LENGTH_float;
+      i += SIMD_LENGTH_float;
     }
   }
-  
-  local_alpha = sse_reduce_add_ps( alpha_re ) + I* sse_reduce_add_ps( alpha_im );
+
+  local_alpha = sse_reduce_add_ps( alpha_re ) + I * sse_reduce_add_ps( alpha_im );
 
   // sum over cores
-  START_NO_HYPERTHREADS(threading)
-  ((complex_float *)threading->workspace)[threading->core] = local_alpha;
-  END_NO_HYPERTHREADS(threading)
+  START_NO_HYPERTHREADS( threading )
+  ( (complex_float *)threading->workspace )[threading->core] = local_alpha;
+  END_NO_HYPERTHREADS( threading )
   // master sums up all results
-  SYNC_CORES(threading)
-  START_MASTER(threading)
-  for(int i=1; i<threading->n_core; i++)
-    ((complex_float *)threading->workspace)[0] += ((complex_float *)threading->workspace)[i];
-  local_alpha = ((complex_float *)threading->workspace)[0];
-  END_MASTER(threading)
-  
+  SYNC_CORES( threading )
+  START_MASTER( threading )
+  for ( int i = 1; i < threading->n_core; i++ )
+    ( (complex_float *)threading->workspace )[0] += ( (complex_float *)threading->workspace )[i];
+  local_alpha = ( (complex_float *)threading->workspace )[0];
+  END_MASTER( threading )
+
   if ( g.num_processes > 1 ) {
-    START_MASTER(threading)
+    START_MASTER( threading )
     PROF_float_START( _ALLR );
-    MPI_Allreduce( &local_alpha, &global_alpha, 1, MPI_COMPLEX_float, MPI_SUM, (l->depth==0)?g.comm_cart:l->gs_float.level_comm );
+    MPI_Allreduce( &local_alpha, &global_alpha, 1, MPI_COMPLEX_float, MPI_SUM,
+                   ( l->depth == 0 ) ? g.comm_cart : l->gs_float.level_comm );
     PROF_float_STOP( _ALLR, 1 );
-    ((complex_float *)threading->workspace)[0] = global_alpha;
-    END_MASTER(threading)
+    ( (complex_float *)threading->workspace )[0] = global_alpha;
+    END_MASTER( threading )
     // all threads need the result of the norm
-    SYNC_MASTER_TO_ALL(threading)
-    global_alpha = ((complex_float *)threading->workspace)[0];
-    PROF_float_STOP( _GIP, (double)(end-start)/(double)l->inner_vector_size, threading );
+    SYNC_MASTER_TO_ALL( threading )
+    global_alpha = ( (complex_float *)threading->workspace )[0];
+    PROF_float_STOP( _GIP, (double)( end - start ) / (double)l->inner_vector_size, threading );
     return global_alpha;
   } else {
     // all threads need the result of the norm
-    SYNC_MASTER_TO_ALL(threading)
-    local_alpha = ((complex_float *)threading->workspace)[0];
-    PROF_float_STOP( _GIP, (double)(end-start)/(double)l->inner_vector_size, threading );
+    SYNC_MASTER_TO_ALL( threading )
+    local_alpha = ( (complex_float *)threading->workspace )[0];
+    PROF_float_STOP( _GIP, (double)( end - start ) / (double)l->inner_vector_size, threading );
     return local_alpha;
   }
 }
@@ -425,49 +433,50 @@ complex_float global_inner_product_float_cpu( vector_float *V, vector_float psi,
  * @return the norm, on all threads
  */
 double global_norm_double( vector_double x, int start, int end, level_struct *l, struct Thread *threading ) {
-  
+
   PROF_double_START( _GIP, threading );
-  
+
   double local_alpha = 0, global_alpha = 0;
 
   int thread_start;
   int thread_end;
-  compute_core_start_end(start, end, &thread_start, &thread_end, l, threading);
-  
-  SYNC_CORES(threading)
-  
-  VECTOR_FOR( int i=thread_start, i<thread_end, local_alpha += NORM_SQUARE_double(x[i]), i++, l );
+  compute_core_start_end( start, end, &thread_start, &thread_end, l, threading );
+
+  SYNC_CORES( threading )
+
+  VECTOR_FOR( int i = thread_start, i < thread_end, local_alpha += NORM_SQUARE_double( x[i] ), i++, l );
 
   // sum over cores
-  START_NO_HYPERTHREADS(threading)
-  ((double *)threading->workspace)[threading->core] = local_alpha;
-  END_NO_HYPERTHREADS(threading)
+  START_NO_HYPERTHREADS( threading )
+  ( (double *)threading->workspace )[threading->core] = local_alpha;
+  END_NO_HYPERTHREADS( threading )
   // master sums up all results
-  SYNC_CORES(threading)
-  START_MASTER(threading)
-  for(int i=1; i<threading->n_core; i++)
-    ((double *)threading->workspace)[0] += ((double *)threading->workspace)[i];
-  local_alpha = ((double *)threading->workspace)[0];
-  END_MASTER(threading)
+  SYNC_CORES( threading )
+  START_MASTER( threading )
+  for ( int i = 1; i < threading->n_core; i++ )
+    ( (double *)threading->workspace )[0] += ( (double *)threading->workspace )[i];
+  local_alpha = ( (double *)threading->workspace )[0];
+  END_MASTER( threading )
 
   if ( g.num_processes > 1 ) {
-    START_MASTER(threading)
+    START_MASTER( threading )
     PROF_double_START( _ALLR );
-    MPI_Allreduce( &local_alpha, &global_alpha, 1, MPI_double, MPI_SUM, (l->depth==0)?g.comm_cart:l->gs_double.level_comm );
+    MPI_Allreduce( &local_alpha, &global_alpha, 1, MPI_double, MPI_SUM,
+                   ( l->depth == 0 ) ? g.comm_cart : l->gs_double.level_comm );
     PROF_double_STOP( _ALLR, 1 );
-    ((double *)threading->workspace)[0] = global_alpha;
-    END_MASTER(threading)
+    ( (double *)threading->workspace )[0] = global_alpha;
+    END_MASTER( threading )
     // all threads need the result of the norm
-    SYNC_MASTER_TO_ALL(threading)
-    global_alpha = ((double *)threading->workspace)[0];
-    PROF_double_STOP( _GIP, (double)(end-start)/(double)l->inner_vector_size, threading );
-    return (double)sqrt((double)global_alpha);
+    SYNC_MASTER_TO_ALL( threading )
+    global_alpha = ( (double *)threading->workspace )[0];
+    PROF_double_STOP( _GIP, (double)( end - start ) / (double)l->inner_vector_size, threading );
+    return (double)sqrt( (double)global_alpha );
   } else {
     // all threads need the result of the norm
-    SYNC_MASTER_TO_ALL(threading)
-    local_alpha = ((double *)threading->workspace)[0];
-    PROF_double_STOP( _GIP, (double)(end-start)/(double)l->inner_vector_size, threading );
-    return (double)sqrt((double)local_alpha);
+    SYNC_MASTER_TO_ALL( threading )
+    local_alpha = ( (double *)threading->workspace )[0];
+    PROF_double_STOP( _GIP, (double)( end - start ) / (double)l->inner_vector_size, threading );
+    return (double)sqrt( (double)local_alpha );
   }
 }
 #endif
@@ -484,69 +493,68 @@ double global_norm_double( vector_double x, int start, int end, level_struct *l,
  * @return the norm, on all threads
  */
 float global_norm_float( vector_float x, int start, int end, level_struct *l, struct Thread *threading ) {
-  
+
   PROF_float_START( _GIP, threading );
-  
+
   float local_alpha = 0, global_alpha = 0;
 
   int thread_start;
   int thread_end;
-  compute_core_start_end(start, end, &thread_start, &thread_end, l, threading);
-  
-  SYNC_CORES(threading)
-  
-  __m128 alpha = _mm_setzero_ps(); 
-  
-  if ( l->depth == 0 ) {       
-    for( int i=thread_start; i<thread_end; ) {
-      FOR6(
-        {
-          __m128 phi = _mm_loadu_ps((float*)(x+i));
-          alpha = sse_fmadd( phi, phi, alpha );
-          i += 2;
-        }
-      )
+  compute_core_start_end( start, end, &thread_start, &thread_end, l, threading );
+
+  SYNC_CORES( threading )
+
+  __m128 alpha = _mm_setzero_ps();
+
+  if ( l->depth == 0 ) {
+    for ( int i = thread_start; i < thread_end; ) {
+      FOR6( {
+        __m128 phi = _mm_loadu_ps( (float *)( x + i ) );
+        alpha = sse_fmadd( phi, phi, alpha );
+        i += 2;
+      } )
     }
   } else {
-    for( int i=thread_start; i<thread_end; ) {
-      __m128 phi = _mm_loadu_ps((float*)(x+i));
+    for ( int i = thread_start; i < thread_end; ) {
+      __m128 phi = _mm_loadu_ps( (float *)( x + i ) );
       alpha = sse_fmadd( phi, phi, alpha );
       i += 2;
     }
   }
-  
+
   local_alpha = sse_reduce_add_ps( alpha );
 
   // sum over cores
-  START_NO_HYPERTHREADS(threading)
-  ((float *)threading->workspace)[threading->core] = local_alpha;
-  END_NO_HYPERTHREADS(threading)
+  START_NO_HYPERTHREADS( threading )
+  ( (float *)threading->workspace )[threading->core] = local_alpha;
+  END_NO_HYPERTHREADS( threading )
   // master sums up all results
-  SYNC_CORES(threading)
-  START_MASTER(threading)
-  for(int i=1; i<threading->n_core; i++)
-    ((float *)threading->workspace)[0] += ((float *)threading->workspace)[i];
-  local_alpha = ((float *)threading->workspace)[0];
-  END_MASTER(threading)
+  SYNC_CORES( threading )
+  START_MASTER( threading )
+  for ( int i = 1; i < threading->n_core; i++ )
+    ( (float *)threading->workspace )[0] += ( (float *)threading->workspace )[i];
+  local_alpha = ( (float *)threading->workspace )[0];
+  END_MASTER( threading )
 
   if ( g.num_processes > 1 ) {
-    START_MASTER(threading)
+    START_MASTER( threading )
     PROF_float_START( _ALLR );
-    MPI_Allreduce( &local_alpha, &global_alpha, 1, MPI_float, MPI_SUM, (l->depth==0)?g.comm_cart:l->gs_float.level_comm );
+    MPI_Allreduce( &local_alpha, &global_alpha, 1, MPI_float, MPI_SUM,
+                   ( l->depth == 0 ) ? g.comm_cart : l->gs_float.level_comm );
     PROF_float_STOP( _ALLR, 1 );
-    ((float *)threading->workspace)[0] = global_alpha;
-    END_MASTER(threading)
+    ( (float *)threading->workspace )[0] = global_alpha;
+    END_MASTER( threading )
     // all threads need the result of the norm
-    SYNC_MASTER_TO_ALL(threading)
-    global_alpha = ((float *)threading->workspace)[0];
-    PROF_float_STOP( _GIP, (double)(end-start)/(double)l->inner_vector_size, threading );
-    return (float)sqrt((double)global_alpha);
+    SYNC_MASTER_TO_ALL( threading )
+    global_alpha = ( (float *)threading->workspace )[0];
+    PROF_float_STOP( _GIP, (double)( end - start ) / (double)l->inner_vector_size, threading );
+    return (float)sqrt( (double)global_alpha );
   } else {
     // all threads need the result of the norm
-    SYNC_MASTER_TO_ALL(threading)
-    local_alpha = ((float *)threading->workspace)[0];
-    PROF_float_STOP( _GIP, (double)(end-start)/(double)l->inner_vector_size, threading );
-    return (float)sqrt((double)local_alpha);
+    SYNC_MASTER_TO_ALL( threading )
+    local_alpha = ( (float *)threading->workspace )[0];
+    PROF_float_STOP( _GIP, (double)( end - start ) / (double)l->inner_vector_size, threading );
+    return (float)sqrt( (double)local_alpha );
   }
 }
 #endif
@@ -564,55 +572,52 @@ float global_norm_float( vector_float x, int start, int end, level_struct *l, st
  * @param end index after the last
  * @param l level
  */
-void vector_double_multi_saxpy( vector_double z, vector_double *V, complex_double *alpha,
-                                int sign, int count, int start, int end, level_struct *l ) {
+void vector_double_multi_saxpy( vector_double z, vector_double *V, complex_double *alpha, int sign, int count,
+                                int start, int end, level_struct *l ) {
 
   int thread = omp_get_thread_num();
-  if (thread == 0 && start != end )
-  PROF_double_START( _LA8 );
-  
+  if ( thread == 0 && start != end ) PROF_double_START( _LA8 );
+
   int flag = 0;
-  __m128d alpha_re[count]; __m128d alpha_im[count];
-  for ( int c=0; c<count; c++ ) {
-    alpha_re[c] = _mm_set1_pd( sign*creal_double(alpha[c]) );
-    alpha_im[c] = _mm_set1_pd( sign*cimag_double(alpha[c]) );
-    if ( cimag_double(alpha[c]) > EPS_double || -cimag_double(alpha[c]) > EPS_double )
-      flag = 1;
+  __m128d alpha_re[count];
+  __m128d alpha_im[count];
+  for ( int c = 0; c < count; c++ ) {
+    alpha_re[c] = _mm_set1_pd( sign * creal_double( alpha[c] ) );
+    alpha_im[c] = _mm_set1_pd( sign * cimag_double( alpha[c] ) );
+    if ( cimag_double( alpha[c] ) > EPS_double || -cimag_double( alpha[c] ) > EPS_double ) flag = 1;
   }
-  
+
   if ( flag == 0 ) {
-    for ( int c=0; c<count; c++ ) {
-      for ( int i=start; i<end; ) {
-        FOR12(
-          {
-            __m128d z_re = _mm_loadu_pd( (double*)(z+i) );
-            __m128d V_re = _mm_loadu_pd( (double*)(V[c]+i) );
-            z_re = sse_fmadd_pd( alpha_re[c], V_re, z_re );
-            _mm_storeu_pd( (double*)(z+i), z_re );
-            i++;
-          }
-        )
+    for ( int c = 0; c < count; c++ ) {
+      for ( int i = start; i < end; ) {
+        FOR12( {
+          __m128d z_re = _mm_loadu_pd( (double *)( z + i ) );
+          __m128d V_re = _mm_loadu_pd( (double *)( V[c] + i ) );
+          z_re = sse_fmadd_pd( alpha_re[c], V_re, z_re );
+          _mm_storeu_pd( (double *)( z + i ), z_re );
+          i++;
+        } )
       }
     }
   } else {
-    for ( int c=0; c<count; c++ ) {
-      for ( int i=start; i<end; ) {
-        FOR6(
-          {
-            __m128d z_re; __m128d z_im; __m128d V_re; __m128d V_im; 
-            sse_complex_deinterleaved_load_pd( (double*)(z+i), &z_re, &z_im );
-            sse_complex_deinterleaved_load_pd( (double*)(V[c]+i), &V_re, &V_im );
-            cfmadd_pd(alpha_re[c], alpha_im[c], V_re, V_im, &z_re, &z_im);
-            sse_complex_interleaved_store_pd( z_re, z_im, (double*)(z+i) );
-            i += SIMD_LENGTH_double;
-          }
-        )
+    for ( int c = 0; c < count; c++ ) {
+      for ( int i = start; i < end; ) {
+        FOR6( {
+          __m128d z_re;
+          __m128d z_im;
+          __m128d V_re;
+          __m128d V_im;
+          sse_complex_deinterleaved_load_pd( (double *)( z + i ), &z_re, &z_im );
+          sse_complex_deinterleaved_load_pd( (double *)( V[c] + i ), &V_re, &V_im );
+          cfmadd_pd( alpha_re[c], alpha_im[c], V_re, V_im, &z_re, &z_im );
+          sse_complex_interleaved_store_pd( z_re, z_im, (double *)( z + i ) );
+          i += SIMD_LENGTH_double;
+        } )
       }
     }
   }
-  
-  if( thread == 0 && start != end )
-  PROF_double_STOP( _LA8, (double)(count) );
+
+  if ( thread == 0 && start != end ) PROF_double_STOP( _LA8, (double)( count ) );
 }
 #endif
 
@@ -629,81 +634,77 @@ void vector_double_multi_saxpy( vector_double z, vector_double *V, complex_doubl
  * @param end index after the last
  * @param l level
  */
-void vector_float_multi_saxpy( vector_float z, vector_float *V, complex_float *alpha,
-                               int sign, int count, int start, int end, level_struct *l ) {
+void vector_float_multi_saxpy( vector_float z, vector_float *V, complex_float *alpha, int sign, int count, int start,
+                               int end, level_struct *l ) {
 
-  __m128 V_re; __m128 V_im;
-  __m128 z_re; __m128 z_im;
-  __m128 alpha_re[count]; __m128 alpha_im[count];
+  __m128 V_re;
+  __m128 V_im;
+  __m128 z_re;
+  __m128 z_im;
+  __m128 alpha_re[count];
+  __m128 alpha_im[count];
   int flag = 0;
-  
+
   int thread = omp_get_thread_num();
-  if (thread == 0 && start != end )
-  PROF_float_START( _LA8 );
-  
-  for ( int c=0; c<count; c++ ) {
-    alpha_re[c] = _mm_set1_ps( sign*creal_float(alpha[c]) );
-    alpha_im[c] = _mm_set1_ps( sign*cimag_float(alpha[c]) );
-    if ( cimag_float(alpha[c]) > EPS_float || -cimag_float(alpha[c]) > EPS_float )
-      flag = 1;
+  if ( thread == 0 && start != end ) PROF_float_START( _LA8 );
+
+  for ( int c = 0; c < count; c++ ) {
+    alpha_re[c] = _mm_set1_ps( sign * creal_float( alpha[c] ) );
+    alpha_im[c] = _mm_set1_ps( sign * cimag_float( alpha[c] ) );
+    if ( cimag_float( alpha[c] ) > EPS_float || -cimag_float( alpha[c] ) > EPS_float ) flag = 1;
   }
-  
+
   if ( l->depth == 0 ) {
     if ( flag == 0 ) {
-      for ( int c=0; c<count; c++ ) {
-        for ( int i=start; i<end; ) {
-          FOR6(
-            {
-              z_re = _mm_loadu_ps( (float*)(z+i) );
-              V_re = _mm_loadu_ps( (float*)(V[c]+i) );
-              z_re = sse_fmadd( alpha_re[c], V_re, z_re );
-              _mm_storeu_ps( (float*)(z+i), z_re );
-              i+=2;
-            }
-          )
+      for ( int c = 0; c < count; c++ ) {
+        for ( int i = start; i < end; ) {
+          FOR6( {
+            z_re = _mm_loadu_ps( (float *)( z + i ) );
+            V_re = _mm_loadu_ps( (float *)( V[c] + i ) );
+            z_re = sse_fmadd( alpha_re[c], V_re, z_re );
+            _mm_storeu_ps( (float *)( z + i ), z_re );
+            i += 2;
+          } )
         }
       }
     } else {
-      for ( int c=0; c<count; c++ ) {
-        for ( int i=start; i<end; ) {
-          FOR3(
-            {
-              sse_complex_deinterleaved_load( (float*)(z+i), &z_re, &z_im );
-              sse_complex_deinterleaved_load( (float*)(V[c]+i), &V_re, &V_im );
-              cfmadd(alpha_re[c], alpha_im[c], V_re, V_im, &z_re, &z_im);
-              sse_complex_interleaved_store( z_re, z_im, (float*)(z+i) );
-              i+=SIMD_LENGTH_float;
-            }
-          )
+      for ( int c = 0; c < count; c++ ) {
+        for ( int i = start; i < end; ) {
+          FOR3( {
+            sse_complex_deinterleaved_load( (float *)( z + i ), &z_re, &z_im );
+            sse_complex_deinterleaved_load( (float *)( V[c] + i ), &V_re, &V_im );
+            cfmadd( alpha_re[c], alpha_im[c], V_re, V_im, &z_re, &z_im );
+            sse_complex_interleaved_store( z_re, z_im, (float *)( z + i ) );
+            i += SIMD_LENGTH_float;
+          } )
         }
       }
     }
   } else {
     if ( flag == 0 ) {
-      for ( int c=0; c<count; c++ ) {
-        for ( int i=start; i<end; ) {
-          z_re = _mm_loadu_ps( (float*)(z+i) );
-          V_re = _mm_loadu_ps( (float*)(V[c]+i) );
+      for ( int c = 0; c < count; c++ ) {
+        for ( int i = start; i < end; ) {
+          z_re = _mm_loadu_ps( (float *)( z + i ) );
+          V_re = _mm_loadu_ps( (float *)( V[c] + i ) );
           z_re = sse_fmadd( alpha_re[c], V_re, z_re );
-          _mm_storeu_ps( (float*)(z+i), z_re );
-          i+=2;
+          _mm_storeu_ps( (float *)( z + i ), z_re );
+          i += 2;
         }
       }
     } else {
-      for ( int c=0; c<count; c++ ) {
-        for ( int i=start; i<end; ) {
-          sse_complex_deinterleaved_load( (float*)(z+i), &z_re, &z_im );
-          sse_complex_deinterleaved_load( (float*)(V[c]+i), &V_re, &V_im );
-          cfmadd(alpha_re[c], alpha_im[c], V_re, V_im, &z_re, &z_im);
-          sse_complex_interleaved_store( z_re, z_im, (float*)(z+i) );
-          i+=SIMD_LENGTH_float;
+      for ( int c = 0; c < count; c++ ) {
+        for ( int i = start; i < end; ) {
+          sse_complex_deinterleaved_load( (float *)( z + i ), &z_re, &z_im );
+          sse_complex_deinterleaved_load( (float *)( V[c] + i ), &V_re, &V_im );
+          cfmadd( alpha_re[c], alpha_im[c], V_re, V_im, &z_re, &z_im );
+          sse_complex_interleaved_store( z_re, z_im, (float *)( z + i ) );
+          i += SIMD_LENGTH_float;
         }
       }
     }
   }
-  
-  if( thread == 0 && start != end )
-  PROF_float_STOP( _LA8, (double)(count) );
+
+  if ( thread == 0 && start != end ) PROF_float_STOP( _LA8, (double)( count ) );
 }
 #endif
 
@@ -721,65 +722,64 @@ void vector_float_multi_saxpy( vector_float z, vector_float *V, complex_float *a
  * @param l level
  * @param threading thread information
  */
-void process_multi_inner_product_MP( int count, complex_double *results, vector_float *phi,
-                                     vector_float psi, int start, int end, level_struct *l,
-                                     struct Thread *threading ) {
+void process_multi_inner_product_MP( int count, complex_double *results, vector_float *phi, vector_float psi, int start,
+                                     int end, level_struct *l, struct Thread *threading ) {
 
   PROF_float_START( _PIP, threading );
   int i;
-  for(int c=0; c<count; c++)
-    results[c] = 0.0;
+  for ( int c = 0; c < count; c++ ) results[c] = 0.0;
 
   int thread_start;
   int thread_end;
 
-  SYNC_CORES(threading)
-  
-  compute_core_start_end_custom(start, end, &thread_start, &thread_end, l, threading, 12);
-  
+  SYNC_CORES( threading )
+
+  compute_core_start_end_custom( start, end, &thread_start, &thread_end, l, threading, 12 );
+
   __m128 result_re = _mm_setzero_ps();
   __m128 result_im = _mm_setzero_ps();
-  
-  for( int c=0; c<count; c++) {
-    for ( i=thread_start; i<thread_end; i+=12 ) {
-      __m128 psi_re; __m128 psi_im;
-      __m128 phi_re; __m128 phi_im;
+
+  for ( int c = 0; c < count; c++ ) {
+    for ( i = thread_start; i < thread_end; i += 12 ) {
+      __m128 psi_re;
+      __m128 psi_im;
+      __m128 phi_re;
+      __m128 phi_im;
       // deinterleave complex numbers into 4 real parts and 4 imag parts
-      sse_complex_deinterleaved_load( (float*)(psi+i), &psi_re, &psi_im );
-      sse_complex_deinterleaved_load( (float*)(phi[c]+i), &phi_re, &phi_im );
-      
-      cmul_conj(phi_re, phi_im, psi_re, psi_im, &result_re, &result_im);
-      
-      sse_complex_deinterleaved_load( (float*)(psi+i+4), &psi_re, &psi_im );
-      sse_complex_deinterleaved_load( (float*)(phi[c]+i+4), &phi_re, &phi_im );
-      
-      cfmadd_conj(phi_re, phi_im, psi_re, psi_im, &result_re, &result_im);
-      
-      sse_complex_deinterleaved_load( (float*)(psi+i+8), &psi_re, &psi_im );
-      sse_complex_deinterleaved_load( (float*)(phi[c]+i+8), &phi_re, &phi_im );
-      
-      cfmadd_conj(phi_re, phi_im, psi_re, psi_im, &result_re, &result_im);
-      
-      results[c] += sse_reduce_add_ps(result_re) + I* sse_reduce_add_ps(result_im);
+      sse_complex_deinterleaved_load( (float *)( psi + i ), &psi_re, &psi_im );
+      sse_complex_deinterleaved_load( (float *)( phi[c] + i ), &phi_re, &phi_im );
+
+      cmul_conj( phi_re, phi_im, psi_re, psi_im, &result_re, &result_im );
+
+      sse_complex_deinterleaved_load( (float *)( psi + i + 4 ), &psi_re, &psi_im );
+      sse_complex_deinterleaved_load( (float *)( phi[c] + i + 4 ), &phi_re, &phi_im );
+
+      cfmadd_conj( phi_re, phi_im, psi_re, psi_im, &result_re, &result_im );
+
+      sse_complex_deinterleaved_load( (float *)( psi + i + 8 ), &psi_re, &psi_im );
+      sse_complex_deinterleaved_load( (float *)( phi[c] + i + 8 ), &phi_re, &phi_im );
+
+      cfmadd_conj( phi_re, phi_im, psi_re, psi_im, &result_re, &result_im );
+
+      results[c] += sse_reduce_add_ps( result_re ) + I * sse_reduce_add_ps( result_im );
     }
   }
 
-  START_NO_HYPERTHREADS(threading)
-  ((complex_double **)threading->workspace)[threading->core] = results;
-  END_NO_HYPERTHREADS(threading)
+  START_NO_HYPERTHREADS( threading )
+  ( (complex_double **)threading->workspace )[threading->core] = results;
+  END_NO_HYPERTHREADS( threading )
   // master sums up all results
-  SYNC_CORES(threading)
-  START_MASTER(threading)
-  for(int c=0; c<count; c++)
-    for(int i=1; i<threading->n_core; i++)
-      ((complex_double **)threading->workspace)[0][c] += ((complex_double **)threading->workspace)[i][c];
-  END_MASTER(threading)
+  SYNC_CORES( threading )
+  START_MASTER( threading )
+  for ( int c = 0; c < count; c++ )
+    for ( int i = 1; i < threading->n_core; i++ )
+      ( (complex_double **)threading->workspace )[0][c] += ( (complex_double **)threading->workspace )[i][c];
+  END_MASTER( threading )
   // all threads need the result of the norm
-  SYNC_MASTER_TO_ALL(threading)
-  for(int c=0; c<count; c++)
-    results[c] = ((complex_double **)threading->workspace)[0][c];
+  SYNC_MASTER_TO_ALL( threading )
+  for ( int c = 0; c < count; c++ ) results[c] = ( (complex_double **)threading->workspace )[0][c];
 
-  PROF_float_STOP( _PIP, (double)(end-start)/(double)l->inner_vector_size, threading );
+  PROF_float_STOP( _PIP, (double)( end - start ) / (double)l->inner_vector_size, threading );
 }
 #endif
 
@@ -797,75 +797,75 @@ void process_multi_inner_product_MP( int count, complex_double *results, vector_
  * @param threading thread information
  */
 void process_multi_inner_product_float( int count, complex_float *results, vector_float *phi, vector_float psi,
-    int start, int end, level_struct *l, struct Thread *threading ) {
+                                        int start, int end, level_struct *l, struct Thread *threading ) {
 
   PROF_float_START( _PIP, threading );
   int i;
-  for(int c=0; c<count; c++)
-    results[c] = 0.0;
+  for ( int c = 0; c < count; c++ ) results[c] = 0.0;
 
   int thread_start;
   int thread_end;
 
-  SYNC_CORES(threading)
-  
+  SYNC_CORES( threading )
+
   if ( l->depth == 0 ) {
-    compute_core_start_end_custom(start, end, &thread_start, &thread_end, l, threading, 12);
-    for(int c=0; c<count; c++) {
+    compute_core_start_end_custom( start, end, &thread_start, &thread_end, l, threading, 12 );
+    for ( int c = 0; c < count; c++ ) {
       __m128 result_re = _mm_setzero_ps();
       __m128 result_im = _mm_setzero_ps();
-      for ( i=thread_start; i<thread_end; ) {
-        FOR3(
-          {
-            __m128 phi_re; __m128 phi_im;
-            __m128 psi_re; __m128 psi_im;
-            
-            // deinterleave complex numbers into 4 real parts and 4 imag parts        
-            sse_complex_deinterleaved_load( (float*)(phi[c]+i), &phi_re, &phi_im );
-            sse_complex_deinterleaved_load( (float*)(psi+i), &psi_re, &psi_im );
+      for ( i = thread_start; i < thread_end; ) {
+        FOR3( {
+          __m128 phi_re;
+          __m128 phi_im;
+          __m128 psi_re;
+          __m128 psi_im;
 
-            cfmadd_conj(phi_re, phi_im, psi_re, psi_im, &result_re, &result_im);
-            i+=SIMD_LENGTH_float;
-          }
-        )
+          // deinterleave complex numbers into 4 real parts and 4 imag parts
+          sse_complex_deinterleaved_load( (float *)( phi[c] + i ), &phi_re, &phi_im );
+          sse_complex_deinterleaved_load( (float *)( psi + i ), &psi_re, &psi_im );
+
+          cfmadd_conj( phi_re, phi_im, psi_re, psi_im, &result_re, &result_im );
+          i += SIMD_LENGTH_float;
+        } )
       }
-      results[c] += sse_reduce_add_ps(result_re) + I*sse_reduce_add_ps(result_im);
+      results[c] += sse_reduce_add_ps( result_re ) + I * sse_reduce_add_ps( result_im );
     }
   } else {
-    compute_core_start_end_custom(start, end, &thread_start, &thread_end, l, threading, 4);
-    for(int c=0; c<count; c++) {
+    compute_core_start_end_custom( start, end, &thread_start, &thread_end, l, threading, 4 );
+    for ( int c = 0; c < count; c++ ) {
       __m128 result_re = _mm_setzero_ps();
       __m128 result_im = _mm_setzero_ps();
-      for ( i=thread_start; i<thread_end; i+=SIMD_LENGTH_float ) {
-        __m128 phi_re; __m128 phi_im;
-        __m128 psi_re; __m128 psi_im;
-        
-        // deinterleave complex numbers into 4 real parts and 4 imag parts        
-        sse_complex_deinterleaved_load( (float*)(phi[c]+i), &phi_re, &phi_im );
-        sse_complex_deinterleaved_load( (float*)(psi+i), &psi_re, &psi_im );
+      for ( i = thread_start; i < thread_end; i += SIMD_LENGTH_float ) {
+        __m128 phi_re;
+        __m128 phi_im;
+        __m128 psi_re;
+        __m128 psi_im;
 
-        cfmadd_conj(phi_re, phi_im, psi_re, psi_im, &result_re, &result_im);
+        // deinterleave complex numbers into 4 real parts and 4 imag parts
+        sse_complex_deinterleaved_load( (float *)( phi[c] + i ), &phi_re, &phi_im );
+        sse_complex_deinterleaved_load( (float *)( psi + i ), &psi_re, &psi_im );
+
+        cfmadd_conj( phi_re, phi_im, psi_re, psi_im, &result_re, &result_im );
       }
-      results[c] += sse_reduce_add_ps(result_re) + I*sse_reduce_add_ps(result_im);
+      results[c] += sse_reduce_add_ps( result_re ) + I * sse_reduce_add_ps( result_im );
     }
   }
-  
-  START_NO_HYPERTHREADS(threading)
-  ((complex_float **)threading->workspace)[threading->core] = results;
-  END_NO_HYPERTHREADS(threading)
-  // master sums up all results
-  SYNC_CORES(threading)
-  START_MASTER(threading)
-  for(int c=0; c<count; c++)
-    for(int i=1; i<threading->n_core; i++)
-      ((complex_float **)threading->workspace)[0][c] += ((complex_float **)threading->workspace)[i][c];
-  END_MASTER(threading)
-  // all threads need the result of the norm
-  SYNC_MASTER_TO_ALL(threading)
-  for(int c=0; c<count; c++)
-    results[c] = ((complex_float **)threading->workspace)[0][c];
 
-  PROF_float_STOP( _PIP, (double)(count*(end-start))/(double)l->inner_vector_size, threading );
+  START_NO_HYPERTHREADS( threading )
+  ( (complex_float **)threading->workspace )[threading->core] = results;
+  END_NO_HYPERTHREADS( threading )
+  // master sums up all results
+  SYNC_CORES( threading )
+  START_MASTER( threading )
+  for ( int c = 0; c < count; c++ )
+    for ( int i = 1; i < threading->n_core; i++ )
+      ( (complex_float **)threading->workspace )[0][c] += ( (complex_float **)threading->workspace )[i][c];
+  END_MASTER( threading )
+  // all threads need the result of the norm
+  SYNC_MASTER_TO_ALL( threading )
+  for ( int c = 0; c < count; c++ ) results[c] = ( (complex_float **)threading->workspace )[0][c];
+
+  PROF_float_STOP( _PIP, (double)( count * ( end - start ) ) / (double)l->inner_vector_size, threading );
 }
 #endif
 
@@ -883,77 +883,76 @@ void process_multi_inner_product_float( int count, complex_float *results, vecto
  * @param threading thread information
  */
 void process_multi_inner_product_double( int count, complex_double *results, vector_double *phi, vector_double psi,
-    int start, int end, level_struct *l, struct Thread *threading ) {
+                                         int start, int end, level_struct *l, struct Thread *threading ) {
 
   PROF_double_START( _PIP, threading );
   int i;
-  for(int c=0; c<count; c++)
-    results[c] = 0.0;
+  for ( int c = 0; c < count; c++ ) results[c] = 0.0;
 
   int thread_start;
   int thread_end;
-  
-  SYNC_CORES(threading)
+
+  SYNC_CORES( threading )
 
   if ( l->depth == 0 ) {
-    compute_core_start_end_custom(start, end, &thread_start, &thread_end, l, threading, 12);
-    for(int c=0; c<count; c++) {
+    compute_core_start_end_custom( start, end, &thread_start, &thread_end, l, threading, 12 );
+    for ( int c = 0; c < count; c++ ) {
       __m128d result_re = _mm_setzero_pd();
       __m128d result_im = _mm_setzero_pd();
-      for ( i=thread_start; i<thread_end; ) {
-        FOR6(
-          {
-            __m128d phi_re; __m128d phi_im;
-            __m128d pdi_re; __m128d pdi_im;
-            
-            // deinterleave complex numbers into 4 real parts and 4 imag parts        
-            sse_complex_deinterleaved_load_pd( (double*)(phi[c]+i), &phi_re, &phi_im );
-            sse_complex_deinterleaved_load_pd( (double*)(psi+i), &pdi_re, &pdi_im );
+      for ( i = thread_start; i < thread_end; ) {
+        FOR6( {
+          __m128d phi_re;
+          __m128d phi_im;
+          __m128d pdi_re;
+          __m128d pdi_im;
 
-            cfmadd_conj_pd(phi_re, phi_im, pdi_re, pdi_im, &result_re, &result_im);
-            i+=SIMD_LENGTH_double;
-          }
-        )
+          // deinterleave complex numbers into 4 real parts and 4 imag parts
+          sse_complex_deinterleaved_load_pd( (double *)( phi[c] + i ), &phi_re, &phi_im );
+          sse_complex_deinterleaved_load_pd( (double *)( psi + i ), &pdi_re, &pdi_im );
+
+          cfmadd_conj_pd( phi_re, phi_im, pdi_re, pdi_im, &result_re, &result_im );
+          i += SIMD_LENGTH_double;
+        } )
       }
-      results[c] += sse_reduce_add_pd(result_re) + I*sse_reduce_add_pd(result_im);
+      results[c] += sse_reduce_add_pd( result_re ) + I * sse_reduce_add_pd( result_im );
     }
   } else {
-    compute_core_start_end_custom(start, end, &thread_start, &thread_end, l, threading, 2);
-    for(int c=0; c<count; c++) {
+    compute_core_start_end_custom( start, end, &thread_start, &thread_end, l, threading, 2 );
+    for ( int c = 0; c < count; c++ ) {
       __m128d result_re = _mm_setzero_pd();
       __m128d result_im = _mm_setzero_pd();
-      for ( i=thread_start; i<thread_end; i+=SIMD_LENGTH_double ) {
-        __m128d phi_re; __m128d phi_im;
-        __m128d pdi_re; __m128d pdi_im;
-        
-        // deinterleave complex numbers into 4 real parts and 4 imag parts        
-        sse_complex_deinterleaved_load_pd( (double*)(phi[c]+i), &phi_re, &phi_im );
-        sse_complex_deinterleaved_load_pd( (double*)(psi+i), &pdi_re, &pdi_im );
+      for ( i = thread_start; i < thread_end; i += SIMD_LENGTH_double ) {
+        __m128d phi_re;
+        __m128d phi_im;
+        __m128d pdi_re;
+        __m128d pdi_im;
 
-        cfmadd_conj_pd(phi_re, phi_im, pdi_re, pdi_im, &result_re, &result_im);
+        // deinterleave complex numbers into 4 real parts and 4 imag parts
+        sse_complex_deinterleaved_load_pd( (double *)( phi[c] + i ), &phi_re, &phi_im );
+        sse_complex_deinterleaved_load_pd( (double *)( psi + i ), &pdi_re, &pdi_im );
+
+        cfmadd_conj_pd( phi_re, phi_im, pdi_re, pdi_im, &result_re, &result_im );
       }
-      results[c] += sse_reduce_add_pd(result_re) + I*sse_reduce_add_pd(result_im);
+      results[c] += sse_reduce_add_pd( result_re ) + I * sse_reduce_add_pd( result_im );
     }
   }
-  
-  START_NO_HYPERTHREADS(threading)
-  ((complex_double **)threading->workspace)[threading->core] = results;
-  END_NO_HYPERTHREADS(threading)
-  // master sums up all results
-  SYNC_CORES(threading)
-  START_MASTER(threading)
-  for(int c=0; c<count; c++)
-    for(int i=1; i<threading->n_core; i++)
-      ((complex_double **)threading->workspace)[0][c] += ((complex_double **)threading->workspace)[i][c];
-  END_MASTER(threading)
-  // all threads need the result of the norm
-  SYNC_MASTER_TO_ALL(threading)
-  for(int c=0; c<count; c++)
-    results[c] = ((complex_double **)threading->workspace)[0][c];
 
-  PROF_double_STOP( _PIP, (double)(count*(end-start))/(double)l->inner_vector_size, threading );
+  START_NO_HYPERTHREADS( threading )
+  ( (complex_double **)threading->workspace )[threading->core] = results;
+  END_NO_HYPERTHREADS( threading )
+  // master sums up all results
+  SYNC_CORES( threading )
+  START_MASTER( threading )
+  for ( int c = 0; c < count; c++ )
+    for ( int i = 1; i < threading->n_core; i++ )
+      ( (complex_double **)threading->workspace )[0][c] += ( (complex_double **)threading->workspace )[i][c];
+  END_MASTER( threading )
+  // all threads need the result of the norm
+  SYNC_MASTER_TO_ALL( threading )
+  for ( int c = 0; c < count; c++ ) results[c] = ( (complex_double **)threading->workspace )[0][c];
+
+  PROF_double_STOP( _PIP, (double)( count * ( end - start ) ) / (double)l->inner_vector_size, threading );
 }
 #endif
 
 #endif // SSE
-

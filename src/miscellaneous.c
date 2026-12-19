@@ -15,30 +15,28 @@
  * @param datatype "float" or "double"
  * @param filename output file
  */
-void field_saver( void* phi, int length, char* datatype, char* filename ){
+void field_saver( void *phi, int length, char *datatype, char *filename ) {
   int i;
   FILE *f;
 
-  f = fopen(filename, "w");
-  if(f == NULL){
-    printf("Error opening file!\n");
+  f = fopen( filename, "w" );
+  if ( f == NULL ) {
+    printf( "Error opening file!\n" );
     return;
   }
 
-  for(i=0; i<length; i++){
+  for ( i = 0; i < length; i++ ) {
 
-    if(strcmp(datatype, "float")){
-      float buf = ((float*)phi)[i];
-      fprintf(f, "[%d]-th entry = %f+i%f\n", i, creal(buf), cimag(buf));
+    if ( strcmp( datatype, "float" ) ) {
+      float buf = ( (float *)phi )[i];
+      fprintf( f, "[%d]-th entry = %f+i%f\n", i, creal( buf ), cimag( buf ) );
+    } else {
+      double buf = ( (double *)phi )[i];
+      fprintf( f, "[%d]-th entry = %lf+i%lf\n", i, creal( buf ), cimag( buf ) );
     }
-    else{
-      double buf = ((double*)phi)[i];
-      fprintf(f, "[%d]-th entry = %lf+i%lf\n", i, creal(buf), cimag(buf));
-    }
-
   }
 
-  fclose(f);
+  fclose( f );
 }
 #endif
 
@@ -51,42 +49,41 @@ void field_saver( void* phi, int length, char* datatype, char* filename ){
  * @param l level
  * @param threading thread information
  */
-void coarsest_level_resets( level_struct* l, struct Thread* threading ) {
+void coarsest_level_resets( level_struct *l, struct Thread *threading ) {
 
-  START_MASTER(threading)
+  START_MASTER( threading )
   g.coarsest_time = 0.0;
-  END_MASTER(threading)
+  END_MASTER( threading )
 
 #ifdef POLYPREC
   {
 
-    SYNC_MASTER_TO_ALL(threading)
-    SYNC_CORES(threading)
+    SYNC_MASTER_TO_ALL( threading )
+    SYNC_CORES( threading )
 
-    START_MASTER(threading)
+    START_MASTER( threading )
 
     // setting flag to re-update lejas
     level_struct *lx = l;
-    while (1) {
-      if ( lx->level==0 ) {
-        if ( g.mixed_precision==0 ) {
+    while ( 1 ) {
+      if ( lx->level == 0 ) {
+        if ( g.mixed_precision == 0 ) {
           lx->p_double.polyprec_double.update_lejas = 1;
           lx->p_double.polyprec_double.preconditioner = NULL;
-        }
-        else {
+        } else {
           lx->p_float.polyprec_float.update_lejas = 1;
           lx->p_float.polyprec_float.preconditioner = NULL;
         }
         break;
+      } else {
+        lx = lx->next_level;
       }
-      else { lx = lx->next_level; }
     }
 
-    END_MASTER(threading)
+    END_MASTER( threading )
 
-    SYNC_MASTER_TO_ALL(threading)
-    SYNC_CORES(threading)
-
+    SYNC_MASTER_TO_ALL( threading )
+    SYNC_CORES( threading )
   }
 #endif
 
@@ -113,168 +110,164 @@ void coarsest_level_resets( level_struct* l, struct Thread* threading ) {
 #endif
 
 #ifdef GCRODR
-  START_MASTER(threading)
-  {
+  START_MASTER( threading ) {
     // setting flag to re-update recycling subspace
     level_struct *lx = l;
-    while (1) {
-      if ( lx->level==0 ) {
-        if ( g.mixed_precision==0 ) {
+    while ( 1 ) {
+      if ( lx->level == 0 ) {
+        if ( g.mixed_precision == 0 ) {
           //lx->p_double.gcrodr_double.CU_usable = 0;
           lx->p_double.gcrodr_double.update_CU = 1;
           lx->p_double.gcrodr_double.upd_ctr = 0;
-        }
-        else {
+        } else {
           //lx->p_float.gcrodr_float.CU_usable = 0;
           lx->p_float.gcrodr_float.update_CU = 1;
           lx->p_float.gcrodr_float.upd_ctr = 0;
         }
         break;
+      } else {
+        lx = lx->next_level;
       }
-      else { lx = lx->next_level; }
     }
   }
-  END_MASTER(threading)
-  SYNC_MASTER_TO_ALL(threading)
+  END_MASTER( threading )
+  SYNC_MASTER_TO_ALL( threading )
 #endif
 
-      // calling the coarsest-level solver once on setup
+  // calling the coarsest-level solver once on setup
 //#if defined(GCRODR) || defined(POLYPREC) || defined(BLOCK_JACOBI)
-#if defined(GCRODR)
-//#if 0
-      {
-        level_struct *lx = l;
+#if defined( GCRODR )
+  //#if 0
+  {
+    level_struct *lx = l;
 
-        START_MASTER(threading)
-        printf0( "\nPre-constructing coarsest-level data ...\n" );
-        END_MASTER(threading)
+    START_MASTER( threading )
+    printf0( "\nPre-constructing coarsest-level data ...\n" );
+    END_MASTER( threading )
 
-        while (1) {
-          if ( lx->level==0 ) {
+    while ( 1 ) {
+      if ( lx->level == 0 ) {
 
-            if ( !(lx->idle) ) {
+        if ( !( lx->idle ) ) {
 
-            if ( g.mixed_precision==0 ) {
+          if ( g.mixed_precision == 0 ) {
 
-              gmres_double_struct* px = &(lx->p_double);
+            gmres_double_struct *px = &( lx->p_double );
 
-              //// set RHS to random
-              //START_MASTER(threading)
-              //vector_double_define_random( px->b, px->v_start, px->v_end, lx );
-              //END_MASTER(threading)
-              //SYNC_MASTER_TO_ALL(threading)
+            //// set RHS to random
+            //START_MASTER(threading)
+            //vector_double_define_random( px->b, px->v_start, px->v_end, lx );
+            //END_MASTER(threading)
+            //SYNC_MASTER_TO_ALL(threading)
 
-              START_MASTER(threading)
-              g.gcrodr_calling_from_setup = 1;
-              END_MASTER(threading)
-              SYNC_MASTER_TO_ALL(threading)
+            START_MASTER( threading )
+            g.gcrodr_calling_from_setup = 1;
+            END_MASTER( threading )
+            SYNC_MASTER_TO_ALL( threading )
 
-              double buff1x = px->tol;
-              double buff2x = g.coarse_tol;
-              START_MASTER(threading)
-              px->tol = 1.0e-20;
-              g.coarse_tol = 1.0e-20;
-              END_MASTER(threading)
-              SYNC_MASTER_TO_ALL(threading)
-              // call the coarsest-level solver
-              int try_ctr = 0;
-              while ( px->gcrodr_double.CU_usable==0 ) {
-                // set RHS to random
-                START_MASTER(threading)
-                vector_double_define_random( px->b, px->v_start, px->v_end, lx );
-                END_MASTER(threading)
-                SYNC_MASTER_TO_ALL(threading)
+            double buff1x = px->tol;
+            double buff2x = g.coarse_tol;
+            START_MASTER( threading )
+            px->tol = 1.0e-20;
+            g.coarse_tol = 1.0e-20;
+            END_MASTER( threading )
+            SYNC_MASTER_TO_ALL( threading )
+            // call the coarsest-level solver
+            int try_ctr = 0;
+            while ( px->gcrodr_double.CU_usable == 0 ) {
+              // set RHS to random
+              START_MASTER( threading )
+              vector_double_define_random( px->b, px->v_start, px->v_end, lx );
+              END_MASTER( threading )
+              SYNC_MASTER_TO_ALL( threading )
 
-                coarse_solve_odd_even_double( px, &(lx->oe_op_double), lx, threading );
-                try_ctr++;
-                if ( try_ctr>=5 ) {
-                  printf0( "Tried 5 times to construct a recycling/deflation subspace, failed\n" );
-                  break;
-                }
+              coarse_solve_odd_even_double( px, &( lx->oe_op_double ), lx, threading );
+              try_ctr++;
+              if ( try_ctr >= 5 ) {
+                printf0( "Tried 5 times to construct a recycling/deflation subspace, failed\n" );
+                break;
               }
-              START_MASTER(threading)
-              px->tol = buff1x;
-              g.coarse_tol = buff2x;
-              END_MASTER(threading)
-              SYNC_MASTER_TO_ALL(threading)
-
-              START_MASTER(threading)
-              g.gcrodr_calling_from_setup = 0;
-              END_MASTER(threading)
-              SYNC_MASTER_TO_ALL(threading)
-
             }
-            else {
+            START_MASTER( threading )
+            px->tol = buff1x;
+            g.coarse_tol = buff2x;
+            END_MASTER( threading )
+            SYNC_MASTER_TO_ALL( threading )
 
-              gmres_float_struct* px = &(lx->p_float);
+            START_MASTER( threading )
+            g.gcrodr_calling_from_setup = 0;
+            END_MASTER( threading )
+            SYNC_MASTER_TO_ALL( threading )
 
-              //// set RHS to random
-              //START_MASTER(threading)
-              //vector_float_define_random( px->b, px->v_start, px->v_end, lx );
-              //END_MASTER(threading)
-              //SYNC_MASTER_TO_ALL(threading)
+          } else {
 
-              START_MASTER(threading)
-              g.gcrodr_calling_from_setup = 1;
-              END_MASTER(threading)
-              SYNC_MASTER_TO_ALL(threading)
+            gmres_float_struct *px = &( lx->p_float );
 
-              double buff1x = px->tol;
-              double buff2x = g.coarse_tol;
-              START_MASTER(threading)
-              px->tol = 1.0e-20;
-              g.coarse_tol = 1.0e-20;
-              END_MASTER(threading)
-              SYNC_MASTER_TO_ALL(threading)
-              // call the coarsest-level solver
-              int try_ctr = 0;
-              while ( px->gcrodr_float.CU_usable==0 ) {
-                // set RHS to random
-                START_MASTER(threading)
-                vector_float_define_random( px->b, px->v_start, px->v_end, lx );
-                END_MASTER(threading)
-                SYNC_MASTER_TO_ALL(threading)
+            //// set RHS to random
+            //START_MASTER(threading)
+            //vector_float_define_random( px->b, px->v_start, px->v_end, lx );
+            //END_MASTER(threading)
+            //SYNC_MASTER_TO_ALL(threading)
 
-                coarse_solve_odd_even_float( px, &(lx->oe_op_float), lx, threading );
-                try_ctr++;
-                if ( try_ctr>=5 ) {
-                  printf0( "Tried 5 times to construct a recycling/deflation subspace, failed\n" );
-                  break;
-                }
+            START_MASTER( threading )
+            g.gcrodr_calling_from_setup = 1;
+            END_MASTER( threading )
+            SYNC_MASTER_TO_ALL( threading )
+
+            double buff1x = px->tol;
+            double buff2x = g.coarse_tol;
+            START_MASTER( threading )
+            px->tol = 1.0e-20;
+            g.coarse_tol = 1.0e-20;
+            END_MASTER( threading )
+            SYNC_MASTER_TO_ALL( threading )
+            // call the coarsest-level solver
+            int try_ctr = 0;
+            while ( px->gcrodr_float.CU_usable == 0 ) {
+              // set RHS to random
+              START_MASTER( threading )
+              vector_float_define_random( px->b, px->v_start, px->v_end, lx );
+              END_MASTER( threading )
+              SYNC_MASTER_TO_ALL( threading )
+
+              coarse_solve_odd_even_float( px, &( lx->oe_op_float ), lx, threading );
+              try_ctr++;
+              if ( try_ctr >= 5 ) {
+                printf0( "Tried 5 times to construct a recycling/deflation subspace, failed\n" );
+                break;
               }
-              START_MASTER(threading)
-              px->tol = buff1x;
-              g.coarse_tol = buff2x;
-              END_MASTER(threading)
-              SYNC_MASTER_TO_ALL(threading)
-
-              START_MASTER(threading)
-              g.gcrodr_calling_from_setup = 0;
-              END_MASTER(threading)
-              SYNC_MASTER_TO_ALL(threading)
-
             }
+            START_MASTER( threading )
+            px->tol = buff1x;
+            g.coarse_tol = buff2x;
+            END_MASTER( threading )
+            SYNC_MASTER_TO_ALL( threading )
 
-            } // end of !idle if
-
-            break;
+            START_MASTER( threading )
+            g.gcrodr_calling_from_setup = 0;
+            END_MASTER( threading )
+            SYNC_MASTER_TO_ALL( threading )
           }
-          else { lx = lx->next_level; }
-        }
 
-        START_MASTER(threading)
-        printf0( "... done\n\n" );
-        END_MASTER(threading)
+        } // end of !idle if
 
+        break;
+      } else {
+        lx = lx->next_level;
       }
+    }
+
+    START_MASTER( threading )
+    printf0( "... done\n\n" );
+    END_MASTER( threading )
+  }
 #endif
 
-  START_MASTER(threading)
+  START_MASTER( threading )
   g.avg_b1 = 0.0;
   g.avg_b2 = 0.0;
   g.avg_crst = 0.0;
-  END_MASTER(threading)
-
+  END_MASTER( threading )
 }
 
 
@@ -285,39 +278,37 @@ void coarsest_level_resets( level_struct* l, struct Thread* threading ) {
  * @param l level
  * @param threading thread information
  */
-void set_some_coarsest_level_improvs_params_for_setup( level_struct* l, struct Thread* threading ) {
+void set_some_coarsest_level_improvs_params_for_setup( level_struct *l, struct Thread *threading ) {
 
-#if defined(POLYPREC) || defined(GCRODR)
-    START_MASTER(threading)
-    {
-      level_struct *lx = l;
-      while (1) {
-        if ( lx->level==0 ) {
-          if ( g.mixed_precision==0 ) {
+#if defined( POLYPREC ) || defined( GCRODR )
+  START_MASTER( threading ) {
+    level_struct *lx = l;
+    while ( 1 ) {
+      if ( lx->level == 0 ) {
+        if ( g.mixed_precision == 0 ) {
 #ifdef GCRODR
-            lx->p_double.gcrodr_double.k = g.gcrodr_k_setup;
+          lx->p_double.gcrodr_double.k = g.gcrodr_k_setup;
 #endif
 #ifdef POLYPREC
-            lx->p_float.polyprec_float.d_poly = g.polyprec_d_setup;
+          lx->p_float.polyprec_float.d_poly = g.polyprec_d_setup;
 #endif
-          }
-          else {
+        } else {
 #ifdef GCRODR
-            lx->p_float.gcrodr_float.k = g.gcrodr_k_setup;
+          lx->p_float.gcrodr_float.k = g.gcrodr_k_setup;
 #endif
 #ifdef POLYPREC
-            lx->p_float.polyprec_float.d_poly = g.polyprec_d_setup;
+          lx->p_float.polyprec_float.d_poly = g.polyprec_d_setup;
 #endif
-          }
-          break;
         }
-        else { lx = lx->next_level; }
+        break;
+      } else {
+        lx = lx->next_level;
       }
     }
-    END_MASTER(threading)
-    SYNC_MASTER_TO_ALL(threading)
+  }
+  END_MASTER( threading )
+  SYNC_MASTER_TO_ALL( threading )
 #endif
-
 }
 
 
@@ -328,37 +319,35 @@ void set_some_coarsest_level_improvs_params_for_setup( level_struct* l, struct T
  * @param l level
  * @param threading thread information
  */
-void set_some_coarsest_level_improvs_params_for_solve( level_struct* l, struct Thread* threading ) {
+void set_some_coarsest_level_improvs_params_for_solve( level_struct *l, struct Thread *threading ) {
 
-#if defined(POLYPREC) || defined(GCRODR)
-    START_MASTER(threading)
-    {
-      level_struct *lx = l;
-      while (1) {
-        if ( lx->level==0 ) {
-          if ( g.mixed_precision==0 ) {
+#if defined( POLYPREC ) || defined( GCRODR )
+  START_MASTER( threading ) {
+    level_struct *lx = l;
+    while ( 1 ) {
+      if ( lx->level == 0 ) {
+        if ( g.mixed_precision == 0 ) {
 #ifdef POLYPREC
-            lx->p_double.polyprec_double.d_poly = g.polyprec_d_solve;
+          lx->p_double.polyprec_double.d_poly = g.polyprec_d_solve;
 #endif
 #ifdef GCRODR
-            lx->p_double.gcrodr_double.k = g.gcrodr_k_solve;
+          lx->p_double.gcrodr_double.k = g.gcrodr_k_solve;
 #endif
-          }
-          else {
+        } else {
 #ifdef POLYPREC
-            lx->p_float.polyprec_float.d_poly = g.polyprec_d_solve;
+          lx->p_float.polyprec_float.d_poly = g.polyprec_d_solve;
 #endif
 #ifdef GCRODR
-            lx->p_float.gcrodr_float.k = g.gcrodr_k_solve;
+          lx->p_float.gcrodr_float.k = g.gcrodr_k_solve;
 #endif
-          }
-          break;
         }
-        else { lx = lx->next_level; }
+        break;
+      } else {
+        lx = lx->next_level;
       }
     }
-    END_MASTER(threading)
-    SYNC_MASTER_TO_ALL(threading)
+  }
+  END_MASTER( threading )
+  SYNC_MASTER_TO_ALL( threading )
 #endif
-
 }

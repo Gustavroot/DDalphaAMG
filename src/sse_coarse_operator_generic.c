@@ -34,7 +34,7 @@
 
 #include "sse_coarse_operator.h"
 
-#if defined(CUDA_OPT) && defined(VECTORIZE_COARSE_OPERATOR_PRECISION)
+#if defined( CUDA_OPT ) && defined( VECTORIZE_COARSE_OPERATOR_PRECISION )
 static void coarse_operator_gpu_test_PRECISION( operator_PRECISION_struct *op, level_struct *l );
 #endif
 
@@ -46,110 +46,107 @@ static void coarse_operator_gpu_test_PRECISION( operator_PRECISION_struct *op, l
  * @param l level
  * @param threading thread information
  */
-void coarse_operator_PRECISION_setup_vectorized( complex_PRECISION *operator, level_struct *l, struct Thread *threading ) {
+void coarse_operator_PRECISION_setup_vectorized( complex_PRECISION *operator, level_struct * l,
+                                                 struct Thread *threading ) {
   // the interpolation operator is final here (after Gram-Schmidt): CPU: nothing; GPU: copy to the device
   interpolation_PRECISION_op_to_device( l, threading );
-  
-  SYNC_HYPERTHREADS(threading)
-  SYNC_CORES(threading)
+
+  SYNC_HYPERTHREADS( threading )
+  SYNC_CORES( threading )
 
   double t0, t1;
   t0 = MPI_Wtime();
 
   int mu, n = l->num_eig_vect, j, num_aggregates = l->is_PRECISION.num_agg,
-      aggregate_sites = l->num_inner_lattice_sites / num_aggregates,
-      clover_site_size = (l->next_level->num_lattice_site_var*(l->next_level->num_lattice_site_var+1))/2,
-      D_link_size = 4*l->num_eig_vect*l->num_eig_vect*4,  // size of links in all 4 directions
+          aggregate_sites = l->num_inner_lattice_sites / num_aggregates,
+          clover_site_size = ( l->next_level->num_lattice_site_var * ( l->next_level->num_lattice_site_var + 1 ) ) / 2,
+          D_link_size = 4 * l->num_eig_vect * l->num_eig_vect * 4, // size of links in all 4 directions
       fine_components = l->num_lattice_site_var;
 
 
-
-  START_LOCKED_MASTER(threading)
-  operator_PRECISION_define( &(l->next_level->op_PRECISION), l->next_level );
-  END_LOCKED_MASTER(threading)
-  SYNC_HYPERTHREADS(threading)
+  START_LOCKED_MASTER( threading )
+  operator_PRECISION_define( &( l->next_level->op_PRECISION ), l->next_level );
+  END_LOCKED_MASTER( threading )
+  SYNC_HYPERTHREADS( threading )
 
   // each thread loops overs its aggregates and then over internal d.o.f.
-  for ( int a=threading->n_core*threading->thread+threading->core; a<num_aggregates; a+=threading->n_core*threading->n_thread ) {
-    for ( j=0; j<D_link_size; j++ )
-      l->next_level->op_PRECISION.D[j+a*D_link_size] = _COMPLEX_PRECISION_ZERO;
-    for ( j=0; j<clover_site_size; j++ )
-      l->next_level->op_PRECISION.clover[j+a*clover_site_size] = _COMPLEX_PRECISION_ZERO;
+  for ( int a = threading->n_core * threading->thread + threading->core; a < num_aggregates;
+        a += threading->n_core * threading->n_thread ) {
+    for ( j = 0; j < D_link_size; j++ ) l->next_level->op_PRECISION.D[j + a * D_link_size] = _COMPLEX_PRECISION_ZERO;
+    for ( j = 0; j < clover_site_size; j++ )
+      l->next_level->op_PRECISION.clover[j + a * clover_site_size] = _COMPLEX_PRECISION_ZERO;
   }
 
   complex_PRECISION *mpi_buffer = NULL;
-  START_MASTER(threading)
-  MALLOC_HUGEPAGES( mpi_buffer, complex_PRECISION, OPERATOR_COMPONENT_OFFSET_PRECISION*(l->vector_size-l->inner_vector_size), 64 );
-  END_MASTER(threading)
+  START_MASTER( threading )
+  MALLOC_HUGEPAGES( mpi_buffer, complex_PRECISION,
+                    OPERATOR_COMPONENT_OFFSET_PRECISION * ( l->vector_size - l->inner_vector_size ), 64 );
+  END_MASTER( threading )
 
-  int direction_flags[8*l->block_lattice[T]*l->block_lattice[Z]*l->block_lattice[Y]*l->block_lattice[X]];
+  int direction_flags[8 * l->block_lattice[T] * l->block_lattice[Z] * l->block_lattice[Y] * l->block_lattice[X]];
 
   // set up table for direction flags
   int *flags = direction_flags;
-  if(l->depth == 0) {
+  if ( l->depth == 0 ) {
     // even sites
-    for(int t=0; t < l->block_lattice[T]; t++) {
-      for(int z=0; z < l->block_lattice[Z]; z++) {
-        for(int y=0; y < l->block_lattice[Y]; y++) {
-          for(int x=0; x < l->block_lattice[X]/2; x++) {
-            flags[2*X+0] = 1;
-            flags[2*X+1] = 1;
-            if((y+z+t)%2 == 0) {
-              if(x == 0)
-                flags[2*X+0] = 0;
+    for ( int t = 0; t < l->block_lattice[T]; t++ ) {
+      for ( int z = 0; z < l->block_lattice[Z]; z++ ) {
+        for ( int y = 0; y < l->block_lattice[Y]; y++ ) {
+          for ( int x = 0; x < l->block_lattice[X] / 2; x++ ) {
+            flags[2 * X + 0] = 1;
+            flags[2 * X + 1] = 1;
+            if ( ( y + z + t ) % 2 == 0 ) {
+              if ( x == 0 ) flags[2 * X + 0] = 0;
             } else {
-              if(x == l->block_lattice[X]/2-1)
-                flags[2*X+1] = 0;
+              if ( x == l->block_lattice[X] / 2 - 1 ) flags[2 * X + 1] = 0;
             }
-            flags[2*Y+0] = (y ==                     0)?0:1;
-            flags[2*Y+1] = (y == l->block_lattice[Y]-1)?0:1;
-            flags[2*Z+0] = (z ==                     0)?0:1;
-            flags[2*Z+1] = (z == l->block_lattice[Z]-1)?0:1;
-            flags[2*T+0] = (t ==                     0)?0:1;
-            flags[2*T+1] = (t == l->block_lattice[T]-1)?0:1;
+            flags[2 * Y + 0] = ( y == 0 ) ? 0 : 1;
+            flags[2 * Y + 1] = ( y == l->block_lattice[Y] - 1 ) ? 0 : 1;
+            flags[2 * Z + 0] = ( z == 0 ) ? 0 : 1;
+            flags[2 * Z + 1] = ( z == l->block_lattice[Z] - 1 ) ? 0 : 1;
+            flags[2 * T + 0] = ( t == 0 ) ? 0 : 1;
+            flags[2 * T + 1] = ( t == l->block_lattice[T] - 1 ) ? 0 : 1;
             flags += 8;
           }
         }
       }
     }
     // odd sites
-    for(int t=0; t < l->block_lattice[T]; t++) {
-      for(int z=0; z < l->block_lattice[Z]; z++) {
-        for(int y=0; y < l->block_lattice[Y]; y++) {
-          for(int x=0; x < l->block_lattice[X]/2; x++) {
-            flags[2*X+0] = 1;
-            flags[2*X+1] = 1;
-            if((y+z+t)%2 == 1) {
-              if(x == 0)
-                flags[2*X+0] = 0;
+    for ( int t = 0; t < l->block_lattice[T]; t++ ) {
+      for ( int z = 0; z < l->block_lattice[Z]; z++ ) {
+        for ( int y = 0; y < l->block_lattice[Y]; y++ ) {
+          for ( int x = 0; x < l->block_lattice[X] / 2; x++ ) {
+            flags[2 * X + 0] = 1;
+            flags[2 * X + 1] = 1;
+            if ( ( y + z + t ) % 2 == 1 ) {
+              if ( x == 0 ) flags[2 * X + 0] = 0;
             } else {
-              if(x == l->block_lattice[X]/2-1)
-                flags[2*X+1] = 0;
+              if ( x == l->block_lattice[X] / 2 - 1 ) flags[2 * X + 1] = 0;
             }
-            flags[2*Y+0] = (y ==                     0)?0:1;
-            flags[2*Y+1] = (y == l->block_lattice[Y]-1)?0:1;
-            flags[2*Z+0] = (z ==                     0)?0:1;
-            flags[2*Z+1] = (z == l->block_lattice[Z]-1)?0:1;
-            flags[2*T+0] = (t ==                     0)?0:1;
-            flags[2*T+1] = (t == l->block_lattice[T]-1)?0:1;
+            flags[2 * Y + 0] = ( y == 0 ) ? 0 : 1;
+            flags[2 * Y + 1] = ( y == l->block_lattice[Y] - 1 ) ? 0 : 1;
+            flags[2 * Z + 0] = ( z == 0 ) ? 0 : 1;
+            flags[2 * Z + 1] = ( z == l->block_lattice[Z] - 1 ) ? 0 : 1;
+            flags[2 * T + 0] = ( t == 0 ) ? 0 : 1;
+            flags[2 * T + 1] = ( t == l->block_lattice[T] - 1 ) ? 0 : 1;
             flags += 8;
           }
         }
       }
     }
   } else {
-    for(int t=0; t < l->block_lattice[T]; t++) {
-      for(int z=0; z < l->block_lattice[Z]; z++) {
-        for(int y=0; y < l->block_lattice[Y]; y++) {
-          for(int x=0; x < l->block_lattice[X]; x++) {
-            flags[2*X+0] = (x ==                     0)?0:1;
-            flags[2*X+1] = (x == l->block_lattice[X]-1)?0:1;
-            flags[2*Y+0] = (y ==                     0)?0:1;
-            flags[2*Y+1] = (y == l->block_lattice[Y]-1)?0:1;
-            flags[2*Z+0] = (z ==                     0)?0:1;
-            flags[2*Z+1] = (z == l->block_lattice[Z]-1)?0:1;
-            flags[2*T+0] = (t ==                     0)?0:1;
-            flags[2*T+1] = (t == l->block_lattice[T]-1)?0:1;
+    for ( int t = 0; t < l->block_lattice[T]; t++ ) {
+      for ( int z = 0; z < l->block_lattice[Z]; z++ ) {
+        for ( int y = 0; y < l->block_lattice[Y]; y++ ) {
+          for ( int x = 0; x < l->block_lattice[X]; x++ ) {
+            flags[2 * X + 0] = ( x == 0 ) ? 0 : 1;
+            flags[2 * X + 1] = ( x == l->block_lattice[X] - 1 ) ? 0 : 1;
+            flags[2 * Y + 0] = ( y == 0 ) ? 0 : 1;
+            flags[2 * Y + 1] = ( y == l->block_lattice[Y] - 1 ) ? 0 : 1;
+            flags[2 * Z + 0] = ( z == 0 ) ? 0 : 1;
+            flags[2 * Z + 1] = ( z == l->block_lattice[Z] - 1 ) ? 0 : 1;
+            flags[2 * T + 0] = ( t == 0 ) ? 0 : 1;
+            flags[2 * T + 1] = ( t == l->block_lattice[T] - 1 ) ? 0 : 1;
             flags += 8;
           }
         }
@@ -157,97 +154,114 @@ void coarse_operator_PRECISION_setup_vectorized( complex_PRECISION *operator, le
     }
   }
 
-  complex_PRECISION eta1[fine_components*OPERATOR_COMPONENT_OFFSET_PRECISION] __attribute__((aligned(64)));
-  complex_PRECISION eta2[fine_components*OPERATOR_COMPONENT_OFFSET_PRECISION] __attribute__((aligned(64)));
-  complex_PRECISION tmp[4*4*n*OPERATOR_COMPONENT_OFFSET_PRECISION] __attribute__((aligned(64)));
+  complex_PRECISION eta1[fine_components * OPERATOR_COMPONENT_OFFSET_PRECISION] __attribute__( ( aligned( 64 ) ) );
+  complex_PRECISION eta2[fine_components * OPERATOR_COMPONENT_OFFSET_PRECISION] __attribute__( ( aligned( 64 ) ) );
+  complex_PRECISION tmp[4 * 4 * n * OPERATOR_COMPONENT_OFFSET_PRECISION] __attribute__( ( aligned( 64 ) ) );
 
-  for ( int a=threading->n_core*threading->thread+threading->core; a<num_aggregates; a+=threading->n_core*threading->n_thread ) {
+  for ( int a = threading->n_core * threading->thread + threading->core; a < num_aggregates;
+        a += threading->n_core * threading->n_thread ) {
 
     // new aggregate is starting, zero out tmp
-    for(int i=0; i<4*4*n*OPERATOR_COMPONENT_OFFSET_PRECISION; i++)
-      tmp[i] = 0.0;
+    for ( int i = 0; i < 4 * 4 * n * OPERATOR_COMPONENT_OFFSET_PRECISION; i++ ) tmp[i] = 0.0;
 
-    for ( int site=a*aggregate_sites; site<(a+1)*aggregate_sites; site++ ) {
-      if(l->depth == 0) {
-        for ( int c=0; c<l->num_eig_vect; c+=SIMD_LENGTH_PRECISION )
-          d_plus_clover_aggregate_PRECISION_vectorized( eta1+c*fine_components, eta2+c*fine_components,
-              operator+c*l->vector_size, &(l->s_PRECISION), l, site,
-              direction_flags+8*(site%(l->block_lattice[T]*l->block_lattice[Z]*l->block_lattice[Y]*l->block_lattice[X])) );
+    for ( int site = a * aggregate_sites; site < ( a + 1 ) * aggregate_sites; site++ ) {
+      if ( l->depth == 0 ) {
+        for ( int c = 0; c < l->num_eig_vect; c += SIMD_LENGTH_PRECISION )
+          d_plus_clover_aggregate_PRECISION_vectorized(
+              eta1 + c * fine_components, eta2 + c * fine_components, operator+ c * l->vector_size, &( l->s_PRECISION ),
+              l, site,
+              direction_flags +
+                  8 *
+                      ( site %
+                        ( l->block_lattice[T] * l->block_lattice[Z] * l->block_lattice[Y] * l->block_lattice[X] ) ) );
       } else {
-        for ( int c=0; c<l->num_eig_vect; c+=SIMD_LENGTH_PRECISION )
-          coarse_aggregate_self_couplings_PRECISION_vectorized( eta1+c*fine_components, eta2+c*fine_components,
-              operator+c*l->vector_size, &(l->s_PRECISION), l, site,
-              direction_flags+8*(site%(l->block_lattice[T]*l->block_lattice[Z]*l->block_lattice[Y]*l->block_lattice[X])) );
+        for ( int c = 0; c < l->num_eig_vect; c += SIMD_LENGTH_PRECISION )
+          coarse_aggregate_self_couplings_PRECISION_vectorized(
+              eta1 + c * fine_components, eta2 + c * fine_components, operator+ c * l->vector_size, &( l->s_PRECISION ),
+              l, site,
+              direction_flags +
+                  8 *
+                      ( site %
+                        ( l->block_lattice[T] * l->block_lattice[Z] * l->block_lattice[Y] * l->block_lattice[X] ) ) );
       }
       set_coarse_self_coupling_PRECISION_vectorized( eta1, eta2, operator, l, site, n, tmp );
     }
 
     // aggregate is done, finalize
-    set_coarse_self_coupling_PRECISION_vectorized_finalize( l, a*aggregate_sites, n, tmp );
-
+    set_coarse_self_coupling_PRECISION_vectorized_finalize( l, a * aggregate_sites, n, tmp );
   }
 
 
-  SYNC_HYPERTHREADS(threading)
-  START_LOCKED_MASTER(threading)
+  SYNC_HYPERTHREADS( threading )
+  START_LOCKED_MASTER( threading )
   // neighbors
-  for ( int c=0; c<l->num_eig_vect; c+=SIMD_LENGTH_PRECISION ) {
-    for ( mu=0; mu<4; mu++ ) {
+  for ( int c = 0; c < l->num_eig_vect; c += SIMD_LENGTH_PRECISION ) {
+    for ( mu = 0; mu < 4; mu++ ) {
       // determine start of buffer for this mu
       int start = 0;
-      for ( int j=0; j<mu; j++ )
-        start += l->s_PRECISION.op.c.num_boundary_sites[2*j];
+      for ( int j = 0; j < mu; j++ ) start += l->s_PRECISION.op.c.num_boundary_sites[2 * j];
 
       // update ghost cells of V[i]
-      negative_sendrecv_PRECISION_vectorized( operator+c*l->vector_size, mu, &(l->s_PRECISION.op.c), l,
-          SIMD_LENGTH_PRECISION, mpi_buffer+c*(l->vector_size-l->inner_vector_size)+fine_components*start*SIMD_LENGTH_PRECISION );
+      negative_sendrecv_PRECISION_vectorized( operator+ c * l->vector_size, mu, &( l->s_PRECISION.op.c ), l,
+                                              SIMD_LENGTH_PRECISION,
+                                              mpi_buffer + c * ( l->vector_size - l->inner_vector_size ) +
+                                                  fine_components * start * SIMD_LENGTH_PRECISION );
     }
-    for ( mu=0; mu<4; mu++ ) {
+    for ( mu = 0; mu < 4; mu++ ) {
       // finish updating ghostcells of V[i]
-      negative_wait_PRECISION( mu, &(l->s_PRECISION.op.c), l );
+      negative_wait_PRECISION( mu, &( l->s_PRECISION.op.c ), l );
     }
   }
-  END_LOCKED_MASTER(threading)
-  SYNC_HYPERTHREADS(threading)
+  END_LOCKED_MASTER( threading )
+  SYNC_HYPERTHREADS( threading )
 
 
-  for ( int a=threading->n_core*threading->thread+threading->core; a<num_aggregates; a+=threading->n_core*threading->n_thread ) {
+  for ( int a = threading->n_core * threading->thread + threading->core; a < num_aggregates;
+        a += threading->n_core * threading->n_thread ) {
 
     // new aggregate is starting, zero out tmp
-    for(int i=0; i<4*4*n*OPERATOR_COMPONENT_OFFSET_PRECISION; i++)
-      tmp[i] = 0.0;
+    for ( int i = 0; i < 4 * 4 * n * OPERATOR_COMPONENT_OFFSET_PRECISION; i++ ) tmp[i] = 0.0;
 
-    for ( int site=a*aggregate_sites; site<(a+1)*aggregate_sites; site++ ) {
-      for ( mu=0; mu<4; mu++ ) {
-        if( (direction_flags+8*(site%(l->block_lattice[T]*l->block_lattice[Z]*l->block_lattice[Y]*l->block_lattice[X])))[2*mu+1] != 0)
+    for ( int site = a * aggregate_sites; site < ( a + 1 ) * aggregate_sites; site++ ) {
+      for ( mu = 0; mu < 4; mu++ ) {
+        if ( ( direction_flags +
+               8 *
+                   ( site %
+                     ( l->block_lattice[T] * l->block_lattice[Z] * l->block_lattice[Y] *
+                       l->block_lattice[X] ) ) )[2 * mu + 1] != 0 )
           continue;
 
-        if(l->depth == 0)
-          for ( int c=0; c<l->num_eig_vect; c+=SIMD_LENGTH_PRECISION )
-            d_neighbor_aggregate_PRECISION_vectorized( eta1+c*fine_components, eta2+c*fine_components,
-                operator+c*l->vector_size, mu, &(l->s_PRECISION), l, site );
+        if ( l->depth == 0 )
+          for ( int c = 0; c < l->num_eig_vect; c += SIMD_LENGTH_PRECISION )
+            d_neighbor_aggregate_PRECISION_vectorized( eta1 + c * fine_components,
+                                                       eta2 + c * fine_components, operator+ c * l->vector_size, mu,
+                                                       &( l->s_PRECISION ), l, site );
         else
-          for ( int c=0; c<l->num_eig_vect; c+=SIMD_LENGTH_PRECISION )
-            coarse_aggregate_neighbor_couplings_PRECISION_vectorized( eta1+c*fine_components, eta2+c*fine_components,
-                operator+c*l->vector_size, mu, &(l->s_PRECISION), l, site );
-        set_coarse_neighbor_coupling_PRECISION_vectorized( eta1, eta2, operator, mu, l, site, n, tmp+mu*4*n*OPERATOR_COMPONENT_OFFSET_PRECISION );
+          for ( int c = 0; c < l->num_eig_vect; c += SIMD_LENGTH_PRECISION )
+            coarse_aggregate_neighbor_couplings_PRECISION_vectorized(
+                eta1 + c * fine_components, eta2 + c * fine_components, operator+ c * l->vector_size, mu,
+                &( l->s_PRECISION ), l, site );
+        set_coarse_neighbor_coupling_PRECISION_vectorized( eta1, eta2, operator, mu, l, site, n,
+                                                           tmp + mu * 4 * n * OPERATOR_COMPONENT_OFFSET_PRECISION );
       }
     }
 
     // aggregate is done, finalize
-    for ( mu=0; mu<4; mu++ )
-      set_coarse_neighbor_coupling_PRECISION_vectorized_finalize( mu, l, a*aggregate_sites, n, tmp+mu*4*n*OPERATOR_COMPONENT_OFFSET_PRECISION );
-
+    for ( mu = 0; mu < 4; mu++ )
+      set_coarse_neighbor_coupling_PRECISION_vectorized_finalize(
+          mu, l, a * aggregate_sites, n, tmp + mu * 4 * n * OPERATOR_COMPONENT_OFFSET_PRECISION );
   }
-  START_MASTER(threading)
-  FREE_HUGEPAGES( mpi_buffer, complex_PRECISION, OPERATOR_COMPONENT_OFFSET_PRECISION*(l->vector_size-l->inner_vector_size) );
+  START_MASTER( threading )
+  FREE_HUGEPAGES( mpi_buffer, complex_PRECISION,
+                  OPERATOR_COMPONENT_OFFSET_PRECISION * ( l->vector_size - l->inner_vector_size ) );
 
   t1 = MPI_Wtime();
-  if ( g.print > 0 ) printf0("depth: %d, time spent for setting up next coarser operator: %lf seconds\n", l->depth, t1-t0 );
-  END_MASTER(threading)
+  if ( g.print > 0 )
+    printf0( "depth: %d, time spent for setting up next coarser operator: %lf seconds\n", l->depth, t1 - t0 );
+  END_MASTER( threading )
 
-  SYNC_HYPERTHREADS(threading)
-  SYNC_CORES(threading)
+  SYNC_HYPERTHREADS( threading )
+  SYNC_CORES( threading )
 }
 
 #ifdef VECTORIZE_COARSE_OPERATOR_PRECISION
@@ -259,76 +273,73 @@ void coarse_operator_PRECISION_setup_vectorized( complex_PRECISION *operator, le
  * @param l level
  * @param threading thread information
  */
-void coarse_operator_PRECISION_set_couplings( operator_PRECISION_struct *op, level_struct *l, struct Thread *threading ) {
+void coarse_operator_PRECISION_set_couplings( operator_PRECISION_struct *op, level_struct *l,
+                                              struct Thread *threading ) {
 
   int n = l->num_inner_lattice_sites;
-  int sc_size = (l->num_lattice_site_var/2)*(l->num_lattice_site_var+1);
-  int nc_size = SQUARE(l->num_lattice_site_var);
+  int sc_size = ( l->num_lattice_site_var / 2 ) * ( l->num_lattice_site_var + 1 );
+  int nc_size = SQUARE( l->num_lattice_site_var );
   int n1, n2;
   if ( l->depth > 0 ) {
     n1 = l->num_lattice_sites;
-    n2 = 2*l->num_lattice_sites-l->num_inner_lattice_sites;
+    n2 = 2 * l->num_lattice_sites - l->num_inner_lattice_sites;
   } else {
     n1 = l->num_inner_lattice_sites;
     n2 = l->num_inner_lattice_sites;
   }
-    
-  START_LOCKED_MASTER(threading)
-  if( op->D_vectorized == NULL ) {
-    int column_offset = SIMD_LENGTH_PRECISION*((l->num_lattice_site_var+SIMD_LENGTH_PRECISION-1)/SIMD_LENGTH_PRECISION);
+
+  START_LOCKED_MASTER( threading )
+  if ( op->D_vectorized == NULL ) {
+    int column_offset =
+        SIMD_LENGTH_PRECISION * ( ( l->num_lattice_site_var + SIMD_LENGTH_PRECISION - 1 ) / SIMD_LENGTH_PRECISION );
     // 2 is for complex, 4 is for 4 directions
-    MALLOC_HUGEPAGES( op->D_vectorized, OPERATOR_TYPE_PRECISION, 2*4*l->num_lattice_site_var*column_offset*n2, 64 );
-    MALLOC_HUGEPAGES( op->D_transformed_vectorized, OPERATOR_TYPE_PRECISION, 2*4*l->num_lattice_site_var*column_offset*n2, 64 );
-    MALLOC_HUGEPAGES( op->clover_vectorized, OPERATOR_TYPE_PRECISION, 2*l->num_lattice_site_var*column_offset*n, 64 );
+    MALLOC_HUGEPAGES( op->D_vectorized, OPERATOR_TYPE_PRECISION, 2 * 4 * l->num_lattice_site_var * column_offset * n2,
+                      64 );
+    MALLOC_HUGEPAGES( op->D_transformed_vectorized, OPERATOR_TYPE_PRECISION,
+                      2 * 4 * l->num_lattice_site_var * column_offset * n2, 64 );
+    MALLOC_HUGEPAGES( op->clover_vectorized, OPERATOR_TYPE_PRECISION, 2 * l->num_lattice_site_var * column_offset * n,
+                      64 );
   }
-  END_LOCKED_MASTER(threading)
+  END_LOCKED_MASTER( threading )
 
   int start, end;
-  compute_core_start_end_custom(0, n, &start, &end, l, threading, 1);
-  int n_per_core = end-start;
-  int column_offset = SIMD_LENGTH_PRECISION*((l->num_lattice_site_var+SIMD_LENGTH_PRECISION-1)/SIMD_LENGTH_PRECISION);
-  int offset_v = 2*l->num_lattice_site_var*column_offset;
+  compute_core_start_end_custom( 0, n, &start, &end, l, threading, 1 );
+  int n_per_core = end - start;
+  int column_offset =
+      SIMD_LENGTH_PRECISION * ( ( l->num_lattice_site_var + SIMD_LENGTH_PRECISION - 1 ) / SIMD_LENGTH_PRECISION );
+  int offset_v = 2 * l->num_lattice_site_var * column_offset;
   copy_coarse_operator_to_vectorized_layout_PRECISION(
-      op->D + 4*start*nc_size,
-      op->D_vectorized + 4*start*offset_v,
-      n_per_core, l->num_lattice_site_var/2);
-  copy_coarse_operator_to_transformed_vectorized_layout_PRECISION(
-      op->D + 4*start*nc_size,
-      op->D_transformed_vectorized + 4*start*offset_v,
-      n_per_core, l->num_lattice_site_var/2);
+      op->D + 4 * start * nc_size, op->D_vectorized + 4 * start * offset_v, n_per_core, l->num_lattice_site_var / 2 );
+  copy_coarse_operator_to_transformed_vectorized_layout_PRECISION( op->D + 4 * start * nc_size,
+                                                                   op->D_transformed_vectorized + 4 * start * offset_v,
+                                                                   n_per_core, l->num_lattice_site_var / 2 );
   copy_coarse_operator_clover_to_vectorized_layout_PRECISION(
-      op->clover + start*sc_size,
-      op->clover_vectorized + start*offset_v,
-      n_per_core, l->num_lattice_site_var/2);
-  SYNC_CORES(threading)
-  
+      op->clover + start * sc_size, op->clover_vectorized + start * offset_v, n_per_core, l->num_lattice_site_var / 2 );
+  SYNC_CORES( threading )
+
   // vectorize negative boundary
   if ( l->depth > 0 ) {
-    compute_core_start_end_custom(n1, n2, &start, &end, l, threading, 1);
-    n_per_core = end-start;
+    compute_core_start_end_custom( n1, n2, &start, &end, l, threading, 1 );
+    n_per_core = end - start;
     copy_coarse_operator_to_vectorized_layout_PRECISION(
-        op->D + 4*start*nc_size,
-        op->D_vectorized + 4*start*offset_v,
-        n_per_core, l->num_lattice_site_var/2);
+        op->D + 4 * start * nc_size, op->D_vectorized + 4 * start * offset_v, n_per_core, l->num_lattice_site_var / 2 );
     copy_coarse_operator_to_transformed_vectorized_layout_PRECISION(
-        op->D + 4*start*nc_size,
-        op->D_transformed_vectorized + 4*start*offset_v,
-        n_per_core, l->num_lattice_site_var/2);
-    SYNC_CORES(threading)
+        op->D + 4 * start * nc_size, op->D_transformed_vectorized + 4 * start * offset_v, n_per_core,
+        l->num_lattice_site_var / 2 );
+    SYNC_CORES( threading )
   }
 
 #ifdef CUDA_OPT
   // copy of the operator on the GPU (allocated and tested at the first call)
-  SYNC_CORES(threading)
-  START_LOCKED_MASTER(threading)
+  SYNC_CORES( threading )
+  START_LOCKED_MASTER( threading )
   if ( op->D_vectorized_gpu == NULL ) {
     cuda_coarse_operator_PRECISION_alloc( op, l );
-    if ( cuda_coarse_operator_on_gpu_PRECISION( op, l ) )
-      coarse_operator_gpu_test_PRECISION( op, l );
+    if ( cuda_coarse_operator_on_gpu_PRECISION( op, l ) ) coarse_operator_gpu_test_PRECISION( op, l );
   } else {
     cuda_coarse_operator_PRECISION_op_to_gpu( op, l );
   }
-  END_LOCKED_MASTER(threading)
+  END_LOCKED_MASTER( threading )
 #endif
 }
 #endif
@@ -346,7 +357,8 @@ void coarse_operator_PRECISION_set_couplings( operator_PRECISION_struct *op, lev
  * @param tmp accumulated contributions
  */
 void set_coarse_self_coupling_PRECISION_vectorized( complex_PRECISION *spin_0_1, complex_PRECISION *spin_2_3,
-    complex_PRECISION *V, level_struct *l, int site, const int n_rhs, complex_PRECISION *tmp ) {
+                                                    complex_PRECISION *V, level_struct *l, int site, const int n_rhs,
+                                                    complex_PRECISION *tmp ) {
 
   sse_set_coarse_self_coupling_PRECISION( spin_0_1, spin_2_3, V, l, site, n_rhs, tmp );
 }
@@ -360,12 +372,13 @@ void set_coarse_self_coupling_PRECISION_vectorized( complex_PRECISION *spin_0_1,
  * @param n_rhs number of interpolation vectors
  * @param tmp accumulated contributions
  */
-void set_coarse_self_coupling_PRECISION_vectorized_finalize( level_struct *l, int site, const int n_rhs, complex_PRECISION *tmp ) {
+void set_coarse_self_coupling_PRECISION_vectorized_finalize( level_struct *l, int site, const int n_rhs,
+                                                             complex_PRECISION *tmp ) {
 
-  int k, k1, k2, num_aggregates = l->is_PRECISION.num_agg,
-      num_eig_vect = l->next_level->num_lattice_site_var/2,
+  int k, k1, k2,
+      num_aggregates = l->is_PRECISION.num_agg, num_eig_vect = l->next_level->num_lattice_site_var / 2,
       aggregate_size = l->inner_vector_size / num_aggregates,
-      clover_site_size = (l->next_level->num_lattice_site_var*(l->next_level->num_lattice_site_var+1))/2;
+      clover_site_size = ( l->next_level->num_lattice_site_var * ( l->next_level->num_lattice_site_var + 1 ) ) / 2;
   int t1, t2;
 
   config_PRECISION clover_pt, clover = l->next_level->op_PRECISION.clover;
@@ -374,38 +387,38 @@ void set_coarse_self_coupling_PRECISION_vectorized_finalize( level_struct *l, in
   int component_offset = OPERATOR_COMPONENT_OFFSET_PRECISION;
   int fine_components = l->num_lattice_site_var;
 
-  int aggregate = (fine_components*site)/aggregate_size;
-  clover_pt = clover + aggregate*clover_site_size;
+  int aggregate = ( fine_components * site ) / aggregate_size;
+  clover_pt = clover + aggregate * clover_site_size;
 
   // U(x) = [ A B      , A=A*, D=D*, C = -B*
   //          C D ]
   // storage order: upper triangle of A, upper triangle of D, B, columnwise
   // diagonal coupling
-  for ( int n=0; n<n_rhs; n++ ) {
+  for ( int n = 0; n < n_rhs; n++ ) {
 
     // index k used for vectorization
-    for ( k=0; k<=n; k++ ) {
+    for ( k = 0; k <= n; k++ ) {
 
-      k1 = (n*(n+1))/2;
-      k2 = (n*(n+1))/2+(num_eig_vect*(num_eig_vect+1))/2;
-      t1 = (n+0*num_eig_vect)*component_offset;
-      t2 = (n+1*num_eig_vect)*component_offset;
+      k1 = ( n * ( n + 1 ) ) / 2;
+      k2 = ( n * ( n + 1 ) ) / 2 + ( num_eig_vect * ( num_eig_vect + 1 ) ) / 2;
+      t1 = ( n + 0 * num_eig_vect ) * component_offset;
+      t2 = ( n + 1 * num_eig_vect ) * component_offset;
 
       // A
-      clover_pt[ k1+k ] += ((float *)(tmp+t1))[k] + I * ((float *)(tmp+t1)+component_offset)[k];
+      clover_pt[k1 + k] += ( (float *)( tmp + t1 ) )[k] + I * ( (float *)( tmp + t1 ) + component_offset )[k];
 
       // D
-      clover_pt[ k2+k ] += ((float *)(tmp+t2))[k] + I * ((float *)(tmp+t2)+component_offset)[k];
+      clover_pt[k2 + k] += ( (float *)( tmp + t2 ) )[k] + I * ( (float *)( tmp + t2 ) + component_offset )[k];
     }
 
     // index k used for vectorization
-    for ( k=0; k<num_eig_vect; k++ ) {
+    for ( k = 0; k < num_eig_vect; k++ ) {
 
-      k1 = num_eig_vect*(num_eig_vect+1+n);
-      t1 = (n+2*num_eig_vect)*component_offset;
+      k1 = num_eig_vect * ( num_eig_vect + 1 + n );
+      t1 = ( n + 2 * num_eig_vect ) * component_offset;
 
       // B
-      clover_pt[ k1+k ] += ((float *)(tmp+t1))[k] + I * ((float *)(tmp+t1)+component_offset)[k];
+      clover_pt[k1 + k] += ( (float *)( tmp + t1 ) )[k] + I * ( (float *)( tmp + t1 ) + component_offset )[k];
     }
   }
 }
@@ -424,7 +437,7 @@ void set_coarse_self_coupling_PRECISION_vectorized_finalize( level_struct *l, in
  * @param n_rhs number of interpolation vectors
  * @param tmp accumulated contributions
  */
-void set_coarse_neighbor_coupling_PRECISION_vectorized( complex_PRECISION *spin_0_1, complex_PRECISION *spin_2_3, 
+void set_coarse_neighbor_coupling_PRECISION_vectorized( complex_PRECISION *spin_0_1, complex_PRECISION *spin_2_3,
                                                         complex_PRECISION *V, const int mu, level_struct *l, int site,
                                                         const int n_rhs, complex_PRECISION *tmp ) {
 
@@ -444,8 +457,7 @@ void set_coarse_neighbor_coupling_PRECISION_vectorized( complex_PRECISION *spin_
 void set_coarse_neighbor_coupling_PRECISION_vectorized_finalize( const int mu, level_struct *l, int site,
                                                                  const int n_rhs, complex_PRECISION *tmp ) {
 
-  int k, k1, k2, num_eig_vect = l->next_level->num_lattice_site_var/2,
-      D_link_size = num_eig_vect*num_eig_vect*4;
+  int k, k1, k2, num_eig_vect = l->next_level->num_lattice_site_var / 2, D_link_size = num_eig_vect * num_eig_vect * 4;
   int t1, t2;
 
   config_PRECISION D_pt, D = l->next_level->op_PRECISION.D;
@@ -454,40 +466,40 @@ void set_coarse_neighbor_coupling_PRECISION_vectorized_finalize( const int mu, l
   int component_offset = OPERATOR_COMPONENT_OFFSET_PRECISION;
   int fine_components = l->num_lattice_site_var;
 
-  int aggregate = (fine_components*site)/(l->inner_vector_size / l->is_PRECISION.num_agg);
-  D_pt = D + (4*aggregate+mu)*D_link_size;
+  int aggregate = ( fine_components * site ) / ( l->inner_vector_size / l->is_PRECISION.num_agg );
+  D_pt = D + ( 4 * aggregate + mu ) * D_link_size;
 
   // U_mu(x) = [ A B      , U_-mu(x+muhat) = [ A* -C*
   //             C D ]                        -B*  D* ]
   // storage order: A, C, B, D, each column wise
-  for ( int n=0; n<n_rhs; n++ ) {
+  for ( int n = 0; n < n_rhs; n++ ) {
 
     // index k used for vectorization
-    for ( k=0; k<num_eig_vect; k++ ) {
+    for ( k = 0; k < num_eig_vect; k++ ) {
 
-      k1 = (n+0*num_eig_vect)*num_eig_vect;
-      k2 = (n+1*num_eig_vect)*num_eig_vect;
-      t1 = (n+0*num_eig_vect)*component_offset;
-      t2 = (n+1*num_eig_vect)*component_offset;
+      k1 = ( n + 0 * num_eig_vect ) * num_eig_vect;
+      k2 = ( n + 1 * num_eig_vect ) * num_eig_vect;
+      t1 = ( n + 0 * num_eig_vect ) * component_offset;
+      t2 = ( n + 1 * num_eig_vect ) * component_offset;
 
-      
+
       // A
-      D_pt[ k1+k ] += ((float *)(tmp+t1))[k] + I * ((float *)(tmp+t1)+component_offset)[k];
+      D_pt[k1 + k] += ( (float *)( tmp + t1 ) )[k] + I * ( (float *)( tmp + t1 ) + component_offset )[k];
 
       // C
-      D_pt[ k2+k ] += ((float *)(tmp+t2))[k] + I * ((float *)(tmp+t2)+component_offset)[k];
+      D_pt[k2 + k] += ( (float *)( tmp + t2 ) )[k] + I * ( (float *)( tmp + t2 ) + component_offset )[k];
 
 
-      k1 = (n+2*num_eig_vect)*num_eig_vect;
-      k2 = (n+3*num_eig_vect)*num_eig_vect;
-      t1 = (n+2*num_eig_vect)*component_offset;
-      t2 = (n+3*num_eig_vect)*component_offset;
+      k1 = ( n + 2 * num_eig_vect ) * num_eig_vect;
+      k2 = ( n + 3 * num_eig_vect ) * num_eig_vect;
+      t1 = ( n + 2 * num_eig_vect ) * component_offset;
+      t2 = ( n + 3 * num_eig_vect ) * component_offset;
 
       // B
-      D_pt[ k1+k ] += ((float *)(tmp+t1))[k] + I * ((float *)(tmp+t1)+component_offset)[k];
+      D_pt[k1 + k] += ( (float *)( tmp + t1 ) )[k] + I * ( (float *)( tmp + t1 ) + component_offset )[k];
 
       // D
-      D_pt[ k2+k ] += ((float *)(tmp+t2))[k] + I * ((float *)(tmp+t2)+component_offset)[k];
+      D_pt[k2 + k] += ( (float *)( tmp + t2 ) )[k] + I * ( (float *)( tmp + t2 ) + component_offset )[k];
     }
   }
 }
@@ -502,22 +514,22 @@ void set_coarse_neighbor_coupling_PRECISION_vectorized_finalize( const int mu, l
  * @param num_aggregates number of aggregates
  * @param num_eig_vect number of test vectors
  */
-void copy_coarse_operator_to_vectorized_layout_PRECISION( config_PRECISION D,                                              
-                                                          OPERATOR_TYPE_PRECISION *D_vectorized, 
-                                                          int num_aggregates, int num_eig_vect) {
+void copy_coarse_operator_to_vectorized_layout_PRECISION( config_PRECISION D, OPERATOR_TYPE_PRECISION *D_vectorized,
+                                                          int num_aggregates, int num_eig_vect ) {
 
   int vecs = num_eig_vect;
   // in vectorized layout D is stored column wise, but not split into ABCD
   // each column is padded, such that next column can also start at 64B boundary
-  int column_offset = SIMD_LENGTH_PRECISION*((2*num_eig_vect+SIMD_LENGTH_PRECISION-1)/SIMD_LENGTH_PRECISION);
+  int column_offset =
+      SIMD_LENGTH_PRECISION * ( ( 2 * num_eig_vect + SIMD_LENGTH_PRECISION - 1 ) / SIMD_LENGTH_PRECISION );
   // offset between blocks in D
-  int block_offset = vecs*vecs;
+  int block_offset = vecs * vecs;
 
 #ifndef STORE_COARSE_OPERATOR_AS_FLOAT16
   PRECISION *out_tmp = D_vectorized;
 #else
   // 2 is for complex
-  PRECISION out_tmp[2*column_offset*2*vecs];
+  PRECISION out_tmp[2 * column_offset * 2 * vecs];
 #endif
 
   // we zero out the padded area to avoid potential floating-point errors
@@ -528,45 +540,45 @@ void copy_coarse_operator_to_vectorized_layout_PRECISION( config_PRECISION D,
   // (column wise, size of zeros such that columns length is multiple of 64B)
 
   // 4 directions
-  for ( int a=0; a<4*num_aggregates; a++ ) {
-    for(int i=0; i<vecs; i++) {
-      for(int j=0; j<vecs; j++) {
+  for ( int a = 0; a < 4 * num_aggregates; a++ ) {
+    for ( int i = 0; i < vecs; i++ ) {
+      for ( int j = 0; j < vecs; j++ ) {
         // A
-        out_tmp[(2*i+0)*column_offset + j] = creal(D[0*block_offset + i*vecs+j]);
-        out_tmp[(2*i+1)*column_offset + j] = cimag(D[0*block_offset + i*vecs+j]);
+        out_tmp[( 2 * i + 0 ) * column_offset + j] = creal( D[0 * block_offset + i * vecs + j] );
+        out_tmp[( 2 * i + 1 ) * column_offset + j] = cimag( D[0 * block_offset + i * vecs + j] );
         // C
-        out_tmp[(2*i+0)*column_offset + j + vecs] = creal(D[1*block_offset + i*vecs+j]);
-        out_tmp[(2*i+1)*column_offset + j + vecs] = cimag(D[1*block_offset + i*vecs+j]);
+        out_tmp[( 2 * i + 0 ) * column_offset + j + vecs] = creal( D[1 * block_offset + i * vecs + j] );
+        out_tmp[( 2 * i + 1 ) * column_offset + j + vecs] = cimag( D[1 * block_offset + i * vecs + j] );
       }
       // zero
-      for(int j=2*vecs; j<column_offset; j++) {
-        out_tmp[(2*i+0)*column_offset + j] = 0.0;
-        out_tmp[(2*i+1)*column_offset + j] = 0.0;
+      for ( int j = 2 * vecs; j < column_offset; j++ ) {
+        out_tmp[( 2 * i + 0 ) * column_offset + j] = 0.0;
+        out_tmp[( 2 * i + 1 ) * column_offset + j] = 0.0;
       }
     }
 
-    for(int i=0; i<vecs; i++) {
-      for(int j=0; j<vecs; j++) {
+    for ( int i = 0; i < vecs; i++ ) {
+      for ( int j = 0; j < vecs; j++ ) {
         // B
-        out_tmp[(2*(i+vecs)+0)*column_offset + j] = creal(D[2*block_offset + i*vecs+j]);
-        out_tmp[(2*(i+vecs)+1)*column_offset + j] = cimag(D[2*block_offset + i*vecs+j]);
+        out_tmp[( 2 * ( i + vecs ) + 0 ) * column_offset + j] = creal( D[2 * block_offset + i * vecs + j] );
+        out_tmp[( 2 * ( i + vecs ) + 1 ) * column_offset + j] = cimag( D[2 * block_offset + i * vecs + j] );
         // D
-        out_tmp[(2*(i+vecs)+0)*column_offset + j + vecs] = creal(D[3*block_offset + i*vecs+j]);
-        out_tmp[(2*(i+vecs)+1)*column_offset + j + vecs] = cimag(D[3*block_offset + i*vecs+j]);
+        out_tmp[( 2 * ( i + vecs ) + 0 ) * column_offset + j + vecs] = creal( D[3 * block_offset + i * vecs + j] );
+        out_tmp[( 2 * ( i + vecs ) + 1 ) * column_offset + j + vecs] = cimag( D[3 * block_offset + i * vecs + j] );
       }
       // zero
-      for(int j=2*vecs; j<column_offset; j++) {
-        out_tmp[(2*(i+vecs)+0)*column_offset + j] = 0.0;
-        out_tmp[(2*(i+vecs)+1)*column_offset + j] = 0.0;
+      for ( int j = 2 * vecs; j < column_offset; j++ ) {
+        out_tmp[( 2 * ( i + vecs ) + 0 ) * column_offset + j] = 0.0;
+        out_tmp[( 2 * ( i + vecs ) + 1 ) * column_offset + j] = 0.0;
       }
     }
-    D += 2*vecs*2*vecs;
+    D += 2 * vecs * 2 * vecs;
 #ifndef STORE_COARSE_OPERATOR_AS_FLOAT16
     // out_tmp is an alias for the actual output
-    out_tmp += 2*column_offset*2*vecs;
+    out_tmp += 2 * column_offset * 2 * vecs;
 #else
-    convert_PRECISION_to_half(2*column_offset*2*vecs, out_tmp, D_vectorized);
-    D_vectorized += 2*column_offset*2*vecs;
+    convert_PRECISION_to_half( 2 * column_offset * 2 * vecs, out_tmp, D_vectorized );
+    D_vectorized += 2 * column_offset * 2 * vecs;
 #endif
   }
 }
@@ -581,23 +593,24 @@ void copy_coarse_operator_to_vectorized_layout_PRECISION( config_PRECISION D,
  * @param num_aggregates number of aggregates
  * @param num_eig_vect number of test vectors
  */
-void copy_coarse_operator_to_transformed_vectorized_layout_PRECISION(config_PRECISION D,
-                                                                     OPERATOR_TYPE_PRECISION *D_vectorized,
-                                                                     int num_aggregates, int num_eig_vect) {
+void copy_coarse_operator_to_transformed_vectorized_layout_PRECISION( config_PRECISION D,
+                                                                      OPERATOR_TYPE_PRECISION *D_vectorized,
+                                                                      int num_aggregates, int num_eig_vect ) {
 
   int vecs = num_eig_vect;
   // in vectorized layout D is stored column wise, but not split into ABCD
   // output is transposed
   // each column is padded, such that the next column can also start at 64bit boundary
-  int column_offset = SIMD_LENGTH_PRECISION*((2*num_eig_vect+SIMD_LENGTH_PRECISION-1)/SIMD_LENGTH_PRECISION);
+  int column_offset =
+      SIMD_LENGTH_PRECISION * ( ( 2 * num_eig_vect + SIMD_LENGTH_PRECISION - 1 ) / SIMD_LENGTH_PRECISION );
   // offset between blocks in D
-  int block_offset = vecs*vecs;
+  int block_offset = vecs * vecs;
 
 #ifndef STORE_COARSE_OPERATOR_AS_FLOAT16
   PRECISION *out_tmp = D_vectorized;
 #else
   // 2 is for complex
-  PRECISION out_tmp[2*column_offset*2*vecs];
+  PRECISION out_tmp[2 * column_offset * 2 * vecs];
 #endif
 
   // we zero out the padded area to avoid potential floating-point errors
@@ -608,45 +621,45 @@ void copy_coarse_operator_to_transformed_vectorized_layout_PRECISION(config_PREC
   // (column wise, size of zeros such that columns length is multiple of 64B)
 
   // 4 directions
-  for ( int a=0; a<4*num_aggregates; a++ ) {
-    for(int i=0; i<vecs; i++) {
-      for(int j=0; j<vecs; j++) {
+  for ( int a = 0; a < 4 * num_aggregates; a++ ) {
+    for ( int i = 0; i < vecs; i++ ) {
+      for ( int j = 0; j < vecs; j++ ) {
         // A
-        out_tmp[(2*i+0)*column_offset + j] = creal(D[0*block_offset + j*vecs+i]);
-        out_tmp[(2*i+1)*column_offset + j] = -cimag(D[0*block_offset + j*vecs+i]);
+        out_tmp[( 2 * i + 0 ) * column_offset + j] = creal( D[0 * block_offset + j * vecs + i] );
+        out_tmp[( 2 * i + 1 ) * column_offset + j] = -cimag( D[0 * block_offset + j * vecs + i] );
         // B
-        out_tmp[(2*i+0)*column_offset + j + vecs] = -creal(D[2*block_offset + j*vecs+i]);
-        out_tmp[(2*i+1)*column_offset + j + vecs] = cimag(D[2*block_offset + j*vecs+i]);
+        out_tmp[( 2 * i + 0 ) * column_offset + j + vecs] = -creal( D[2 * block_offset + j * vecs + i] );
+        out_tmp[( 2 * i + 1 ) * column_offset + j + vecs] = cimag( D[2 * block_offset + j * vecs + i] );
       }
       // zero
-      for(int j=2*vecs; j<column_offset; j++) {
-        out_tmp[(2*i+0)*column_offset + j] = 0.0;
-        out_tmp[(2*i+1)*column_offset + j] = 0.0;
+      for ( int j = 2 * vecs; j < column_offset; j++ ) {
+        out_tmp[( 2 * i + 0 ) * column_offset + j] = 0.0;
+        out_tmp[( 2 * i + 1 ) * column_offset + j] = 0.0;
       }
     }
 
-    for(int i=0; i<vecs; i++) {
-      for(int j=0; j<vecs; j++) {
+    for ( int i = 0; i < vecs; i++ ) {
+      for ( int j = 0; j < vecs; j++ ) {
         // C
-        out_tmp[(2*(i+vecs)+0)*column_offset + j] = -creal(D[1*block_offset + j*vecs+i]);
-        out_tmp[(2*(i+vecs)+1)*column_offset + j] = cimag(D[1*block_offset + j*vecs+i]);
+        out_tmp[( 2 * ( i + vecs ) + 0 ) * column_offset + j] = -creal( D[1 * block_offset + j * vecs + i] );
+        out_tmp[( 2 * ( i + vecs ) + 1 ) * column_offset + j] = cimag( D[1 * block_offset + j * vecs + i] );
         // D
-        out_tmp[(2*(i+vecs)+0)*column_offset + j + vecs] = creal(D[3*block_offset + j*vecs+i]);
-        out_tmp[(2*(i+vecs)+1)*column_offset + j + vecs] = -cimag(D[3*block_offset + j*vecs+i]);
+        out_tmp[( 2 * ( i + vecs ) + 0 ) * column_offset + j + vecs] = creal( D[3 * block_offset + j * vecs + i] );
+        out_tmp[( 2 * ( i + vecs ) + 1 ) * column_offset + j + vecs] = -cimag( D[3 * block_offset + j * vecs + i] );
       }
       // zero
-      for(int j=2*vecs; j<column_offset; j++) {
-        out_tmp[(2*(i+vecs)+0)*column_offset + j] = 0.0;
-        out_tmp[(2*(i+vecs)+1)*column_offset + j] = 0.0;
+      for ( int j = 2 * vecs; j < column_offset; j++ ) {
+        out_tmp[( 2 * ( i + vecs ) + 0 ) * column_offset + j] = 0.0;
+        out_tmp[( 2 * ( i + vecs ) + 1 ) * column_offset + j] = 0.0;
       }
     }
-    D += 2*vecs*2*vecs;
+    D += 2 * vecs * 2 * vecs;
 #ifndef STORE_COARSE_OPERATOR_AS_FLOAT16
     // out_tmp is an alias for the actual output
-    out_tmp += 2*column_offset*2*vecs;
+    out_tmp += 2 * column_offset * 2 * vecs;
 #else
-    convert_PRECISION_to_half(2*column_offset*2*vecs, out_tmp, D_vectorized);
-    D_vectorized += 2*column_offset*2*vecs;
+    convert_PRECISION_to_half( 2 * column_offset * 2 * vecs, out_tmp, D_vectorized );
+    D_vectorized += 2 * column_offset * 2 * vecs;
 #endif
   }
 }
@@ -660,23 +673,24 @@ void copy_coarse_operator_to_transformed_vectorized_layout_PRECISION(config_PREC
  * @param num_aggregates number of aggregates
  * @param num_eig_vect number of test vectors
  */
-void copy_coarse_operator_clover_to_vectorized_layout_PRECISION(config_PRECISION clover,
-                                                                OPERATOR_TYPE_PRECISION *clover_vectorized,
-                                                                int num_aggregates, int num_eig_vect) {
+void copy_coarse_operator_clover_to_vectorized_layout_PRECISION( config_PRECISION clover,
+                                                                 OPERATOR_TYPE_PRECISION *clover_vectorized,
+                                                                 int num_aggregates, int num_eig_vect ) {
 
   int vecs = num_eig_vect;
   // in vectorized layout clover is stored column wise, but not split into ABCD
   // each column is padded, such that next column can also start at 64B boundary
-  int column_offset = SIMD_LENGTH_PRECISION*((2*num_eig_vect+SIMD_LENGTH_PRECISION-1)/SIMD_LENGTH_PRECISION);
+  int column_offset =
+      SIMD_LENGTH_PRECISION * ( ( 2 * num_eig_vect + SIMD_LENGTH_PRECISION - 1 ) / SIMD_LENGTH_PRECISION );
   // offset between blocks in clover
-  int offset_to_D = (vecs*vecs+vecs)/2; // upper triangle of A including diagonal
-  int offset_to_B = 2*offset_to_D; // B comes after A and D
+  int offset_to_D = ( vecs * vecs + vecs ) / 2; // upper triangle of A including diagonal
+  int offset_to_B = 2 * offset_to_D; // B comes after A and D
 
 #ifndef STORE_COARSE_OPERATOR_AS_FLOAT16
   PRECISION *out_tmp = clover_vectorized;
 #else
   // 2 is for complex
-  PRECISION out_tmp[2*column_offset*2*vecs];
+  PRECISION out_tmp[2 * column_offset * 2 * vecs];
 #endif
 
   // we zero out the padded area to avoid potential floating-point errors
@@ -687,65 +701,67 @@ void copy_coarse_operator_clover_to_vectorized_layout_PRECISION(config_PRECISION
   // (column wise, size of zeros such that columns length is multiple of 64B)
 
   // 4 directions
-  for ( int a=0; a<num_aggregates; a++ ) {
-    for(int i=0; i<vecs; i++) {
-      for(int j=0; j<vecs; j++) {
+  for ( int a = 0; a < num_aggregates; a++ ) {
+    for ( int i = 0; i < vecs; i++ ) {
+      for ( int j = 0; j < vecs; j++ ) {
         // A
         // primed indices to transpose input when necessary to get lower triangle of output
         int ip = i;
         int jp = j;
         PRECISION sign = 1.0;
-        if(j > i) {
+        if ( j > i ) {
           ip = j;
           jp = i;
           sign = -1.0;
         }
-        int offset_to_column = (ip*ip+ip)/2; // upper triangle including diagonal
-        out_tmp[(2*i+0)*column_offset + j] = creal(clover[offset_to_column+jp]);
-        out_tmp[(2*i+1)*column_offset + j] = sign*cimag(clover[offset_to_column+jp]);
+        int offset_to_column = ( ip * ip + ip ) / 2; // upper triangle including diagonal
+        out_tmp[( 2 * i + 0 ) * column_offset + j] = creal( clover[offset_to_column + jp] );
+        out_tmp[( 2 * i + 1 ) * column_offset + j] = sign * cimag( clover[offset_to_column + jp] );
         // C = -B^dagger
-        out_tmp[(2*i+0)*column_offset + j + vecs] = -creal(clover[offset_to_B + j*vecs+i]);
-        out_tmp[(2*i+1)*column_offset + j + vecs] =  cimag(clover[offset_to_B + j*vecs+i]);
+        out_tmp[( 2 * i + 0 ) * column_offset + j + vecs] = -creal( clover[offset_to_B + j * vecs + i] );
+        out_tmp[( 2 * i + 1 ) * column_offset + j + vecs] = cimag( clover[offset_to_B + j * vecs + i] );
       }
       // zero
-      for(int j=2*vecs; j<column_offset; j++) {
-        out_tmp[(2*i+0)*column_offset + j] = 0.0;
-        out_tmp[(2*i+1)*column_offset + j] = 0.0;
+      for ( int j = 2 * vecs; j < column_offset; j++ ) {
+        out_tmp[( 2 * i + 0 ) * column_offset + j] = 0.0;
+        out_tmp[( 2 * i + 1 ) * column_offset + j] = 0.0;
       }
     }
 
-    for(int i=0; i<vecs; i++) {
-      for(int j=0; j<vecs; j++) {
+    for ( int i = 0; i < vecs; i++ ) {
+      for ( int j = 0; j < vecs; j++ ) {
         // B
-        out_tmp[(2*(i+vecs)+0)*column_offset + j] = creal(clover[offset_to_B + i*vecs+j]);
-        out_tmp[(2*(i+vecs)+1)*column_offset + j] = cimag(clover[offset_to_B + i*vecs+j]);
+        out_tmp[( 2 * ( i + vecs ) + 0 ) * column_offset + j] = creal( clover[offset_to_B + i * vecs + j] );
+        out_tmp[( 2 * ( i + vecs ) + 1 ) * column_offset + j] = cimag( clover[offset_to_B + i * vecs + j] );
         // D
         // primed indices to transpose input when necessary to get lower triangle of output
         int ip = i;
         int jp = j;
         PRECISION sign = 1.0;
-        if(j > i) {
+        if ( j > i ) {
           ip = j;
           jp = i;
           sign = -1.0;
         }
-        int offset_to_column = (ip*ip+ip)/2; // upper triangle including diagonal
-        out_tmp[(2*(i+vecs)+0)*column_offset + j + vecs] = creal(clover[offset_to_D + offset_to_column+jp]);
-        out_tmp[(2*(i+vecs)+1)*column_offset + j + vecs] = sign*cimag(clover[offset_to_D + offset_to_column+jp]);
+        int offset_to_column = ( ip * ip + ip ) / 2; // upper triangle including diagonal
+        out_tmp[( 2 * ( i + vecs ) + 0 ) * column_offset + j + vecs] =
+            creal( clover[offset_to_D + offset_to_column + jp] );
+        out_tmp[( 2 * ( i + vecs ) + 1 ) * column_offset + j + vecs] =
+            sign * cimag( clover[offset_to_D + offset_to_column + jp] );
       }
       // zero
-      for(int j=2*vecs; j<column_offset; j++) {
-        out_tmp[(2*(i+vecs)+0)*column_offset + j] = 0.0;
-        out_tmp[(2*(i+vecs)+1)*column_offset + j] = 0.0;
+      for ( int j = 2 * vecs; j < column_offset; j++ ) {
+        out_tmp[( 2 * ( i + vecs ) + 0 ) * column_offset + j] = 0.0;
+        out_tmp[( 2 * ( i + vecs ) + 1 ) * column_offset + j] = 0.0;
       }
     }
-    clover += offset_to_B + vecs*vecs;
+    clover += offset_to_B + vecs * vecs;
 #ifndef STORE_COARSE_OPERATOR_AS_FLOAT16
     // out_tmp is an alias for the actual output
-    out_tmp += 2*column_offset*2*vecs;
+    out_tmp += 2 * column_offset * 2 * vecs;
 #else
-    convert_PRECISION_to_half(2*column_offset*2*vecs, out_tmp, clover_vectorized);
-    clover_vectorized += 2*column_offset*2*vecs;
+    convert_PRECISION_to_half( 2 * column_offset * 2 * vecs, out_tmp, clover_vectorized );
+    clover_vectorized += 2 * column_offset * 2 * vecs;
 #endif
   }
 }
@@ -763,12 +779,12 @@ void copy_coarse_operator_clover_to_vectorized_layout_PRECISION(config_PRECISION
  * @param site index of the site
  * @param direction_flags neighbors inside the aggregate, per direction
  */
-void coarse_aggregate_self_couplings_PRECISION_vectorized( complex_PRECISION *eta1, complex_PRECISION *eta2, 
+void coarse_aggregate_self_couplings_PRECISION_vectorized( complex_PRECISION *eta1, complex_PRECISION *eta2,
                                                            complex_PRECISION *phi, schwarz_PRECISION_struct *s,
                                                            level_struct *l, int site, int *direction_flags ) {
 
   int offset = SIMD_LENGTH_PRECISION;
-  int site_offset = l->num_lattice_site_var*offset;
+  int site_offset = l->num_lattice_site_var * offset;
   int index_bw;
   int index_fw;
   int *neighbor = s->op.neighbor_table;
@@ -777,27 +793,28 @@ void coarse_aggregate_self_couplings_PRECISION_vectorized( complex_PRECISION *et
   config_PRECISION D_pt;
   config_PRECISION D = s->op.D;
   int n = l->num_lattice_site_var;
-  int D_site_offset = 4*n*n;
-  int D_link_offset = n*n;
-  int clover_offset = (n*(n+1))/2*site;
+  int D_site_offset = 4 * n * n;
+  int D_link_offset = n * n;
+  int clover_offset = ( n * ( n + 1 ) ) / 2 * site;
 
-  coarse_spinwise_site_self_couplings_PRECISION_vectorized( eta1, eta2, phi+site_offset*site, s->op.clover+clover_offset, offset, l );
+  coarse_spinwise_site_self_couplings_PRECISION_vectorized( eta1, eta2, phi + site_offset * site,
+                                                            s->op.clover + clover_offset, offset, l );
 
-  for(int mu=0; mu<4; mu++) {
-    index_fw  = neighbor[5*site+1 + mu];
-    index_bw  = backward_neighbor[5*site+1 + mu];
+  for ( int mu = 0; mu < 4; mu++ ) {
+    index_fw = neighbor[5 * site + 1 + mu];
+    index_bw = backward_neighbor[5 * site + 1 + mu];
 
     // from backward
-    if ( direction_flags[2*mu+0] == 1 ) {
-      D_pt = D + D_site_offset*index_bw + D_link_offset*mu;
-      phi_pt = phi + site_offset*index_bw;
+    if ( direction_flags[2 * mu + 0] == 1 ) {
+      D_pt = D + D_site_offset * index_bw + D_link_offset * mu;
+      phi_pt = phi + site_offset * index_bw;
       coarse_spinwise_n_daggered_hopp_PRECISION_vectorized( eta1, eta2, phi_pt, D_pt, offset, l );
     }
 
     // from forward
-    if ( direction_flags[2*mu+1] == 1 ) {
-      D_pt = D + D_site_offset*site + D_link_offset*mu;
-      phi_pt = phi + site_offset*index_fw;
+    if ( direction_flags[2 * mu + 1] == 1 ) {
+      D_pt = D + D_site_offset * site + D_link_offset * mu;
+      phi_pt = phi + site_offset * index_fw;
       coarse_spinwise_n_hopp_PRECISION_vectorized( eta1, eta2, phi_pt, D_pt, offset, l );
     }
   }
@@ -816,28 +833,29 @@ void coarse_aggregate_self_couplings_PRECISION_vectorized( complex_PRECISION *et
  * @param l level
  * @param site index of the site
  */
-void coarse_aggregate_neighbor_couplings_PRECISION_vectorized( complex_PRECISION *eta1, complex_PRECISION *eta2, 
+void coarse_aggregate_neighbor_couplings_PRECISION_vectorized( complex_PRECISION *eta1, complex_PRECISION *eta2,
                                                                complex_PRECISION *phi, const int mu,
-                                                               schwarz_PRECISION_struct *s, level_struct *l, int site ) {
+                                                               schwarz_PRECISION_struct *s, level_struct *l,
+                                                               int site ) {
 
   int offset = SIMD_LENGTH_PRECISION;
-  int site_offset = l->num_lattice_site_var*offset;
+  int site_offset = l->num_lattice_site_var * offset;
   int index_fw;
   int *neighbor = s->op.neighbor_table;
   complex_PRECISION *phi_pt;
   config_PRECISION D_pt;
   config_PRECISION D = s->op.D;
   int n = l->num_lattice_site_var;
-  int D_site_offset = 4*n*n;
-  int D_link_offset = n*n;
+  int D_site_offset = 4 * n * n;
+  int D_link_offset = n * n;
 
-  vector_PRECISION_define( eta1, 0, 0, n*offset, l );
-  vector_PRECISION_define( eta2, 0, 0, n*offset, l );
+  vector_PRECISION_define( eta1, 0, 0, n * offset, l );
+  vector_PRECISION_define( eta2, 0, 0, n * offset, l );
 
   // requires the positive boundaries of phi to be communicated before
-  index_fw  = neighbor[5*site+1 + mu];
-  D_pt = D + D_site_offset*site + D_link_offset*mu;
-  phi_pt = phi + site_offset*index_fw;
+  index_fw = neighbor[5 * site + 1 + mu];
+  D_pt = D + D_site_offset * site + D_link_offset * mu;
+  phi_pt = phi + site_offset * index_fw;
   coarse_spinwise_hopp_PRECISION_vectorized( eta1, eta2, phi_pt, D_pt, offset, l );
 }
 
@@ -852,10 +870,10 @@ void coarse_aggregate_neighbor_couplings_PRECISION_vectorized( complex_PRECISION
  * @param elements number of vectors
  * @param l level
  */
-void coarse_spinwise_site_self_couplings_PRECISION_vectorized(
-    complex_PRECISION *eta1, complex_PRECISION *eta2,
-    complex_PRECISION *phi, config_PRECISION clover, int elements, level_struct *l ) {
-  
+void coarse_spinwise_site_self_couplings_PRECISION_vectorized( complex_PRECISION *eta1, complex_PRECISION *eta2,
+                                                               complex_PRECISION *phi, config_PRECISION clover,
+                                                               int elements, level_struct *l ) {
+
   sse_coarse_spinwise_site_self_couplings_PRECISION( eta1, eta2, phi, clover, elements, l );
 }
 
@@ -870,37 +888,39 @@ void coarse_spinwise_site_self_couplings_PRECISION_vectorized(
  * @param l level
  * @param threading thread information
  */
-void coarse_block_operator_PRECISION( vector_PRECISION eta, vector_PRECISION phi, int start, schwarz_PRECISION_struct *s, 
-                                      level_struct *l, struct Thread *threading ) {
-  
-  START_UNTHREADED_FUNCTION(threading)
+void coarse_block_operator_PRECISION( vector_PRECISION eta, vector_PRECISION phi, int start,
+                                      schwarz_PRECISION_struct *s, level_struct *l, struct Thread *threading ) {
 
-  int n = s->num_block_sites, *length = s->dir_length, **index = s->index,
-      *ind, *neighbor = s->op.neighbor_table, m = l->num_lattice_site_var;
-  vector_PRECISION lphi = phi+start, leta = eta+start;
-  int column_offset = SIMD_LENGTH_PRECISION*((l->num_lattice_site_var+SIMD_LENGTH_PRECISION-1)/SIMD_LENGTH_PRECISION);
-  int vectorized_link_offset = 2*l->num_lattice_site_var*column_offset;
-  
+  START_UNTHREADED_FUNCTION( threading )
+
+  int n = s->num_block_sites, *length = s->dir_length, **index = s->index, *ind, *neighbor = s->op.neighbor_table,
+      m = l->num_lattice_site_var;
+  vector_PRECISION lphi = phi + start, leta = eta + start;
+  int column_offset =
+      SIMD_LENGTH_PRECISION * ( ( l->num_lattice_site_var + SIMD_LENGTH_PRECISION - 1 ) / SIMD_LENGTH_PRECISION );
+  int vectorized_link_offset = 2 * l->num_lattice_site_var * column_offset;
+
   // site-wise self coupling
-  coarse_self_couplings_PRECISION_vectorized( eta, phi, s->op.clover_vectorized, (start/m), (start/m)+n, l );
+  coarse_self_couplings_PRECISION_vectorized( eta, phi, s->op.clover_vectorized, ( start / m ), ( start / m ) + n, l );
 
   // inner block couplings
-  for ( int mu=0; mu<4; mu++ ) {
-    OPERATOR_TYPE_PRECISION *Dplus = s->op.D_vectorized +
-      (start/m)*4*vectorized_link_offset + mu*vectorized_link_offset;
-    OPERATOR_TYPE_PRECISION *Dminus = s->op.D_transformed_vectorized +
-      (start/m)*4*vectorized_link_offset + mu*vectorized_link_offset;
+  for ( int mu = 0; mu < 4; mu++ ) {
+    OPERATOR_TYPE_PRECISION *Dplus =
+        s->op.D_vectorized + ( start / m ) * 4 * vectorized_link_offset + mu * vectorized_link_offset;
+    OPERATOR_TYPE_PRECISION *Dminus =
+        s->op.D_transformed_vectorized + ( start / m ) * 4 * vectorized_link_offset + mu * vectorized_link_offset;
     ind = index[mu]; // mu direction
-    for ( int i=0; i<length[mu]; i++ ) {
-      int k = ind[i]; int j = neighbor[5*k+mu+1];
+    for ( int i = 0; i < length[mu]; i++ ) {
+      int k = ind[i];
+      int j = neighbor[5 * k + mu + 1];
       // hopp
-      coarse_hopp_PRECISION_vectorized( leta+m*k, lphi+m*j, Dplus + 4*vectorized_link_offset*k, l );
+      coarse_hopp_PRECISION_vectorized( leta + m * k, lphi + m * j, Dplus + 4 * vectorized_link_offset * k, l );
       // daggered hopp
-      coarse_hopp_PRECISION_vectorized( leta+m*j, lphi+m*k, Dminus + 4*vectorized_link_offset*k, l );
+      coarse_hopp_PRECISION_vectorized( leta + m * j, lphi + m * k, Dminus + 4 * vectorized_link_offset * k, l );
     }
   }
 
-  END_UNTHREADED_FUNCTION(threading)
+  END_UNTHREADED_FUNCTION( threading )
 }
 #endif
 
@@ -946,26 +966,27 @@ void apply_coarse_operator_PRECISION_cpu( vector_PRECISION eta, vector_PRECISION
   //printf0("WITHIN NON-SCHUR !!, depth=%d \n", l->depth);
 
   // this function is supposed to be called from the intermediate levels only
-  if (l->depth==0 || l->level==0)
-    error0("apply_coarse_operator_PRECISION(...) is supposed to be called from intermediate levels. Is odd-even not being applied to the coarsest-level?");
+  if ( l->depth == 0 || l->level == 0 )
+    error0(
+        "apply_coarse_operator_PRECISION(...) is supposed to be called from intermediate levels. Is odd-even not being applied to the coarsest-level?" );
 
   // RE-ENABLE CUDA_OPT !!
 
-//#ifdef CUDA_OPT
-//  apply_coarse_operator_PRECISION_CUDA( (cuda_vector_PRECISION)eta, (cuda_vector_PRECISION)phi, op, l, threading );
-//#else
+  //#ifdef CUDA_OPT
+  //  apply_coarse_operator_PRECISION_CUDA( (cuda_vector_PRECISION)eta, (cuda_vector_PRECISION)phi, op, l, threading );
+  //#else
   PROF_PRECISION_START( _SC, threading );
-  SYNC_CORES(threading)
+  SYNC_CORES( threading )
   int start;
   int end;
-  compute_core_start_end_custom(0, l->num_inner_lattice_sites, &start, &end, l, threading, 1);
+  compute_core_start_end_custom( 0, l->num_inner_lattice_sites, &start, &end, l, threading, 1 );
   coarse_self_couplings_PRECISION_vectorized( eta, phi, op->clover_vectorized, start, end, l );
-  SYNC_CORES(threading)
+  SYNC_CORES( threading )
   PROF_PRECISION_STOP( _SC, 1, threading );
   PROF_PRECISION_START( _NC, threading );
   coarse_hopping_term_PRECISION( eta, phi, op, _FULL_SYSTEM, l, threading );
   PROF_PRECISION_STOP( _NC, 1, threading );
-//#endif
+  //#endif
 }
 
 
@@ -995,8 +1016,8 @@ static void coarse_operator_gpu_test_PRECISION( operator_PRECISION_struct *op, l
   norm = global_norm_PRECISION( y_cpu, 0, l->inner_vector_size, l, no_threading );
   vector_PRECISION_minus( y_gpu, y_gpu, y_cpu, 0, l->inner_vector_size, l );
   diff = global_norm_PRECISION( y_gpu, 0, l->inner_vector_size, l, no_threading );
-  printf0("depth: %d, unit test of the coarse operator on the GPU: relative difference to the CPU = %e %s\n",
-          l->depth, diff/norm, ( diff/norm < tol ) ? "PASS" : "FAIL" );
+  printf0( "depth: %d, unit test of the coarse operator on the GPU: relative difference to the CPU = %e %s\n", l->depth,
+           diff / norm, ( diff / norm < tol ) ? "PASS" : "FAIL" );
 
   FREE( x, complex_PRECISION, l->vector_size );
   FREE( y_cpu, complex_PRECISION, l->vector_size );

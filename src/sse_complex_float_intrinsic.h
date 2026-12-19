@@ -40,15 +40,11 @@
  * @param c_real real parts of c (output)
  * @param c_imag imaginary parts of c (output)
  */
-static inline void cmul(
-        __m128 a_real, __m128 a_imag,
-        __m128 b_real, __m128 b_imag,
-        __m128 *c_real, __m128 *c_imag)
-{
-    *c_real = _mm_mul_ps(a_imag, b_imag);
-    *c_imag = _mm_mul_ps(a_imag, b_real);
-    *c_real = sse_fmsub(a_real, b_real, *c_real);
-    *c_imag = sse_fmadd(a_real, b_imag, *c_imag);
+static inline void cmul( __m128 a_real, __m128 a_imag, __m128 b_real, __m128 b_imag, __m128 *c_real, __m128 *c_imag ) {
+  *c_real = _mm_mul_ps( a_imag, b_imag );
+  *c_imag = _mm_mul_ps( a_imag, b_real );
+  *c_real = sse_fmsub( a_real, b_real, *c_real );
+  *c_imag = sse_fmadd( a_real, b_imag, *c_imag );
 }
 
 /**
@@ -61,15 +57,11 @@ static inline void cmul(
  * @param c_real real parts of c (output)
  * @param c_imag imaginary parts of c (output)
  */
-static inline void cnmul(
-        __m128 a_real, __m128 a_imag,
-        __m128 b_real, __m128 b_imag,
-        __m128 *c_real, __m128 *c_imag)
-{
-    *c_real = _mm_mul_ps(a_imag, b_imag);
-    *c_imag = _mm_mul_ps(a_imag, b_real);
-    *c_real = sse_fnmadd(a_real, b_real, *c_real);
-    *c_imag = sse_fnmsub(a_real, b_imag, *c_imag);
+static inline void cnmul( __m128 a_real, __m128 a_imag, __m128 b_real, __m128 b_imag, __m128 *c_real, __m128 *c_imag ) {
+  *c_real = _mm_mul_ps( a_imag, b_imag );
+  *c_imag = _mm_mul_ps( a_imag, b_real );
+  *c_real = sse_fnmadd( a_real, b_real, *c_real );
+  *c_imag = sse_fnmsub( a_real, b_imag, *c_imag );
 }
 
 /**
@@ -82,15 +74,12 @@ static inline void cnmul(
  * @param c_real real parts of c (output)
  * @param c_imag imaginary parts of c (output)
  */
-static inline void cmul_conj(
-        __m128 a_real, __m128 a_imag,
-        __m128 b_real, __m128 b_imag,
-        __m128 *c_real, __m128 *c_imag)
-{
-    *c_real = _mm_mul_ps(a_imag, b_imag);
-    *c_imag = _mm_mul_ps(a_imag, b_real);
-    *c_real = sse_fmadd(a_real, b_real, *c_real);
-    *c_imag = sse_fmsub(a_real, b_imag, *c_imag);
+static inline void cmul_conj( __m128 a_real, __m128 a_imag, __m128 b_real, __m128 b_imag, __m128 *c_real,
+                              __m128 *c_imag ) {
+  *c_real = _mm_mul_ps( a_imag, b_imag );
+  *c_imag = _mm_mul_ps( a_imag, b_real );
+  *c_real = sse_fmadd( a_real, b_real, *c_real );
+  *c_imag = sse_fmsub( a_real, b_imag, *c_imag );
 }
 
 /**
@@ -103,15 +92,12 @@ static inline void cmul_conj(
  * @param c_real real parts of c (output)
  * @param c_imag imaginary parts of c (output)
  */
-static inline void cnmul_conj(
-        __m128 a_real, __m128 a_imag,
-        __m128 b_real, __m128 b_imag,
-        __m128 *c_real, __m128 *c_imag)
-{
-    *c_real = _mm_mul_ps(a_imag, b_imag);
-    *c_imag = _mm_mul_ps(a_imag, b_real);
-    *c_real = sse_fnmsub(a_real, b_real, *c_real);
-    *c_imag = sse_fnmadd(a_real, b_imag, *c_imag);
+static inline void cnmul_conj( __m128 a_real, __m128 a_imag, __m128 b_real, __m128 b_imag, __m128 *c_real,
+                               __m128 *c_imag ) {
+  *c_real = _mm_mul_ps( a_imag, b_imag );
+  *c_imag = _mm_mul_ps( a_imag, b_real );
+  *c_real = sse_fnmsub( a_real, b_real, *c_real );
+  *c_imag = sse_fnmadd( a_real, b_imag, *c_imag );
 }
 
 /**
@@ -124,11 +110,8 @@ static inline void cnmul_conj(
  * @param c_real real parts of c (output)
  * @param c_imag imaginary parts of c (output)
  */
-static inline void cfmadd(
-        __m128 a_real, __m128 a_imag,
-        __m128 b_real, __m128 b_imag,
-        __m128 *c_real, __m128 *c_imag)
-{
+static inline void cfmadd( __m128 a_real, __m128 a_imag, __m128 b_real, __m128 b_imag, __m128 *c_real,
+                           __m128 *c_imag ) {
   *c_real = sse_fmsub( a_imag, b_imag, *c_real );
   *c_imag = sse_fmadd( a_imag, b_real, *c_imag );
   *c_real = sse_fmsub( a_real, b_real, *c_real );
@@ -146,22 +129,20 @@ static inline void cfmadd(
  * @param c_imag imaginary parts of c (output)
  * @param mask mask of the lanes to update
  */
-static inline void masked_cfnmadd(
-        __m128 a_real, __m128 a_imag,
-        __m128 b_real, __m128 b_imag,
-        __m128 *c_real, __m128 *c_imag, __m128 mask )
-{
-    __m128 minus_a_real; __m128 minus_a_imag;
-    minus_a_real = _mm_setzero_ps();
-    minus_a_imag = _mm_sub_ps( minus_a_real, a_imag );
-    minus_a_real = _mm_sub_ps( minus_a_real, a_real );
-    minus_a_real = _mm_and_ps( minus_a_real, mask );
-    minus_a_imag = _mm_and_ps( minus_a_imag, mask );
-    
-    *c_real = sse_fmsub(minus_a_imag, b_imag, *c_real);
-    *c_imag = sse_fmadd(minus_a_imag, b_real, *c_imag);
-    *c_real = sse_fmsub(minus_a_real, b_real, *c_real);
-    *c_imag = sse_fmadd(minus_a_real, b_imag, *c_imag);
+static inline void masked_cfnmadd( __m128 a_real, __m128 a_imag, __m128 b_real, __m128 b_imag, __m128 *c_real,
+                                   __m128 *c_imag, __m128 mask ) {
+  __m128 minus_a_real;
+  __m128 minus_a_imag;
+  minus_a_real = _mm_setzero_ps();
+  minus_a_imag = _mm_sub_ps( minus_a_real, a_imag );
+  minus_a_real = _mm_sub_ps( minus_a_real, a_real );
+  minus_a_real = _mm_and_ps( minus_a_real, mask );
+  minus_a_imag = _mm_and_ps( minus_a_imag, mask );
+
+  *c_real = sse_fmsub( minus_a_imag, b_imag, *c_real );
+  *c_imag = sse_fmadd( minus_a_imag, b_real, *c_imag );
+  *c_real = sse_fmsub( minus_a_real, b_real, *c_real );
+  *c_imag = sse_fmadd( minus_a_real, b_imag, *c_imag );
 }
 
 /**
@@ -174,20 +155,18 @@ static inline void masked_cfnmadd(
  * @param c_real real parts of c (output)
  * @param c_imag imaginary parts of c (output)
  */
-static inline void cfnmadd(
-        __m128 a_real, __m128 a_imag,
-        __m128 b_real, __m128 b_imag,
-        __m128 *c_real, __m128 *c_imag)
-{
-    __m128 minus_a_real; __m128 minus_a_imag;
-    minus_a_real = _mm_setzero_ps();
-    minus_a_imag = _mm_sub_ps( minus_a_real, a_imag );
-    minus_a_real = _mm_sub_ps( minus_a_real, a_real );
-    
-    *c_real = sse_fmsub(minus_a_imag, b_imag, *c_real);
-    *c_imag = sse_fmadd(minus_a_imag, b_real, *c_imag);
-    *c_real = sse_fmsub(minus_a_real, b_real, *c_real);
-    *c_imag = sse_fmadd(minus_a_real, b_imag, *c_imag);
+static inline void cfnmadd( __m128 a_real, __m128 a_imag, __m128 b_real, __m128 b_imag, __m128 *c_real,
+                            __m128 *c_imag ) {
+  __m128 minus_a_real;
+  __m128 minus_a_imag;
+  minus_a_real = _mm_setzero_ps();
+  minus_a_imag = _mm_sub_ps( minus_a_real, a_imag );
+  minus_a_real = _mm_sub_ps( minus_a_real, a_real );
+
+  *c_real = sse_fmsub( minus_a_imag, b_imag, *c_real );
+  *c_imag = sse_fmadd( minus_a_imag, b_real, *c_imag );
+  *c_real = sse_fmsub( minus_a_real, b_real, *c_real );
+  *c_imag = sse_fmadd( minus_a_real, b_imag, *c_imag );
 }
 
 /**
@@ -200,15 +179,12 @@ static inline void cfnmadd(
  * @param c_real real parts of c (output)
  * @param c_imag imaginary parts of c (output)
  */
-static inline void cfmadd_conj(
-        __m128 a_real, __m128 a_imag,
-        __m128 b_real, __m128 b_imag,
-        __m128 *c_real, __m128 *c_imag)
-{
-    *c_real = sse_fmadd(a_imag, b_imag, *c_real);
-    *c_imag = sse_fmsub(a_imag, b_real, *c_imag);
-    *c_real = sse_fmadd(a_real, b_real, *c_real);
-    *c_imag = sse_fmsub(a_real, b_imag, *c_imag);
+static inline void cfmadd_conj( __m128 a_real, __m128 a_imag, __m128 b_real, __m128 b_imag, __m128 *c_real,
+                                __m128 *c_imag ) {
+  *c_real = sse_fmadd( a_imag, b_imag, *c_real );
+  *c_imag = sse_fmsub( a_imag, b_real, *c_imag );
+  *c_real = sse_fmadd( a_real, b_real, *c_real );
+  *c_imag = sse_fmsub( a_real, b_imag, *c_imag );
 }
 
 /**
@@ -221,20 +197,18 @@ static inline void cfmadd_conj(
  * @param c_real real parts of c (output)
  * @param c_imag imaginary parts of c (output)
  */
-static inline void cfnmadd_conj(
-        __m128 a_real, __m128 a_imag,
-        __m128 b_real, __m128 b_imag,
-        __m128 *c_real, __m128 *c_imag)
-{
-    __m128 minus_a_real; __m128 minus_a_imag;
-    minus_a_real = _mm_setzero_ps();
-    minus_a_imag = _mm_sub_ps( minus_a_real, a_imag );
-    minus_a_real = _mm_sub_ps( minus_a_real, a_real );
-  
-    *c_real = sse_fmadd(minus_a_imag, b_imag, *c_real);
-    *c_imag = sse_fmsub(minus_a_imag, b_real, *c_imag);
-    *c_real = sse_fmadd(minus_a_real, b_real, *c_real);
-    *c_imag = sse_fmsub(minus_a_real, b_imag, *c_imag);
+static inline void cfnmadd_conj( __m128 a_real, __m128 a_imag, __m128 b_real, __m128 b_imag, __m128 *c_real,
+                                 __m128 *c_imag ) {
+  __m128 minus_a_real;
+  __m128 minus_a_imag;
+  minus_a_real = _mm_setzero_ps();
+  minus_a_imag = _mm_sub_ps( minus_a_real, a_imag );
+  minus_a_real = _mm_sub_ps( minus_a_real, a_real );
+
+  *c_real = sse_fmadd( minus_a_imag, b_imag, *c_real );
+  *c_imag = sse_fmsub( minus_a_imag, b_real, *c_imag );
+  *c_real = sse_fmadd( minus_a_real, b_real, *c_real );
+  *c_imag = sse_fmsub( minus_a_real, b_imag, *c_imag );
 }
 
 /**
@@ -244,7 +218,7 @@ static inline void cfnmadd_conj(
  * @param result_re output: real parts
  * @param result_im output: imaginary parts
  */
-static inline void sse_complex_deinterleaved_load( float *data, __m128 *result_re, __m128 *result_im  ) {  
+static inline void sse_complex_deinterleaved_load( float *data, __m128 *result_re, __m128 *result_im ) {
   *result_re = _mm_setr_ps( data[0], data[2], data[4], data[6] );
   *result_im = _mm_setr_ps( data[1], data[3], data[5], data[7] );
 }
@@ -257,9 +231,9 @@ static inline void sse_complex_deinterleaved_load( float *data, __m128 *result_r
  * @param data_im imaginary parts
  * @param result output: interleaved complex numbers
  */
-static inline void sse_complex_interleaved_store( __m128 data_re, __m128 data_im, float *result  ) { 
-  _mm_storeu_ps( result,                   _mm_unpacklo_ps( data_re, data_im ) );
-  _mm_storeu_ps( result+SIMD_LENGTH_float, _mm_unpackhi_ps( data_re, data_im ) );
+static inline void sse_complex_interleaved_store( __m128 data_re, __m128 data_im, float *result ) {
+  _mm_storeu_ps( result, _mm_unpacklo_ps( data_re, data_im ) );
+  _mm_storeu_ps( result + SIMD_LENGTH_float, _mm_unpackhi_ps( data_re, data_im ) );
 }
 
 #endif

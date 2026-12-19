@@ -13,15 +13,15 @@
  *
  * @return handle of the range
  */
-RangeHandleType startProfilingRange(char const * label) {
-    return nvtxRangeStartA(label);
+RangeHandleType startProfilingRange( char const *label ) {
+  return nvtxRangeStartA( label );
 }
 
 /**
  * Ends an NVTX range.
  */
-void endProfilingRange(RangeHandleType handle) {
-    nvtxRangeEnd(handle);
+void endProfilingRange( RangeHandleType handle ) {
+  nvtxRangeEnd( handle );
 }
 
 #else
@@ -33,8 +33,8 @@ void endProfilingRange(RangeHandleType handle) {
  * @param label label of the range
  * @return NULL
  */
-RangeHandleType startProfilingRange(char const * label) {
-    return NULL;
+RangeHandleType startProfilingRange( char const *label ) {
+  return NULL;
 }
 
 /**
@@ -42,7 +42,7 @@ RangeHandleType startProfilingRange(char const * label) {
  *
  * @param handle handle of the range
  */
-void endProfilingRange(RangeHandleType handle){
-    return;
+void endProfilingRange( RangeHandleType handle ) {
+  return;
 }
-#endif  // NVTX_DISABLE
+#endif // NVTX_DISABLE

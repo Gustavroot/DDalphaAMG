@@ -29,8 +29,9 @@
  * @param threading thread information
  * @return the inner product, on all threads
  */
-complex_PRECISION global_inner_product_PRECISION( vector_PRECISION* V, vector_PRECISION psi, complex_PRECISION *result,
-                  int n, int start, int end, gmres_PRECISION_struct *p, level_struct *l, struct Thread *threading ) {
+complex_PRECISION global_inner_product_PRECISION( vector_PRECISION *V, vector_PRECISION psi, complex_PRECISION *result,
+                                                  int n, int start, int end, gmres_PRECISION_struct *p, level_struct *l,
+                                                  struct Thread *threading ) {
 
   // V and psi are host vectors: the dot product stays on the CPU, also with CUDA_OPT, instead of
   // allocating GPU buffers and copying all the vectors to the GPU at every call

@@ -31,45 +31,45 @@
 /** Multigrid parameters of the library interface. */
 typedef struct dd_alpha_amg_parameters {
 
-    /** Number of levels. */
-    int number_of_levels;
+  /** Number of levels. */
+  int number_of_levels;
 
-    /** Global lattice per level (t, z, y, x). */
-    int global_lattice[MAX_MG_LEVELS][4];
-    /** Local lattice per level. */
-    int local_lattice[MAX_MG_LEVELS][4];
-    /** Schwarz block per level. */
-    int block_lattice[MAX_MG_LEVELS][4];
+  /** Global lattice per level (t, z, y, x). */
+  int global_lattice[MAX_MG_LEVELS][4];
+  /** Local lattice per level. */
+  int local_lattice[MAX_MG_LEVELS][4];
+  /** Schwarz block per level. */
+  int block_lattice[MAX_MG_LEVELS][4];
 
-    /** Number of test vectors per level. */
-    int mg_basis_vectors[MAX_MG_LEVELS];
-    /** Setup iterations per level. */
-    int setup_iterations[MAX_MG_LEVELS];
-    /** New setup after this number of gauge updates. */
-    int discard_setup_after;
-    /** Setup iterations of a setup update, per level. */
-    int update_setup_iterations[MAX_MG_LEVELS];
-    /** Setup update after this number of gauge updates. */
-    int update_setup_after;
+  /** Number of test vectors per level. */
+  int mg_basis_vectors[MAX_MG_LEVELS];
+  /** Setup iterations per level. */
+  int setup_iterations[MAX_MG_LEVELS];
+  /** New setup after this number of gauge updates. */
+  int discard_setup_after;
+  /** Setup iterations of a setup update, per level. */
+  int update_setup_iterations[MAX_MG_LEVELS];
+  /** Setup update after this number of gauge updates. */
+  int update_setup_after;
 
-    /** Post-smoothing iterations per level. */
-    int post_smooth_iterations[MAX_MG_LEVELS];
-    /** Block solver iterations of the smoother, per level. */
-    int post_smooth_block_iterations[MAX_MG_LEVELS];
+  /** Post-smoothing iterations per level. */
+  int post_smooth_iterations[MAX_MG_LEVELS];
+  /** Block solver iterations of the smoother, per level. */
+  int post_smooth_block_iterations[MAX_MG_LEVELS];
 
-    /** Restart length of the coarsest-level solver. */
-    int coarse_grid_iterations;
-    /** Maximum number of restarts of the coarsest-level solver. */
-    int coarse_grid_maximum_number_of_restarts;
-    /** Tolerance of the coarsest-level solver. */
-    double coarse_grid_tolerance;
+  /** Restart length of the coarsest-level solver. */
+  int coarse_grid_iterations;
+  /** Maximum number of restarts of the coarsest-level solver. */
+  int coarse_grid_maximum_number_of_restarts;
+  /** Tolerance of the coarsest-level solver. */
+  double coarse_grid_tolerance;
 
-    /** Mass of the solve. */
-    double solver_mass;
-    /** Mass of the setup. */
-    double setup_mass;
-    /** Clover coefficient. */
-    double c_sw;
+  /** Mass of the solve. */
+  double solver_mass;
+  /** Mass of the setup. */
+  double setup_mass;
+  /** Clover coefficient. */
+  double c_sw;
 
 } dd_alpha_amg_parameters;
 

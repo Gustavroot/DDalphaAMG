@@ -25,26 +25,25 @@
  */
 
 #ifndef GHOST_PRECISION_HEADER
-  #define GHOST_PRECISION_HEADER
-    
-  void negative_sendrecv_PRECISION( vector_PRECISION phi, int mu, comm_PRECISION_struct *c, level_struct *l );
-  
-  // as negative_sendrecv_PRECISION, but for count vectors stored in phi in vector-fused data layout
-  // buffer must be big enough to hold the surface data for count vectors (in one direction)
-  void negative_sendrecv_PRECISION_vectorized( complex_PRECISION *phi, int mu,
-                                                comm_PRECISION_struct *c, level_struct *l,
-                                                int count, complex_PRECISION *buffer );
-  void negative_wait_PRECISION( int mu, comm_PRECISION_struct *c, level_struct *l );
-  
-  void ghost_alloc_PRECISION( int buffer_size, comm_PRECISION_struct *c, level_struct *l );
-  void ghost_free_PRECISION( comm_PRECISION_struct *c, level_struct *l );
-  void ghost_sendrecv_init_PRECISION( const int type, comm_PRECISION_struct *c, level_struct *l );
-  void ghost_sendrecv_PRECISION( vector_PRECISION phi, int mu, int dir,
-                                 comm_PRECISION_struct *c, int amount, level_struct *l );
-  void ghost_wait_PRECISION( vector_PRECISION phi, int mu, int dir,
-                             comm_PRECISION_struct *c, int amount, level_struct *l );
-  
-  void ghost_update_PRECISION( vector_PRECISION phi, int mu, int dir, comm_PRECISION_struct *c, level_struct *l );
-  void ghost_update_wait_PRECISION( vector_PRECISION phi, int mu, int dir, comm_PRECISION_struct *c, level_struct *l );
+#define GHOST_PRECISION_HEADER
+
+void negative_sendrecv_PRECISION( vector_PRECISION phi, int mu, comm_PRECISION_struct *c, level_struct *l );
+
+// as negative_sendrecv_PRECISION, but for count vectors stored in phi in vector-fused data layout
+// buffer must be big enough to hold the surface data for count vectors (in one direction)
+void negative_sendrecv_PRECISION_vectorized( complex_PRECISION *phi, int mu, comm_PRECISION_struct *c, level_struct *l,
+                                             int count, complex_PRECISION *buffer );
+void negative_wait_PRECISION( int mu, comm_PRECISION_struct *c, level_struct *l );
+
+void ghost_alloc_PRECISION( int buffer_size, comm_PRECISION_struct *c, level_struct *l );
+void ghost_free_PRECISION( comm_PRECISION_struct *c, level_struct *l );
+void ghost_sendrecv_init_PRECISION( const int type, comm_PRECISION_struct *c, level_struct *l );
+void ghost_sendrecv_PRECISION( vector_PRECISION phi, int mu, int dir, comm_PRECISION_struct *c, int amount,
+                               level_struct *l );
+void ghost_wait_PRECISION( vector_PRECISION phi, int mu, int dir, comm_PRECISION_struct *c, int amount,
+                           level_struct *l );
+
+void ghost_update_PRECISION( vector_PRECISION phi, int mu, int dir, comm_PRECISION_struct *c, level_struct *l );
+void ghost_update_wait_PRECISION( vector_PRECISION phi, int mu, int dir, comm_PRECISION_struct *c, level_struct *l );
 
 #endif

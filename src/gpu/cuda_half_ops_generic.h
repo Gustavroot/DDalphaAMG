@@ -30,16 +30,13 @@ extern "C" void cuda_half_ops_PRECISION_free( operator_PRECISION_struct *op, lev
 extern "C" void cuda_half_ops_PRECISION_test( level_struct *l );
 
 /** Self coupling, eta = D_sc phi, with the clover term of op from site start on (componentwise). */
-void cuda_op_clover_PRECISION( cuda_vector_PRECISION eta, cuda_vector_PRECISION phi,
-                               operator_PRECISION_struct *op, size_t start, int num_sites,
-                               level_struct *l );
+void cuda_op_clover_PRECISION( cuda_vector_PRECISION eta, cuda_vector_PRECISION phi, operator_PRECISION_struct *op,
+                               size_t start, int num_sites, level_struct *l );
 /** eta = D_ee phi (odd-even, clover data of op from site start on). */
-void cuda_op_diag_ee_PRECISION( cuda_vector_PRECISION eta, cuda_vector_PRECISION phi,
-                                operator_PRECISION_struct *op, size_t start, int num_sites,
-                                level_struct *l );
+void cuda_op_diag_ee_PRECISION( cuda_vector_PRECISION eta, cuda_vector_PRECISION phi, operator_PRECISION_struct *op,
+                                size_t start, int num_sites, level_struct *l );
 /** eta = D_oo^-1 phi (odd-even, factorized clover data of op from site start on). */
-void cuda_op_diag_oo_inv_PRECISION( cuda_vector_PRECISION eta, cuda_vector_PRECISION phi,
-                                    operator_PRECISION_struct *op, size_t start, int num_sites,
-                                    level_struct *l );
+void cuda_op_diag_oo_inv_PRECISION( cuda_vector_PRECISION eta, cuda_vector_PRECISION phi, operator_PRECISION_struct *op,
+                                    size_t start, int num_sites, level_struct *l );
 
-#endif  // CUDA_HALF_OPS_PRECISION_H
+#endif // CUDA_HALF_OPS_PRECISION_H

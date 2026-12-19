@@ -52,7 +52,7 @@ void local_fgmres_PRECISION_struct_init( local_gmres_PRECISION_struct *p ) {
   p->eval_operator = NULL;
 
   // copy of Hesselnberg matrix
-#if defined(POLYPREC)
+#if defined( POLYPREC )
   p->polyprec_PRECISION.eigslvr.Hc = NULL;
 #endif
 
@@ -195,12 +195,12 @@ void local_fgmres_PRECISION_struct_alloc( int m, int n, long int vl, PRECISION t
     ASSERT( type < 3 );
   }
 
-#if defined(GCRODR) || defined(POLYPREC)
+#if defined( GCRODR ) || defined( POLYPREC )
   if (l->level==0) {
 #endif
 
   // copy of Hesselnberg matrix
-#if defined(POLYPREC)
+#if defined( POLYPREC )
   MALLOC(p->polyprec_PRECISION.eigslvr.Hc, complex_PRECISION*, m);
   p->polyprec_PRECISION.eigslvr.Hc[0] = NULL; // allocate connected memory
   MALLOC( p->polyprec_PRECISION.eigslvr.Hc[0], complex_PRECISION, m*(m+1) );
@@ -267,7 +267,7 @@ void local_fgmres_PRECISION_struct_alloc( int m, int n, long int vl, PRECISION t
   p->polyprec_PRECISION.eigslvr.A = p->polyprec_PRECISION.Hc[0];
 #endif
 
-#if defined(POLYPREC)
+#if defined( POLYPREC )
   }
 #endif
 }
@@ -299,12 +299,12 @@ void local_fgmres_PRECISION_struct_free( local_gmres_PRECISION_struct *p, level_
   p->D = NULL;
   p->clover = NULL;
 
-#if defined(GCRODR) || defined(POLYPREC)
+#if defined( GCRODR ) || defined( POLYPREC )
   if (l->level==0) {
 #endif
 
   // copy of Hesselnberg matrix
-#if defined(POLYPREC)
+#if defined( POLYPREC )
   int m = p->restart_length;
   FREE( p->polyprec_PRECISION.eigslvr.Hc[0], complex_PRECISION, m*(m+1) );
   FREE(p->polyprec_PRECISION.eigslvr.Hc, complex_PRECISION*, m);
@@ -333,7 +333,7 @@ void local_fgmres_PRECISION_struct_free( local_gmres_PRECISION_struct *p, level_
   FREE( p->polyprec_PRECISION.dirctslvr.b, complex_PRECISION, d_poly );
 #endif
 
-#if defined(GCRODR) || defined(POLYPREC)
+#if defined( GCRODR ) || defined( POLYPREC )
   }
 #endif
 }
@@ -593,7 +593,7 @@ void local_set_ghost_PRECISION( vector_PRECISION phi, const int mu, const int di
       comm_start = c->comm_start[mu_dir]+c->num_even_boundary_sites[mu_dir]*offset;
       table_start = c->num_even_boundary_sites[mu_dir];
     }
-    
+
 #ifdef HAVE_TM1p1
     if ( g.n_flavours == 2 ) {
       length[0] *= 2;

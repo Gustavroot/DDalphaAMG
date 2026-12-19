@@ -25,37 +25,38 @@
  */
 
 #ifndef IO_HEADER
-  #define IO_HEADER
+#define IO_HEADER
 #ifdef HAVE_HDF5
 #include "hdf5.h"
 #define ROOTGROUPNAME "/rqcd"
 #define EIGENMODEGROUPNAME "eigenmodes"
-  /** HDF5 file information. */
-  typedef struct Hdf5_fileinfo {
-    /** Name of the file. */
-    char* filename;
-    /** HDF5 handles of the file and of its groups. */
-    hid_t file_id, rootgroup_id, configgroup_id, eigenmodegroup_id, thiseigenmodegroup_id;
-    /** 1 if the file is open. */
-    unsigned int isOpen;
-    /** _READ or _WRITE. */
-    int mode;
-    /** Time spent in I/O. */
-    double ioTime;
-  } Hdf5_fileinfo;
+/** HDF5 file information. */
+typedef struct Hdf5_fileinfo {
+  /** Name of the file. */
+  char *filename;
+  /** HDF5 handles of the file and of its groups. */
+  hid_t file_id, rootgroup_id, configgroup_id, eigenmodegroup_id, thiseigenmodegroup_id;
+  /** 1 if the file is open. */
+  unsigned int isOpen;
+  /** _READ or _WRITE. */
+  int mode;
+  /** Time spent in I/O. */
+  double ioTime;
+} Hdf5_fileinfo;
 
-  extern Hdf5_fileinfo h5info;
+extern Hdf5_fileinfo h5info;
 #endif
-  
-  void byteswap( char *in );  
-  void byteswap8( char *in );  
-  void read_conf( double *input_data, char *input_name, double *conf_plaq, level_struct *l );
-  void read_conf_multi( double *input_data, char *input_name, double *conf_plaq, level_struct *l );
-  void vector_io( double *phi, char *filename, const int mode, level_struct *l );
-  void vector_io_single_file( double *psi, double *lambda, char *filename, const int mode, int n, char *vector_type, level_struct *l );
-  void d_dump( config_double D, level_struct *l );
-  
-  /**
+
+void byteswap( char *in );
+void byteswap8( char *in );
+void read_conf( double *input_data, char *input_name, double *conf_plaq, level_struct *l );
+void read_conf_multi( double *input_data, char *input_name, double *conf_plaq, level_struct *l );
+void vector_io( double *phi, char *filename, const int mode, level_struct *l );
+void vector_io_single_file( double *psi, double *lambda, char *filename, const int mode, int n, char *vector_type,
+                            level_struct *l );
+void d_dump( config_double D, level_struct *l );
+
+/**
    * Rank of the process that holds the global site (t, z, y, x).
    *
    * @param t global time coordinate
@@ -65,23 +66,26 @@
    * @param ll local lattice size
    * @return the rank
    */
-  static inline int process_index( int t, int z, int y, int x, int ll[4] ) {
-    
-    if ( g.num_processes > 1 ) {
-      int pcoords[4]; int rank;
-      pcoords[T] = t/ll[T]; pcoords[Z] = z/ll[Z];
-      pcoords[Y] = y/ll[Y]; pcoords[X] = x/ll[X];
-      MPI_Cart_rank( g.comm_cart, pcoords, &rank );
-      return rank;
-    } else {
-      return 0;
-    }
+static inline int process_index( int t, int z, int y, int x, int ll[4] ) {
+
+  if ( g.num_processes > 1 ) {
+    int pcoords[4];
+    int rank;
+    pcoords[T] = t / ll[T];
+    pcoords[Z] = z / ll[Z];
+    pcoords[Y] = y / ll[Y];
+    pcoords[X] = x / ll[X];
+    MPI_Cart_rank( g.comm_cart, pcoords, &rank );
+    return rank;
+  } else {
+    return 0;
   }
-  
+}
+
 #ifdef HAVE_HDF5
-  unsigned int stepIntoEigenmode( int index );
-  unsigned int initFile(  char *filename, const int mode, level_struct *l );
-  void closeFile();
+unsigned int stepIntoEigenmode( int index );
+unsigned int initFile( char *filename, const int mode, level_struct *l );
+void closeFile();
 
 #endif
 #endif

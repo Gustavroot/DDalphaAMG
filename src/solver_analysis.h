@@ -25,13 +25,13 @@
  */
 
 #ifndef SOLVER_ANALYSIS_HEADER
-  #define SOLVER_ANALYSIS_HEADER
+#define SOLVER_ANALYSIS_HEADER
 
 struct Thread;
-  
-  void test_routine( level_struct *l, struct Thread *threading );
-  
-  void prof_init( level_struct *l );
-  double prof_print( level_struct *l );
-  
+
+void test_routine( level_struct *l, struct Thread *threading );
+
+void prof_init( level_struct *l );
+double prof_print( level_struct *l );
+
 #endif

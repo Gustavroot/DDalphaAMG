@@ -22,7 +22,9 @@ void get_device_properties();
  * \param blockSize   The number of elements within one block.
  * \returns The minimum grid size (i.e. amount of blocks) for a given number of elements.
  */
-constexpr size_t minGridSizeForN(size_t n, size_t blockSize) { return (n - 1) / blockSize + 1; }
+constexpr size_t minGridSizeForN( size_t n, size_t blockSize ) {
+  return ( n - 1 ) / blockSize + 1;
+}
 #endif
 
 #endif

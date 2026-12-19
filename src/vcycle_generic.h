@@ -25,22 +25,22 @@
  */
 
 #ifndef VCYCLE_PRECISION_HEADER
-  #define VCYCLE_PRECISION_HEADER
-  
-  #include "interpolation_PRECISION.h"
-  #include "coarse_oddeven_PRECISION.h"
-  #include "schwarz_PRECISION.h"
-  #include "gathering_PRECISION.h"
-  #include "main_post_def_PRECISION.h"
-  #include "oddeven_PRECISION.h"
+#define VCYCLE_PRECISION_HEADER
 
-  #include "threading.h"
-  #include "solver_analysis.h"
+#include "interpolation_PRECISION.h"
+#include "coarse_oddeven_PRECISION.h"
+#include "schwarz_PRECISION.h"
+#include "gathering_PRECISION.h"
+#include "main_post_def_PRECISION.h"
+#include "oddeven_PRECISION.h"
 
-  void smoother_PRECISION( vector_PRECISION phi, vector_PRECISION Dphi, vector_PRECISION eta,
-                           int n, const int res, complex_PRECISION shift, level_struct *l, struct Thread *threading );
-    
-  void vcycle_PRECISION( vector_PRECISION phi, vector_PRECISION Dphi, vector_PRECISION eta,
-                         int res, level_struct *l, struct Thread *threading );
-  
+#include "threading.h"
+#include "solver_analysis.h"
+
+void smoother_PRECISION( vector_PRECISION phi, vector_PRECISION Dphi, vector_PRECISION eta, int n, const int res,
+                         complex_PRECISION shift, level_struct *l, struct Thread *threading );
+
+void vcycle_PRECISION( vector_PRECISION phi, vector_PRECISION Dphi, vector_PRECISION eta, int res, level_struct *l,
+                       struct Thread *threading );
+
 #endif

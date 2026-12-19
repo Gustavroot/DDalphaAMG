@@ -38,8 +38,8 @@ static double interp_bench_t0_PRECISION, interp_bench_t_PRECISION[INTERP_BENCH_R
  * qsort comparison of two doubles (ascending).
  */
 static int interp_bench_cmp_PRECISION( const void *a, const void *b ) {
-  double x = *(const double*)a, y = *(const double*)b;
-  return (x > y) - (x < y);
+  double x = *(const double *)a, y = *(const double *)b;
+  return ( x > y ) - ( x < y );
 }
 
 /**
@@ -57,33 +57,39 @@ static int interp_bench_cmp_PRECISION( const void *a, const void *b ) {
 static double interp_bench_time_PRECISION( int op, int cpu, vector_PRECISION in, level_struct *l,
                                            struct Thread *threading ) {
   vector_PRECISION out = interp_bench_out_PRECISION;
-  for ( int r=0; r<INTERP_BENCH_REPS; r++ ) {
-    SYNC_MASTER_TO_ALL(threading)
-    START_MASTER(threading)
+  for ( int r = 0; r < INTERP_BENCH_REPS; r++ ) {
+    SYNC_MASTER_TO_ALL( threading )
+    START_MASTER( threading )
     interp_bench_t0_PRECISION = MPI_Wtime();
-    END_MASTER(threading)
-    SYNC_MASTER_TO_ALL(threading)
+    END_MASTER( threading )
+    SYNC_MASTER_TO_ALL( threading )
     if ( op == 0 ) {
-      if ( cpu ) restrict_PRECISION_cpu( out, in, l, threading );
-      else       cuda_restrict_PRECISION_vectorwrapper( out, in, l, threading );
+      if ( cpu )
+        restrict_PRECISION_cpu( out, in, l, threading );
+      else
+        cuda_restrict_PRECISION_vectorwrapper( out, in, l, threading );
     } else if ( op == 1 ) {
-      if ( cpu ) interpolate_PRECISION_cpu( out, in, l, threading );
-      else       cuda_interpolate_PRECISION_vectorwrapper( out, in, l, threading );
+      if ( cpu )
+        interpolate_PRECISION_cpu( out, in, l, threading );
+      else
+        cuda_interpolate_PRECISION_vectorwrapper( out, in, l, threading );
     } else {
-      if ( cpu ) interpolate3_PRECISION_cpu( out, in, l, threading );
-      else       cuda_interpolate3_PRECISION_vectorwrapper( out, in, l, threading );
+      if ( cpu )
+        interpolate3_PRECISION_cpu( out, in, l, threading );
+      else
+        cuda_interpolate3_PRECISION_vectorwrapper( out, in, l, threading );
     }
-    SYNC_MASTER_TO_ALL(threading)
-    START_MASTER(threading)
-    interp_bench_t_PRECISION[r] = 1e3*( MPI_Wtime() - interp_bench_t0_PRECISION );
-    END_MASTER(threading)
+    SYNC_MASTER_TO_ALL( threading )
+    START_MASTER( threading )
+    interp_bench_t_PRECISION[r] = 1e3 * ( MPI_Wtime() - interp_bench_t0_PRECISION );
+    END_MASTER( threading )
   }
-  SYNC_MASTER_TO_ALL(threading)
+  SYNC_MASTER_TO_ALL( threading )
   double tmed = 0;
-  START_MASTER(threading)
-  qsort( interp_bench_t_PRECISION, INTERP_BENCH_REPS, sizeof(double), interp_bench_cmp_PRECISION );
-  tmed = interp_bench_t_PRECISION[INTERP_BENCH_REPS/2];
-  END_MASTER(threading)
+  START_MASTER( threading )
+  qsort( interp_bench_t_PRECISION, INTERP_BENCH_REPS, sizeof( double ), interp_bench_cmp_PRECISION );
+  tmed = interp_bench_t_PRECISION[INTERP_BENCH_REPS / 2];
+  END_MASTER( threading )
   return tmed;
 }
 
@@ -106,37 +112,39 @@ static void interp_bench_PRECISION( int op, vector_PRECISION out, vector_PRECISI
                                     struct Thread *threading ) {
   if ( l->depth >= 64 || interp_bench_done_PRECISION[op][l->depth] ) return;
 
-  SYNC_MASTER_TO_ALL(threading)
-  START_MASTER(threading)
+  SYNC_MASTER_TO_ALL( threading )
+  START_MASTER( threading )
   interp_bench_done_PRECISION[op][l->depth] = 1;
   size_t n = ( op == 0 ) ? (size_t)l->next_level->vector_size : (size_t)l->vector_size;
-  interp_bench_out_PRECISION = (vector_PRECISION) malloc( n*sizeof(complex_PRECISION) );
+  interp_bench_out_PRECISION = (vector_PRECISION)malloc( n * sizeof( complex_PRECISION ) );
   if ( interp_bench_out_PRECISION == NULL ) {
     fprintf( stderr, "interpolation benchmark: host allocation failed\n" );
     MPI_Abort( MPI_COMM_WORLD, 1 );
   }
   // only the inner sites: out may be shorter than vector_size (e.g. the pinned buffer of the setup)
-  if ( op == 1 ) memcpy( interp_bench_out_PRECISION, out, (size_t)l->inner_vector_size*sizeof(complex_PRECISION) );
-  else           memset( interp_bench_out_PRECISION, 0, n*sizeof(complex_PRECISION) );
-  END_MASTER(threading)
-  SYNC_MASTER_TO_ALL(threading)
+  if ( op == 1 )
+    memcpy( interp_bench_out_PRECISION, out, (size_t)l->inner_vector_size * sizeof( complex_PRECISION ) );
+  else
+    memset( interp_bench_out_PRECISION, 0, n * sizeof( complex_PRECISION ) );
+  END_MASTER( threading )
+  SYNC_MASTER_TO_ALL( threading )
 
   double t_cpu = interp_bench_time_PRECISION( op, 1, in, l, threading );
   double t_gpu = interp_bench_time_PRECISION( op, 0, in, l, threading );
 
-  START_MASTER(threading)
+  START_MASTER( threading )
   double t[4];
   cuda_interpolation_PRECISION_bench( l, op, INTERP_BENCH_REPS, t );
   const char *name[3] = { "restrict", "interpolate", "interpolate3" };
   printf0( "interp bench: op=%s depth=%d prec=PRECISION layout=%s threads=%d n_fine=%d n_coarse=%d reps=%d "
            "cpu_ms=%.4f gpu_ms=%.4f h2d_ms=%.4f kernel_ms=%.4f d2h_ms=%.4f\n",
-           name[op], l->depth, t[3] > 0.5 ? "SSE" : "plain", threading->n_core*threading->n_thread,
-           l->inner_vector_size, l->is_PRECISION.num_agg*2*l->num_eig_vect, INTERP_BENCH_REPS,
-           t_cpu, t_gpu, t[0], t[1], t[2] );
+           name[op], l->depth, t[3] > 0.5 ? "SSE" : "plain", threading->n_core * threading->n_thread,
+           l->inner_vector_size, l->is_PRECISION.num_agg * 2 * l->num_eig_vect, INTERP_BENCH_REPS, t_cpu, t_gpu, t[0],
+           t[1], t[2] );
   free( interp_bench_out_PRECISION );
   interp_bench_out_PRECISION = NULL;
-  END_MASTER(threading)
-  SYNC_MASTER_TO_ALL(threading)
+  END_MASTER( threading )
+  SYNC_MASTER_TO_ALL( threading )
 }
 
 #endif
@@ -157,9 +165,9 @@ void interpolation_PRECISION_free( level_struct *l ) {
 
 void interpolation_PRECISION_op_to_device( level_struct *l, struct Thread *threading ) {
 #ifdef INTERPOLATION_ON_GPU_PRECISION
-  START_LOCKED_MASTER(threading)
+  START_LOCKED_MASTER( threading )
   cuda_interpolation_PRECISION_op_to_gpu( l );
-  END_LOCKED_MASTER(threading)
+  END_LOCKED_MASTER( threading )
 #endif
 }
 

@@ -42,9 +42,9 @@
  * @param l level
  * @param threading thread information
  */
-void preconditioner( vector_double phi, vector_double Dphi, vector_double eta,
-                      const int res, level_struct *l, struct Thread *threading ) {
-  RangeHandleType profilingRangePrec = startProfilingRange("Preconditioner");
+void preconditioner( vector_double phi, vector_double Dphi, vector_double eta, const int res, level_struct *l,
+                     struct Thread *threading ) {
+  RangeHandleType profilingRangePrec = startProfilingRange( "Preconditioner" );
   if ( g.method == 0 )
     vector_double_copy( phi, eta, threading->start_index[l->depth], threading->end_index[l->depth], l );
   else if ( g.method < 5 || g.method == 6 || !g.odd_even ) {
@@ -59,34 +59,32 @@ void preconditioner( vector_double phi, vector_double Dphi, vector_double eta,
     }
   } else {
     if ( g.mixed_precision ) {
-      START_LOCKED_MASTER(threading)
+      START_LOCKED_MASTER( threading )
       l->sp_float.num_restart = l->n_cy;
       l->sp_float.initial_guess_zero = res;
-      END_LOCKED_MASTER(threading)
+      END_LOCKED_MASTER( threading )
       serial_to_oddeven_float( l->sp_float.b, eta, l, threading );
       if ( g.method == 6 ) {
-        g5D_solve_oddeven_float( &(l->sp_float), &(l->oe_op_float), l, threading );
+        g5D_solve_oddeven_float( &( l->sp_float ), &( l->oe_op_float ), l, threading );
       } else {
-        solve_oddeven_float( &(l->sp_float), &(l->oe_op_float), l, threading );
+        solve_oddeven_float( &( l->sp_float ), &( l->oe_op_float ), l, threading );
       }
       oddeven_to_serial_float( phi, l->sp_float.x, l, threading );
     } else {
-      START_LOCKED_MASTER(threading)
+      START_LOCKED_MASTER( threading )
       l->sp_double.num_restart = l->n_cy;
       l->sp_double.initial_guess_zero = res;
-      END_LOCKED_MASTER(threading)
+      END_LOCKED_MASTER( threading )
       serial_to_oddeven_double( l->sp_double.b, eta, l, threading );
       if ( g.method == 6 ) {
-        g5D_solve_oddeven_double( &(l->sp_double), &(l->oe_op_double), l, threading );
+        g5D_solve_oddeven_double( &( l->sp_double ), &( l->oe_op_double ), l, threading );
       } else {
-        solve_oddeven_double( &(l->sp_double), &(l->oe_op_double), l, threading );
+        solve_oddeven_double( &( l->sp_double ), &( l->oe_op_double ), l, threading );
       }
       oddeven_to_serial_double( phi, l->sp_double.x, l, threading );
     }
-    
   }
   ASSERT( g.mixed_precision != 2 );
   ASSERT( Dphi == NULL );
-  endProfilingRange(profilingRangePrec);
+  endProfilingRange( profilingRangePrec );
 }
-

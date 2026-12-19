@@ -31,77 +31,58 @@
 #ifdef FLAT_OMP
 
 // flat omp: do not distinguish between threads on cores and hyperthreads
-#define CORE_BARRIER(threading) \
-    do { \
-    threading->thread_barrier(threading->thread_barrier_data, threading->core/60); \
-    if(threading->core/60 == 0) \
-        threading->barrier(threading->core); \
-    threading->thread_barrier(threading->thread_barrier_data, threading->core/60); \
-    } while(0)
-#define HYPERTHREAD_BARRIER(threading) \
-    do { \
-    threading->thread_barrier(threading->thread_barrier_data, threading->core/60); \
-    } while(0)
+#define CORE_BARRIER( threading )                                                                                      \
+  do {                                                                                                                 \
+    threading->thread_barrier( threading->thread_barrier_data, threading->core / 60 );                                 \
+    if ( threading->core / 60 == 0 ) threading->barrier( threading->core );                                            \
+    threading->thread_barrier( threading->thread_barrier_data, threading->core / 60 );                                 \
+  } while ( 0 )
+#define HYPERTHREAD_BARRIER( threading )                                                                               \
+  do { threading->thread_barrier( threading->thread_barrier_data, threading->core / 60 ); } while ( 0 )
 
 #else
 
 // nested omp: split into cores, each core splits into hyperthreads (like DD preconditioner)
-#define CORE_BARRIER(threading) \
-    do { \
-        threading->barrier(threading->core); \
-    } while(0)
-#define HYPERTHREAD_BARRIER(threading) \
-    do { \
-    threading->thread_barrier(threading->thread_barrier_data, threading->thread); \
-    } while(0)
+#define CORE_BARRIER( threading )                                                                                      \
+  do { threading->barrier( threading->core ); } while ( 0 )
+#define HYPERTHREAD_BARRIER( threading )                                                                               \
+  do { threading->thread_barrier( threading->thread_barrier_data, threading->thread ); } while ( 0 )
 
 #endif
 
 
-#define START_UNTHREADED_FUNCTION(threading) \
-    if(threading->thread != 0) \
-        return; \
-    CORE_BARRIER(threading); \
-    if(threading->core != 0) \
-    { \
-        CORE_BARRIER(threading); \
-        return; \
-    }
-#define END_UNTHREADED_FUNCTION(threading) \
-    CORE_BARRIER(threading);
+#define START_UNTHREADED_FUNCTION( threading )                                                                         \
+  if ( threading->thread != 0 ) return;                                                                                \
+  CORE_BARRIER( threading );                                                                                           \
+  if ( threading->core != 0 ) {                                                                                        \
+    CORE_BARRIER( threading );                                                                                         \
+    return;                                                                                                            \
+  }
+#define END_UNTHREADED_FUNCTION( threading ) CORE_BARRIER( threading );
 
 // only one thread (master) will execute the code section between
 // START_LOCKED_MASTER and END_LOCKED_MASTER, and it is protected by barriers
 // among cores to prevent data races
-#define START_LOCKED_MASTER(threading) \
-    if(threading->thread == 0) \
-        CORE_BARRIER(threading); \
-    if(threading->core + threading->thread == 0) {
-#define END_LOCKED_MASTER(threading) \
-    } \
-    if(threading->thread == 0) \
-        CORE_BARRIER(threading);
+#define START_LOCKED_MASTER( threading )                                                                               \
+  if ( threading->thread == 0 ) CORE_BARRIER( threading );                                                             \
+  if ( threading->core + threading->thread == 0 ) {
+#define END_LOCKED_MASTER( threading )                                                                                 \
+  }                                                                                                                    \
+  if ( threading->thread == 0 ) CORE_BARRIER( threading );
 
-#define START_MASTER(threading) \
-    if(threading->core + threading->thread == 0) {
-#define END_MASTER(threading) \
-    }
+#define START_MASTER( threading ) if ( threading->core + threading->thread == 0 ) {
+#define END_MASTER( threading ) }
 
-#define SYNC_MASTER_TO_ALL(threading) \
-    if(threading->thread == 0) \
-        CORE_BARRIER(threading); \
-    HYPERTHREAD_BARRIER(threading);
-    
-#define SYNC_CORES(threading) \
-    if(threading->thread == 0) \
-        CORE_BARRIER(threading);
-#define SYNC_HYPERTHREADS(threading) \
-    HYPERTHREAD_BARRIER(threading);
+#define SYNC_MASTER_TO_ALL( threading )                                                                                \
+  if ( threading->thread == 0 ) CORE_BARRIER( threading );                                                             \
+  HYPERTHREAD_BARRIER( threading );
 
-#define START_NO_HYPERTHREADS(threading) \
-    if(threading->thread == 0) {
-#define END_NO_HYPERTHREADS(threading) \
-    }
+#define SYNC_CORES( threading )                                                                                        \
+  if ( threading->thread == 0 ) CORE_BARRIER( threading );
+#define SYNC_HYPERTHREADS( threading ) HYPERTHREAD_BARRIER( threading );
+
+#define START_NO_HYPERTHREADS( threading ) if ( threading->thread == 0 ) {
+#define END_NO_HYPERTHREADS( threading ) }
 
 
 #ifdef OPENMP
@@ -118,70 +99,68 @@ static inline int omp_get_num_threads( void ) {
 struct level_struct;
 
 /** Data shared by all the threads: barriers and a common workspace. */
-struct common_thread_data
-{
-    /** Barrier among cores. */
-    void (*barrier)(int);
-    /** Barrier among hyperthreads on a core. */
-    void (*thread_barrier)(void *, int);
-    /** *Common* workspace for *all* threads: sometimes threads need to exchange data, they can use this. */
-    char *workspace;
+struct common_thread_data {
+  /** Barrier among cores. */
+  void ( *barrier )( int );
+  /** Barrier among hyperthreads on a core. */
+  void ( *thread_barrier )( void *, int );
+  /** *Common* workspace for *all* threads: sometimes threads need to exchange data, they can use this. */
+  char *workspace;
 };
 
-void init_common_thread_data(struct common_thread_data *common);
+void init_common_thread_data( struct common_thread_data *common );
 
 /** Holds information relevant for a specific core / thread. */
-typedef struct Thread
-{
-    /** Index of the core. */
-    int core;
-    /** Number of cores. */
-    int n_core;
-    /** For SMT / hyperthreading: index of the thread on the core. */
-    int thread;
-    /** Threads per core (1-4 on KNC). */
-    int n_thread;
+typedef struct Thread {
+  /** Index of the core. */
+  int core;
+  /** Number of cores. */
+  int n_core;
+  /** For SMT / hyperthreading: index of the thread on the core. */
+  int thread;
+  /** Threads per core (1-4 on KNC). */
+  int n_thread;
 
-    /**
+  /**
      * level_struct.num_inner_lattice_sites is split among cores: first site of this core (not thread),
      * indexed by level_struct.depth.
      */
-    int start_site[4];
-    /** End site (exclusive) of this core, per depth. */
-    int end_site[4];
-    /** Number of sites of this core, per depth. */
-    int n_site[4];
-    /** First vector index of this core (index = site*num_lattice_site_var), per depth. */
-    int start_index[4];
-    /** End vector index (exclusive) of this core, per depth. */
-    int end_index[4];
-    /** Number of vector entries of this core, per depth. */
-    int n_index[4];
+  int start_site[4];
+  /** End site (exclusive) of this core, per depth. */
+  int end_site[4];
+  /** Number of sites of this core, per depth. */
+  int n_site[4];
+  /** First vector index of this core (index = site*num_lattice_site_var), per depth. */
+  int start_index[4];
+  /** End vector index (exclusive) of this core, per depth. */
+  int end_index[4];
+  /** Number of vector entries of this core, per depth. */
+  int n_index[4];
 
-    /** Barrier among cores. */
-    void (*barrier)(int);
-    /** Barrier among hyperthreads on a core. */
-    void (*thread_barrier)(void *, int);
-    /** Data of the external barrier. */
-    void *thread_barrier_data;
+  /** Barrier among cores. */
+  void ( *barrier )( int );
+  /** Barrier among hyperthreads on a core. */
+  void ( *thread_barrier )( void *, int );
+  /** Data of the external barrier. */
+  void *thread_barrier_data;
 
-    /** *Common* workspace for *all* threads: sometimes threads need to exchange data, they can use this. */
-    char *workspace;
+  /** *Common* workspace for *all* threads: sometimes threads need to exchange data, they can use this. */
+  char *workspace;
 } Thread;
 
-void setup_threading(struct Thread *threading, struct common_thread_data *common, struct level_struct *l);
+void setup_threading( struct Thread *threading, struct common_thread_data *common, struct level_struct *l );
 /* external means the caller gives us all info about threads, and is responsible to later set a proper barrier */
-void setup_threading_external(struct Thread *threading, struct common_thread_data *common, struct level_struct *l,
-        int n_core, int n_thread, int core, int thread);
-void update_threading(struct Thread *threading, struct level_struct *l);
-void setup_no_threading(struct Thread *no_threading, struct level_struct *l);
+void setup_threading_external( struct Thread *threading, struct common_thread_data *common, struct level_struct *l,
+                               int n_core, int n_thread, int core, int thread );
+void update_threading( struct Thread *threading, struct level_struct *l );
+void setup_no_threading( struct Thread *no_threading, struct level_struct *l );
 
 // computes start and end indices for a core inside an array
 // puts zero for other hyperthreads
-void compute_core_start_end(int start, int end, int *core_start, int *core_end,
-        struct level_struct *l, struct Thread *threading);
-void compute_core_start_end_custom(int start, int end, int *core_start, int *core_end,
-        struct level_struct *l, struct Thread *threading, int granularity);
+void compute_core_start_end( int start, int end, int *core_start, int *core_end, struct level_struct *l,
+                             struct Thread *threading );
+void compute_core_start_end_custom( int start, int end, int *core_start, int *core_end, struct level_struct *l,
+                                    struct Thread *threading, int granularity );
 
 void finalize_common_thread_data( struct common_thread_data *common );
 

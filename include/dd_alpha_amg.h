@@ -20,31 +20,31 @@
  */
 
 #ifndef DDalphaAMG_INTERFACE
-  #define DDalphaAMG_INTERFACE
+#define DDalphaAMG_INTERFACE
 
 #include "dd_alpha_amg_parameters.h"
-  
-  #define STRINGLENGTH 500
 
-  typedef struct {
-    char param_file_path[STRINGLENGTH];
-    int (*conf_index_fct)(int t, int z, int y, int x, int mu);
-    int (*vector_index_fct)(int t, int z, int y, int x);
-    int (*global_time)(int t);
-    int bc; /* bc: 0 dirichlet, 1 periodic, 2 anti-periodic */
-    double m0;
-    double csw;
-    double setup_m0;
-    struct dd_alpha_amg_parameters amg_params;
-  } dd_alpha_amg_par;
+#define STRINGLENGTH 500
 
-  /* SU3 matrices stored in row major format */
-  void dd_alpha_amg_init( dd_alpha_amg_par p );
-  void dd_alpha_amg_init_external_threading( dd_alpha_amg_par p, int n_core, int n_thread );
+typedef struct {
+  char param_file_path[STRINGLENGTH];
+  int ( *conf_index_fct )( int t, int z, int y, int x, int mu );
+  int ( *vector_index_fct )( int t, int z, int y, int x );
+  int ( *global_time )( int t );
+  int bc; /* bc: 0 dirichlet, 1 periodic, 2 anti-periodic */
+  double m0;
+  double csw;
+  double setup_m0;
+  struct dd_alpha_amg_parameters amg_params;
+} dd_alpha_amg_par;
 
-  double* dd_alpha_amg_get_gauge_pointer( void );
-  double* dd_alpha_amg_get_clover_pointer( void );
-  /* Notifies MG that the (gauge+clover) fields were/are being updated externally
+/* SU3 matrices stored in row major format */
+void dd_alpha_amg_init( dd_alpha_amg_par p );
+void dd_alpha_amg_init_external_threading( dd_alpha_amg_par p, int n_core, int n_thread );
+
+double *dd_alpha_amg_get_gauge_pointer( void );
+double *dd_alpha_amg_get_clover_pointer( void );
+/* Notifies MG that the (gauge+clover) fields were/are being updated externally
    * (via the pointers obtained by dd_alpha_amg_get_gauge_pointer() and
    * dd_alpha_amg_get_clover_pointer()).
    * This is required to allow MG to determine when the MG setup vectors should
@@ -52,34 +52,37 @@
    * When the functions dd_alpha_amg_put_conf() and dd_alpha_amg_put_clover() are used this is
    * done automatically, and calling this function is *not* necessary.
    */
-  void dd_alpha_amg_fields_updated( void );
-    
-  double dd_alpha_amg_set_conf( double *gauge_field );
-  /* does not use conf_index_fct, assumes that caller
+void dd_alpha_amg_fields_updated( void );
+
+double dd_alpha_amg_set_conf( double *gauge_field );
+/* does not use conf_index_fct, assumes that caller
    * provides gauge_field in proper data layout */
 
-  void dd_alpha_amg_update_parameters( const struct dd_alpha_amg_parameters *amg_params );
-  
-  void dd_alpha_amg_setup( int iterations, int *status );
-  void dd_alpha_amg_setup_external_threading( int iterations, int *status,
-      int core, int thread, void *thread_barrier_data, void (*thread_barrier)(void *, int) );
-  
-  void dd_alpha_amg_setup_update( int iterations, int *status );
-  void dd_alpha_amg_setup_update_external_threading( int iterations, int *status,
-      int core, int thread, void *thread_barrier_data, void (*thread_barrier)(void *, int) );
-  
-  double dd_alpha_amg_wilson_solve( double *vector_out, double *vector_in, double tol, double scale_even, double scale_odd, int *status );
-  /* does not use vector_index_fct, assumes that caller
+void dd_alpha_amg_update_parameters( const struct dd_alpha_amg_parameters *amg_params );
+
+void dd_alpha_amg_setup( int iterations, int *status );
+void dd_alpha_amg_setup_external_threading( int iterations, int *status, int core, int thread,
+                                            void *thread_barrier_data, void ( *thread_barrier )( void *, int ) );
+
+void dd_alpha_amg_setup_update( int iterations, int *status );
+void dd_alpha_amg_setup_update_external_threading( int iterations, int *status, int core, int thread,
+                                                   void *thread_barrier_data, void ( *thread_barrier )( void *, int ) );
+
+double dd_alpha_amg_wilson_solve( double *vector_out, double *vector_in, double tol, double scale_even,
+                                  double scale_odd, int *status );
+/* does not use vector_index_fct, assumes that caller
    * provides vector_out and vector_in in proper data layout
    * CAUTION: this interface is not designed for vector_in = 0
    *          users are supposed to take care of such cases themselves */
-  void dd_alpha_amg_preconditioner( double *vector_out, double *vector_in, double scale_even, double scale_odd, int *status );
-  /* threads spawned by user, each thread can call this function,
+void dd_alpha_amg_preconditioner( double *vector_out, double *vector_in, double scale_even, double scale_odd,
+                                  int *status );
+/* threads spawned by user, each thread can call this function,
    * for now we assume that barrier among cores can simply use omp barrier,
    * barrier among hyperthreads is passed in extra arguments */
-  void dd_alpha_amg_preconditioner_external_threading( double *vector_out, double *vector_in, int *status,
-      int core, int thread, void *thread_barrier_data, void (*thread_barrier)(void *, int));
-  
-  void dd_alpha_amg_free( void );
+void dd_alpha_amg_preconditioner_external_threading( double *vector_out, double *vector_in, int *status, int core,
+                                                     int thread, void *thread_barrier_data,
+                                                     void ( *thread_barrier )( void *, int ) );
+
+void dd_alpha_amg_free( void );
 
 #endif

@@ -35,7 +35,7 @@
 #include "profiling_old_PRECISION.h"
 
 #ifdef CUDA_OPT
-# include "gpu/cuda_schwarz_PRECISION.h"
+#include "gpu/cuda_schwarz_PRECISION.h"
 #endif
-  
+
 #endif

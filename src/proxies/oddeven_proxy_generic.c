@@ -22,7 +22,8 @@
  * @param l level
  * @param threading thread information
  */
-void solve_oddeven_PRECISION( gmres_PRECISION_struct *p, operator_PRECISION_struct *op, level_struct *l, struct Thread *threading ){
+void solve_oddeven_PRECISION( gmres_PRECISION_struct *p, operator_PRECISION_struct *op, level_struct *l,
+                              struct Thread *threading ) {
 #ifdef CUDA_OPT
   cuda_solve_oddeven_PRECISION_vectorwrapper( p, op, l, threading );
 #else
@@ -43,8 +44,8 @@ void solve_oddeven_PRECISION( gmres_PRECISION_struct *p, operator_PRECISION_stru
  * @return 1 if it can be used for this call (see cuda_smoother_resident_PRECISION_check), always 0 without
  *         CUDA
  */
-int smoother_resident_PRECISION_check( vector_PRECISION phi, vector_PRECISION eta, int res,
-                                       level_struct *l, struct Thread *threading ){
+int smoother_resident_PRECISION_check( vector_PRECISION phi, vector_PRECISION eta, int res, level_struct *l,
+                                       struct Thread *threading ) {
 #ifdef CUDA_OPT
   return cuda_smoother_resident_PRECISION_check( phi, eta, res, l, threading );
 #else
@@ -63,10 +64,10 @@ int smoother_resident_PRECISION_check( vector_PRECISION phi, vector_PRECISION et
  * @param threading thread information
  */
 void solve_oddeven_resident_PRECISION( vector_PRECISION phi, gmres_PRECISION_struct *p, operator_PRECISION_struct *op,
-                                       level_struct *l, struct Thread *threading ){
+                                       level_struct *l, struct Thread *threading ) {
 #ifdef CUDA_OPT
   cuda_solve_oddeven_PRECISION_resident( phi, p, op, l, threading );
 #else
-  error0("solve_oddeven_resident_PRECISION(...) needs CUDA\n");
+  error0( "solve_oddeven_resident_PRECISION(...) needs CUDA\n" );
 #endif
 }

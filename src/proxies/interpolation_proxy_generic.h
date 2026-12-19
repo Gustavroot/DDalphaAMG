@@ -48,4 +48,4 @@ void restrict_PRECISION( vector_PRECISION phi_c, vector_PRECISION phi, level_str
 }
 #endif
 
-#endif  // INTERPOLATION_PROXY_PRECISION_H
+#endif // INTERPOLATION_PROXY_PRECISION_H

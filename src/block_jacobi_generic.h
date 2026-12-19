@@ -25,19 +25,22 @@
  */
 
 #ifndef BLOCK_JACOBI_PRECISION_HEADER
-  #define BLOCK_JACOBI_PRECISION_HEADER
+#define BLOCK_JACOBI_PRECISION_HEADER
 
-  void block_jacobi_PRECISION_struct_init( gmres_PRECISION_struct *p );
+void block_jacobi_PRECISION_struct_init( gmres_PRECISION_struct *p );
 
-  void block_jacobi_PRECISION_struct_alloc( int m, int n, long int vl, PRECISION tol, const int type, const int prec_kind,
-                                            void (*precond)(), void (*eval_op)(), gmres_PRECISION_struct *p, level_struct *l );
+void block_jacobi_PRECISION_struct_alloc( int m, int n, long int vl, PRECISION tol, const int type, const int prec_kind,
+                                          void ( *precond )(), void ( *eval_op )(), gmres_PRECISION_struct *p,
+                                          level_struct *l );
 
-  void block_jacobi_PRECISION_struct_free( gmres_PRECISION_struct *p, level_struct *l );
+void block_jacobi_PRECISION_struct_free( gmres_PRECISION_struct *p, level_struct *l );
 
-  void block_jacobi_apply_PRECISION( vector_PRECISION out, vector_PRECISION in, gmres_PRECISION_struct *p, level_struct *l, struct Thread *threading );
+void block_jacobi_apply_PRECISION( vector_PRECISION out, vector_PRECISION in, gmres_PRECISION_struct *p,
+                                   level_struct *l, struct Thread *threading );
 
-  //void block_jacobi_restore_from_buffer_PRECISION( vector_PRECISION out, gmres_PRECISION_struct *p, level_struct *l, struct Thread *threading );
+//void block_jacobi_restore_from_buffer_PRECISION( vector_PRECISION out, gmres_PRECISION_struct *p, level_struct *l, struct Thread *threading );
 
-  void block_jacobi_update_PRECISION( vector_PRECISION in, vector_PRECISION out, gmres_PRECISION_struct *p, level_struct *l, struct Thread *threading );
+void block_jacobi_update_PRECISION( vector_PRECISION in, vector_PRECISION out, gmres_PRECISION_struct *p,
+                                    level_struct *l, struct Thread *threading );
 
 #endif

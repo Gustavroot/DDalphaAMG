@@ -5,11 +5,11 @@
  */
 #include <mpi.h>
 
-extern "C"{
+extern "C" {
 
-  #define IMPORT_FROM_EXTERN_C
-  #include "main.h"
-  #undef IMPORT_FROM_EXTERN_C
+#define IMPORT_FROM_EXTERN_C
+#include "main.h"
+#undef IMPORT_FROM_EXTERN_C
 }
 
 #ifdef CUDA_OPT
@@ -18,7 +18,7 @@ extern "C"{
 
 // this macro is used to determine the number of threads per
 // CUDA block for dot products offloaded to GPUs
-#define imin(a,b) (a<b?a:b)
+#define imin( a, b ) ( a < b ? a : b )
 // IMPORTANT : if changed, change also in src/linsolve_generic.c
 static const int threadsPerBlockDP = 256;
 
@@ -37,73 +37,71 @@ static const int threadsPerBlockDP = 256;
  * @param stream_id index of the CUDA stream in streams
  * @param streams CUDA streams
  */
-extern "C" void
-cuda_vector_PRECISION_copy(void *out, void const * in, int start, int size_of_copy, level_struct *l,
-                           int memcpy_kind, int cuda_async_type, int stream_id,
-                           cudaStream_t *streams){
+extern "C" void cuda_vector_PRECISION_copy( void *out, void const *in, int start, int size_of_copy, level_struct *l,
+                                            int memcpy_kind, int cuda_async_type, int stream_id,
+                                            cudaStream_t *streams ) {
 
-  switch(memcpy_kind){
+  switch ( memcpy_kind ) {
 
     case _H2D:
 
-      if( cuda_async_type==_CUDA_ASYNC ){
-        cuda_safe_call( cudaMemcpyAsync( (cuda_vector_PRECISION)(out) + start,
-                                         (vector_PRECISION)(in) + start, size_of_copy*sizeof(cu_cmplx_PRECISION),
-                                         cudaMemcpyHostToDevice, streams[stream_id] ) );
-      }
-      else if( cuda_async_type==_CUDA_SYNC ){
-        cuda_safe_call( cudaMemcpy( (cuda_vector_PRECISION)(out) + start,
-                                    (vector_PRECISION)(in) + start, size_of_copy*sizeof(cu_cmplx_PRECISION),
-                                    cudaMemcpyHostToDevice ) );
-      }
-      else{
-        if( g.my_rank==0 ){ printf("Wrong option for cuda_async_type in call to cuda_vector_PRECISION_copy(...).\n"); }
-        MPI_Abort(MPI_COMM_WORLD, 51);
+      if ( cuda_async_type == _CUDA_ASYNC ) {
+        cuda_safe_call( cudaMemcpyAsync( (cuda_vector_PRECISION)( out ) + start, (vector_PRECISION)( in ) + start,
+                                         size_of_copy * sizeof( cu_cmplx_PRECISION ), cudaMemcpyHostToDevice,
+                                         streams[stream_id] ) );
+      } else if ( cuda_async_type == _CUDA_SYNC ) {
+        cuda_safe_call( cudaMemcpy( (cuda_vector_PRECISION)( out ) + start, (vector_PRECISION)( in ) + start,
+                                    size_of_copy * sizeof( cu_cmplx_PRECISION ), cudaMemcpyHostToDevice ) );
+      } else {
+        if ( g.my_rank == 0 ) {
+          printf( "Wrong option for cuda_async_type in call to cuda_vector_PRECISION_copy(...).\n" );
+        }
+        MPI_Abort( MPI_COMM_WORLD, 51 );
       }
       break;
 
     case _D2H:
 
-      if( cuda_async_type==_CUDA_ASYNC ){
-        cuda_safe_call( cudaMemcpyAsync( (vector_PRECISION)(out) + start, (cuda_vector_PRECISION)(in) +
-                                         start, size_of_copy*sizeof(cu_cmplx_PRECISION), cudaMemcpyDeviceToHost,
+      if ( cuda_async_type == _CUDA_ASYNC ) {
+        cuda_safe_call( cudaMemcpyAsync( (vector_PRECISION)( out ) + start, (cuda_vector_PRECISION)( in ) + start,
+                                         size_of_copy * sizeof( cu_cmplx_PRECISION ), cudaMemcpyDeviceToHost,
                                          streams[stream_id] ) );
-      }
-      else if( cuda_async_type==_CUDA_SYNC ){
-        cuda_safe_call( cudaMemcpy( (vector_PRECISION)(out) + start, (cuda_vector_PRECISION)(in) + start,
-                                    size_of_copy*sizeof(cu_cmplx_PRECISION), cudaMemcpyDeviceToHost ) );
-      }
-      else{
-        if( g.my_rank==0 ){ printf("Wrong option for cuda_async_type in call to cuda_vector_PRECISION_copy(...).\n"); }
-        MPI_Abort(MPI_COMM_WORLD, 51);
+      } else if ( cuda_async_type == _CUDA_SYNC ) {
+        cuda_safe_call( cudaMemcpy( (vector_PRECISION)( out ) + start, (cuda_vector_PRECISION)( in ) + start,
+                                    size_of_copy * sizeof( cu_cmplx_PRECISION ), cudaMemcpyDeviceToHost ) );
+      } else {
+        if ( g.my_rank == 0 ) {
+          printf( "Wrong option for cuda_async_type in call to cuda_vector_PRECISION_copy(...).\n" );
+        }
+        MPI_Abort( MPI_COMM_WORLD, 51 );
       }
       break;
 
     case _D2D:
 
-      if( cuda_async_type==_CUDA_ASYNC ){
+      if ( cuda_async_type == _CUDA_ASYNC ) {
         //cuda_safe_call( cudaMemcpyAsync((vector_PRECISION)(out) + start, (cuda_vector_PRECISION)(in) + start,
         // size_of_copy*sizeof(cu_cmplx_PRECISION), cudaMemcpyDeviceToHost, streams[stream_id]) );
-        cuda_safe_call( cudaMemcpyAsync( (cuda_vector_PRECISION)(out) + start, (cuda_vector_PRECISION)(in) + start,
-                                         size_of_copy*sizeof(cu_cmplx_PRECISION), cudaMemcpyDeviceToDevice,
+        cuda_safe_call( cudaMemcpyAsync( (cuda_vector_PRECISION)( out ) + start, (cuda_vector_PRECISION)( in ) + start,
+                                         size_of_copy * sizeof( cu_cmplx_PRECISION ), cudaMemcpyDeviceToDevice,
                                          streams[stream_id] ) );
-      }
-      else if( cuda_async_type==_CUDA_SYNC ){
+      } else if ( cuda_async_type == _CUDA_SYNC ) {
         //cuda_safe_call( cudaMemcpy((vector_PRECISION)(out) + start, (cuda_vector_PRECISION)(in) + start,
         // size_of_copy*sizeof(cu_cmplx_PRECISION), cudaMemcpyDeviceToHost) );
-        cuda_safe_call( cudaMemcpy( (cuda_vector_PRECISION)(out) + start, (cuda_vector_PRECISION)(in) + start,
-                                    size_of_copy*sizeof(cu_cmplx_PRECISION), cudaMemcpyDeviceToDevice ) );
-      }
-      else{
-        if( g.my_rank==0 ){ printf("Wrong option for cuda_async_type in call to cuda_vector_PRECISION_copy(...).\n"); }
-        MPI_Abort(MPI_COMM_WORLD, 51);
+        cuda_safe_call( cudaMemcpy( (cuda_vector_PRECISION)( out ) + start, (cuda_vector_PRECISION)( in ) + start,
+                                    size_of_copy * sizeof( cu_cmplx_PRECISION ), cudaMemcpyDeviceToDevice ) );
+      } else {
+        if ( g.my_rank == 0 ) {
+          printf( "Wrong option for cuda_async_type in call to cuda_vector_PRECISION_copy(...).\n" );
+        }
+        MPI_Abort( MPI_COMM_WORLD, 51 );
       }
       break;
 
     // In case the direction of copy is not one of {H2D, D2H, D2D}
     default:
-      if(g.my_rank==0) { printf("Incorrect copy direction of CUDA vector.\n"); }
-      MPI_Abort(MPI_COMM_WORLD, 51);
+      if ( g.my_rank == 0 ) { printf( "Incorrect copy direction of CUDA vector.\n" ); }
+      MPI_Abort( MPI_COMM_WORLD, 51 );
   }
 }
 
@@ -120,7 +118,7 @@ static constexpr int cuda_vector_block_size = 256;
  * @return number of blocks
  */
 static inline int cuda_vector_grid_size( int length ) {
-  int nr_blocks = (length+cuda_vector_block_size-1)/cuda_vector_block_size;
+  int nr_blocks = ( length + cuda_vector_block_size - 1 ) / cuda_vector_block_size;
   return nr_blocks < 1 ? 1 : ( nr_blocks > 1024 ? 1024 : nr_blocks );
 }
 
@@ -133,8 +131,8 @@ static inline int cuda_vector_grid_size( int length ) {
  * @param length number of entries
  */
 __global__ void _cuda_vector_PRECISION_minus( cuda_vector_PRECISION z, cuda_vector_PRECISION x, cuda_vector_PRECISION y,
-                                              int length ){
-  for ( int idx = threadIdx.x + blockDim.x*blockIdx.x; idx < length; idx += blockDim.x*gridDim.x )
+                                              int length ) {
+  for ( int idx = threadIdx.x + blockDim.x * blockIdx.x; idx < length; idx += blockDim.x * gridDim.x )
     z[idx] = cu_csub_PRECISION( x[idx], y[idx] );
 }
 
@@ -151,18 +149,15 @@ __global__ void _cuda_vector_PRECISION_minus( cuda_vector_PRECISION z, cuda_vect
  * @param stream_id index of the CUDA stream in streams
  * @param streams CUDA streams
  */
-extern "C" void
-cuda_vector_PRECISION_minus( cuda_vector_PRECISION z, cuda_vector_PRECISION x, cuda_vector_PRECISION y, int start,
-                                             int length, level_struct *l, int sync_type, int stream_id, cudaStream_t *streams ){
+extern "C" void cuda_vector_PRECISION_minus( cuda_vector_PRECISION z, cuda_vector_PRECISION x, cuda_vector_PRECISION y,
+                                             int start, int length, level_struct *l, int sync_type, int stream_id,
+                                             cudaStream_t *streams ) {
 
   if ( length <= 0 ) return;
-  _cuda_vector_PRECISION_minus<<< cuda_vector_grid_size( length ), cuda_vector_block_size, 0, streams[stream_id] >>>
-                              ( z+start, x+start, y+start, length );
+  _cuda_vector_PRECISION_minus<<<cuda_vector_grid_size( length ), cuda_vector_block_size, 0, streams[stream_id]>>>(
+      z + start, x + start, y + start, length );
 
-  if( sync_type == _CUDA_SYNC ){
-    cuda_safe_call( cudaDeviceSynchronize() );
-  }
-
+  if ( sync_type == _CUDA_SYNC ) { cuda_safe_call( cudaDeviceSynchronize() ); }
 }
 
 /**
@@ -174,9 +169,9 @@ cuda_vector_PRECISION_minus( cuda_vector_PRECISION z, cuda_vector_PRECISION x, c
  * @param alpha factor
  * @param length number of entries
  */
-__global__ void _cuda_vector_PRECISION_saxpy( cuda_vector_PRECISION z, cuda_vector_PRECISION x, cuda_vector_PRECISION y, cu_cmplx_PRECISION alpha,
-                                              int length ){
-  for ( int idx = threadIdx.x + blockDim.x*blockIdx.x; idx < length; idx += blockDim.x*gridDim.x )
+__global__ void _cuda_vector_PRECISION_saxpy( cuda_vector_PRECISION z, cuda_vector_PRECISION x, cuda_vector_PRECISION y,
+                                              cu_cmplx_PRECISION alpha, int length ) {
+  for ( int idx = threadIdx.x + blockDim.x * blockIdx.x; idx < length; idx += blockDim.x * gridDim.x )
     z[idx] = cu_cadd_PRECISION( x[idx], cu_cmul_PRECISION( alpha, y[idx] ) );
 }
 
@@ -194,22 +189,20 @@ __global__ void _cuda_vector_PRECISION_saxpy( cuda_vector_PRECISION z, cuda_vect
  * @param stream_id index of the CUDA stream in streams
  * @param streams CUDA streams
  */
-extern "C" void
-cuda_vector_PRECISION_saxpy( cuda_vector_PRECISION z, cuda_vector_PRECISION x, cuda_vector_PRECISION y, cu_cmplx_PRECISION alpha, int start,
-                                             int length, level_struct *l, int sync_type, int stream_id, cudaStream_t *streams ){
+extern "C" void cuda_vector_PRECISION_saxpy( cuda_vector_PRECISION z, cuda_vector_PRECISION x, cuda_vector_PRECISION y,
+                                             cu_cmplx_PRECISION alpha, int start, int length, level_struct *l,
+                                             int sync_type, int stream_id, cudaStream_t *streams ) {
 
   if ( length <= 0 ) return;
 
   PROF_PRECISION_START( _LA8 );
 
-  _cuda_vector_PRECISION_saxpy<<< cuda_vector_grid_size( length ), cuda_vector_block_size, 0, streams[stream_id] >>>
-                              ( z+start, x+start, y+start, alpha, length );
+  _cuda_vector_PRECISION_saxpy<<<cuda_vector_grid_size( length ), cuda_vector_block_size, 0, streams[stream_id]>>>(
+      z + start, x + start, y + start, alpha, length );
 
-  if( sync_type == _CUDA_SYNC ){
-    cuda_safe_call( cudaDeviceSynchronize() );
-  }
+  if ( sync_type == _CUDA_SYNC ) { cuda_safe_call( cudaDeviceSynchronize() ); }
 
-  PROF_PRECISION_STOP( _LA8, (double)(length)/(double)l->inner_vector_size );
+  PROF_PRECISION_STOP( _LA8, (double)( length ) / (double)l->inner_vector_size );
 }
 
 typedef struct {
@@ -227,10 +220,9 @@ typedef struct {
  */
 __global__ void _cuda_vector_PRECISION_multi_saxpy( cuda_vector_PRECISION z, multi_saxpy_args_PRECISION args, int n,
                                                     int length ) {
-  for ( int k = threadIdx.x + blockDim.x*blockIdx.x; k < length; k += blockDim.x*gridDim.x ) {
+  for ( int k = threadIdx.x + blockDim.x * blockIdx.x; k < length; k += blockDim.x * gridDim.x ) {
     cu_cmplx_PRECISION acc = z[k];
-    for ( int i=0; i<n; i++ )
-      acc = cu_cadd_PRECISION( acc, cu_cmul_PRECISION( args.alpha[i], args.v[i][k] ) );
+    for ( int i = 0; i < n; i++ ) acc = cu_cadd_PRECISION( acc, cu_cmul_PRECISION( args.alpha[i], args.v[i][k] ) );
     z[k] = acc;
   }
 }
@@ -250,33 +242,31 @@ __global__ void _cuda_vector_PRECISION_multi_saxpy( cuda_vector_PRECISION z, mul
  * @param stream_id index of the CUDA stream in streams
  * @param streams CUDA streams
  */
-extern "C" void
-cuda_vector_PRECISION_multi_saxpy( cuda_vector_PRECISION z, cuda_vector_PRECISION *V, cu_cmplx_PRECISION *alpha,
-                                   int n, int start, int length, level_struct *l, int sync_type, int stream_id,
-                                   cudaStream_t *streams ){
+extern "C" void cuda_vector_PRECISION_multi_saxpy( cuda_vector_PRECISION z, cuda_vector_PRECISION *V,
+                                                   cu_cmplx_PRECISION *alpha, int n, int start, int length,
+                                                   level_struct *l, int sync_type, int stream_id,
+                                                   cudaStream_t *streams ) {
 
   const int threads_per_cublock = 256;
-  const int nr_blocks = imin( 1024, (length+threads_per_cublock-1)/threads_per_cublock );
+  const int nr_blocks = imin( 1024, ( length + threads_per_cublock - 1 ) / threads_per_cublock );
 
   PROF_PRECISION_START( _LA8 );
 
-  for ( int i0=0; i0<n; i0+=CUDA_MULTI_SAXPY_MAX ) {
+  for ( int i0 = 0; i0 < n; i0 += CUDA_MULTI_SAXPY_MAX ) {
     multi_saxpy_args_PRECISION args;
-    int m = imin( CUDA_MULTI_SAXPY_MAX, n-i0 );
-    for ( int i=0; i<m; i++ ) {
-      args.v[i] = V[i0+i] + start;
-      args.alpha[i] = alpha[i0+i];
+    int m = imin( CUDA_MULTI_SAXPY_MAX, n - i0 );
+    for ( int i = 0; i < m; i++ ) {
+      args.v[i] = V[i0 + i] + start;
+      args.alpha[i] = alpha[i0 + i];
     }
-    _cuda_vector_PRECISION_multi_saxpy<<< nr_blocks, threads_per_cublock, 0, streams[stream_id] >>>
-                                      ( z+start, args, m, length );
+    _cuda_vector_PRECISION_multi_saxpy<<<nr_blocks, threads_per_cublock, 0, streams[stream_id]>>>( z + start, args, m,
+                                                                                                   length );
   }
   cuda_check_error( _SOFT_CHECK );
 
-  if( sync_type == _CUDA_SYNC ){
-    cuda_safe_call( cudaDeviceSynchronize() );
-  }
+  if ( sync_type == _CUDA_SYNC ) { cuda_safe_call( cudaDeviceSynchronize() ); }
 
-  PROF_PRECISION_STOP( _LA8, (double)(n)*(double)(length)/(double)l->inner_vector_size );
+  PROF_PRECISION_STOP( _LA8, (double)( n ) * (double)( length ) / (double)l->inner_vector_size );
 }
 
 /**
@@ -287,8 +277,8 @@ cuda_vector_PRECISION_multi_saxpy( cuda_vector_PRECISION z, cuda_vector_PRECISIO
  * @param c output: one partial sum per block
  * @param N number of entries
  */
-__global__ void _cuda_process_partial_inner_product_PRECISION( cuda_vector_PRECISION a,
-                cuda_vector_PRECISION b, cu_cmplx_PRECISION* c, int N ) {
+__global__ void _cuda_process_partial_inner_product_PRECISION( cuda_vector_PRECISION a, cuda_vector_PRECISION b,
+                                                               cu_cmplx_PRECISION *c, int N ) {
 
   // partially taken from https://github.com/jiekebo/CUDA-By-Example/blob/master/5-dotproduct.cu
 
@@ -296,9 +286,9 @@ __global__ void _cuda_process_partial_inner_product_PRECISION( cuda_vector_PRECI
   int tid = threadIdx.x + blockIdx.x * blockDim.x;
   int cacheIndex = threadIdx.x;
 
-  cu_cmplx_PRECISION temp = make_cu_cmplx_PRECISION( 0.0,0.0 );
-  while (tid < N){
-    temp = cu_cadd_PRECISION( temp, cu_cmul_PRECISION( cu_conj_PRECISION(a[tid]), b[tid] ) );
+  cu_cmplx_PRECISION temp = make_cu_cmplx_PRECISION( 0.0, 0.0 );
+  while ( tid < N ) {
+    temp = cu_cadd_PRECISION( temp, cu_cmul_PRECISION( cu_conj_PRECISION( a[tid] ), b[tid] ) );
     tid += blockDim.x * gridDim.x;
   }
 
@@ -310,19 +300,17 @@ __global__ void _cuda_process_partial_inner_product_PRECISION( cuda_vector_PRECI
 
   // for reductions, threadsPerBlock must be a power of 2
   // because of the following code
-  int i = blockDim.x/2;
-  while (i != 0){
-    if (cacheIndex < i) {
+  int i = blockDim.x / 2;
+  while ( i != 0 ) {
+    if ( cacheIndex < i ) {
       //cache[cacheIndex] += cache[cacheIndex + i];
-      cache[cacheIndex] = cu_cadd_PRECISION( cache[cacheIndex],cache[cacheIndex+i] );
+      cache[cacheIndex] = cu_cadd_PRECISION( cache[cacheIndex], cache[cacheIndex + i] );
     }
     __syncthreads();
     i /= 2;
   }
 
-  if (cacheIndex == 0) {
-    c[blockIdx.x] = cache[0];
-  }
+  if ( cacheIndex == 0 ) { c[blockIdx.x] = cache[0]; }
 }
 
 /**
@@ -340,42 +328,41 @@ __global__ void _cuda_process_partial_inner_product_PRECISION( cuda_vector_PRECI
  * @param l level
  * @param threading thread information
  */
-void cuda_global_inner_product_PRECISION( cuda_vector_PRECISION* V, cuda_vector_PRECISION psi,
-     complex_PRECISION *result, int n, int start, int end, gmres_PRECISION_struct *p,
-     level_struct *l, struct Thread *threading ) {
+void cuda_global_inner_product_PRECISION( cuda_vector_PRECISION *V, cuda_vector_PRECISION psi,
+                                          complex_PRECISION *result, int n, int start, int end,
+                                          gmres_PRECISION_struct *p, level_struct *l, struct Thread *threading ) {
 
   // as many blocks as the partial-sum buffers allow (see the allocation in linsolve_generic.c)
-  const int N = end-start;
-  const int blocksPerGrid = imin(p->gpu_dotprods_memsize, (N+threadsPerBlockDP-1) / threadsPerBlockDP);
+  const int N = end - start;
+  const int blocksPerGrid = imin( p->gpu_dotprods_memsize, ( N + threadsPerBlockDP - 1 ) / threadsPerBlockDP );
 
   cudaStream_t stream = CU_STREAM_PER_THREAD;
-  cudaStream_t* const streams = &stream;
+  cudaStream_t *const streams = &stream;
 
   vector_PRECISION *partial_sums = p->gpu_dotprods_partial_sums;
   cuda_vector_PRECISION *dev_partial_sums = p->gpu_dotprods_dev_partial_sums;
   vector_PRECISION global_sums = p->gpu_dotprods_global_sums;
 
-  for ( int i=0;i<n;i++ ) {
-    _cuda_process_partial_inner_product_PRECISION<<<blocksPerGrid, threadsPerBlockDP>>>
-                                                 ( V[i]+start, psi+start, dev_partial_sums[i], N );
+  for ( int i = 0; i < n; i++ ) {
+    _cuda_process_partial_inner_product_PRECISION<<<blocksPerGrid, threadsPerBlockDP>>>( V[i] + start, psi + start,
+                                                                                         dev_partial_sums[i], N );
   }
   cuda_safe_call( cudaDeviceSynchronize() );
 
   // one copy for all the partial sums (dev_partial_sums[i] = dev_partial_sums[0] + i*gpu_dotprods_memsize)
-  cuda_vector_PRECISION_copy( partial_sums[0], dev_partial_sums[0], 0, n*p->gpu_dotprods_memsize,
-                              l, _D2H, _CUDA_SYNC, 0, streams );
+  cuda_vector_PRECISION_copy( partial_sums[0], dev_partial_sums[0], 0, n * p->gpu_dotprods_memsize, l, _D2H, _CUDA_SYNC,
+                              0, streams );
 
-  for ( int i=0;i<n;i++ ) {
+  for ( int i = 0; i < n; i++ ) {
     result[i] = 0.0;
-    for ( int j=0;j<blocksPerGrid;j++ ) {
-      result[i] += partial_sums[i][j];
-    }
+    for ( int j = 0; j < blocksPerGrid; j++ ) { result[i] += partial_sums[i][j]; }
   }
 
   // FIXME ? ( is g.num_processes the best way to go here? )
   if ( g.num_processes > 1 ) {
-    MPI_Allreduce( result, global_sums, n, MPI_COMPLEX_PRECISION, MPI_SUM, (l->depth==0)?g.comm_cart:l->gs_PRECISION.level_comm );
-    for ( int i=0;i<n;i++ ) { result[i] = global_sums[i]; }
+    MPI_Allreduce( result, global_sums, n, MPI_COMPLEX_PRECISION, MPI_SUM,
+                   ( l->depth == 0 ) ? g.comm_cart : l->gs_PRECISION.level_comm );
+    for ( int i = 0; i < n; i++ ) { result[i] = global_sums[i]; }
   }
 }
 
@@ -403,7 +390,7 @@ void cuda_global_inner_product_PRECISION( cuda_vector_PRECISION* V, cuda_vector_
  * @return the scale s
  */
 extern "C" float cuda_half_krylov_scale_PRECISION( int local_length ) {
-  const double s = sqrt( (double)local_length*g.num_processes );
+  const double s = sqrt( (double)local_length * g.num_processes );
   return (float)( s < 4096.0 ? s : 4096.0 );
 }
 
@@ -416,8 +403,8 @@ extern "C" float cuda_half_krylov_scale_PRECISION( int local_length ) {
  * @return 1 if the half-precision basis is used
  */
 extern "C" int cuda_half_krylov_PRECISION( gmres_PRECISION_struct *p, level_struct *l ) {
-  return sizeof(PRECISION) == sizeof(float) && l->depth == 0 && p->Vh_gpu != NULL
-         && g.cuda_half_solve && g.cuda_half_smoother;
+  return sizeof( PRECISION ) == sizeof( float ) && l->depth == 0 && p->Vh_gpu != NULL && g.cuda_half_solve &&
+      g.cuda_half_smoother;
 }
 
 /**
@@ -428,7 +415,7 @@ extern "C" int cuda_half_krylov_PRECISION( gmres_PRECISION_struct *p, level_stru
  * @return pointer to Vh_i (__half2)
  */
 extern "C" void *cuda_half_krylov_vector_PRECISION( gmres_PRECISION_struct *p, int i ) {
-  return (void*)( ((__half2*) p->Vh_gpu) + (size_t)i*p->gpu_syst_size );
+  return (void *)( ( (__half2 *)p->Vh_gpu ) + (size_t)i * p->gpu_syst_size );
 }
 
 /**
@@ -444,11 +431,12 @@ extern "C" void *cuda_half_krylov_vector_PRECISION( gmres_PRECISION_struct *p, i
 static __global__ void _cuda_vector_PRECISION_scale_to_half( cuda_vector_PRECISION v, __half2 *vh,
                                                              cuda_vector_PRECISION w, PRECISION alpha, float s,
                                                              int length ) {
-  for ( int k = threadIdx.x + blockDim.x*blockIdx.x; k < length; k += blockDim.x*gridDim.x ) {
+  for ( int k = threadIdx.x + blockDim.x * blockIdx.x; k < length; k += blockDim.x * gridDim.x ) {
     cu_cmplx_PRECISION x = w[k];
-    x.x *= alpha; x.y *= alpha;
+    x.x *= alpha;
+    x.y *= alpha;
     v[k] = x;
-    vh[k] = __floats2half2_rn( s*(float)x.x, s*(float)x.y );
+    vh[k] = __floats2half2_rn( s * (float)x.x, s * (float)x.y );
   }
 }
 
@@ -470,11 +458,12 @@ typedef struct {
 static __global__ void _cuda_vector_PRECISION_multi_saxpy_half( cuda_vector_PRECISION z,
                                                                 multi_saxpy_half_args_PRECISION args, int n,
                                                                 int overwrite, float inv_s, int length ) {
-  for ( int k = threadIdx.x + blockDim.x*blockIdx.x; k < length; k += blockDim.x*gridDim.x ) {
+  for ( int k = threadIdx.x + blockDim.x * blockIdx.x; k < length; k += blockDim.x * gridDim.x ) {
     cu_cmplx_PRECISION acc = overwrite ? make_cu_cmplx_PRECISION( 0.0, 0.0 ) : z[k];
-    for ( int i=0; i<n; i++ ) {
+    for ( int i = 0; i < n; i++ ) {
       const float2 f = __half22float2( args.v[i][k] );
-      acc = cu_cadd_PRECISION( acc, cu_cmul_PRECISION( args.alpha[i], make_cu_cmplx_PRECISION( inv_s*f.x, inv_s*f.y ) ) );
+      acc = cu_cadd_PRECISION(
+          acc, cu_cmul_PRECISION( args.alpha[i], make_cu_cmplx_PRECISION( inv_s * f.x, inv_s * f.y ) ) );
     }
     z[k] = acc;
   }
@@ -501,8 +490,8 @@ static __global__ void _cuda_process_partial_inner_product_half_PRECISION( __hal
   }
   cache[cacheIndex] = temp;
   __syncthreads();
-  for ( int i = blockDim.x/2; i != 0; i /= 2 ) {
-    if ( cacheIndex < i ) cache[cacheIndex] = cu_cadd_PRECISION( cache[cacheIndex], cache[cacheIndex+i] );
+  for ( int i = blockDim.x / 2; i != 0; i /= 2 ) {
+    if ( cacheIndex < i ) cache[cacheIndex] = cu_cadd_PRECISION( cache[cacheIndex], cache[cacheIndex + i] );
     __syncthreads();
   }
   if ( cacheIndex == 0 ) c[blockIdx.x] = cache[0];
@@ -521,10 +510,12 @@ static __global__ void _cuda_process_partial_inner_product_half_PRECISION( __hal
  * @param length number of entries
  * @param l level
  */
-extern "C" void cuda_vector_PRECISION_scale_to_half( cuda_vector_PRECISION v, void *vh, cuda_vector_PRECISION w, PRECISION alpha,
-                                                     float s, int start, int length, level_struct *l ) {
-  const int threads = 256, blocks = imin( 1024, (length+threads-1)/threads );
-  _cuda_vector_PRECISION_scale_to_half<<< blocks, threads >>>( v+start, ((__half2*) vh)+start, w+start, alpha, s, length );
+extern "C" void cuda_vector_PRECISION_scale_to_half( cuda_vector_PRECISION v, void *vh, cuda_vector_PRECISION w,
+                                                     PRECISION alpha, float s, int start, int length,
+                                                     level_struct *l ) {
+  const int threads = 256, blocks = imin( 1024, ( length + threads - 1 ) / threads );
+  _cuda_vector_PRECISION_scale_to_half<<<blocks, threads>>>( v + start, ( (__half2 *)vh ) + start, w + start, alpha, s,
+                                                             length );
   cuda_safe_call( cudaDeviceSynchronize() );
 }
 
@@ -542,17 +533,19 @@ extern "C" void cuda_vector_PRECISION_scale_to_half( cuda_vector_PRECISION v, vo
  * @param length number of entries
  * @param l level
  */
-extern "C" void cuda_vector_PRECISION_multi_saxpy_half( cuda_vector_PRECISION z, void **Vh, cu_cmplx_PRECISION *alpha, int n,
-                                                        int overwrite, float inv_s, int start, int length, level_struct *l ) {
-  const int threads = 256, blocks = imin( 1024, (length+threads-1)/threads );
-  for ( int i0=0; i0<n; i0+=CUDA_MULTI_SAXPY_MAX ) {
+extern "C" void cuda_vector_PRECISION_multi_saxpy_half( cuda_vector_PRECISION z, void **Vh, cu_cmplx_PRECISION *alpha,
+                                                        int n, int overwrite, float inv_s, int start, int length,
+                                                        level_struct *l ) {
+  const int threads = 256, blocks = imin( 1024, ( length + threads - 1 ) / threads );
+  for ( int i0 = 0; i0 < n; i0 += CUDA_MULTI_SAXPY_MAX ) {
     multi_saxpy_half_args_PRECISION args;
-    const int m = imin( CUDA_MULTI_SAXPY_MAX, n-i0 );
-    for ( int i=0; i<m; i++ ) {
-      args.v[i] = ((__half2 const*) Vh[i0+i]) + start;
-      args.alpha[i] = alpha[i0+i];
+    const int m = imin( CUDA_MULTI_SAXPY_MAX, n - i0 );
+    for ( int i = 0; i < m; i++ ) {
+      args.v[i] = ( (__half2 const *)Vh[i0 + i] ) + start;
+      args.alpha[i] = alpha[i0 + i];
     }
-    _cuda_vector_PRECISION_multi_saxpy_half<<< blocks, threads >>>( z+start, args, m, overwrite && i0 == 0, inv_s, length );
+    _cuda_vector_PRECISION_multi_saxpy_half<<<blocks, threads>>>( z + start, args, m, overwrite && i0 == 0, inv_s,
+                                                                  length );
   }
   cuda_safe_call( cudaDeviceSynchronize() );
 }
@@ -571,30 +564,32 @@ extern "C" void cuda_vector_PRECISION_multi_saxpy_half( cuda_vector_PRECISION z,
  * @param l level
  * @param threading thread information
  */
-extern "C" void cuda_global_inner_product_half_PRECISION( void **Vh, cuda_vector_PRECISION psi, complex_PRECISION *result, int n,
-                                                          int start, int end, float s, gmres_PRECISION_struct *p,
-                                                          level_struct *l, struct Thread *threading ) {
-  const int N = end-start;
-  const int blocksPerGrid = imin( p->gpu_dotprods_memsize, (N+threadsPerBlockDP-1) / threadsPerBlockDP );
+extern "C" void cuda_global_inner_product_half_PRECISION( void **Vh, cuda_vector_PRECISION psi,
+                                                          complex_PRECISION *result, int n, int start, int end, float s,
+                                                          gmres_PRECISION_struct *p, level_struct *l,
+                                                          struct Thread *threading ) {
+  const int N = end - start;
+  const int blocksPerGrid = imin( p->gpu_dotprods_memsize, ( N + threadsPerBlockDP - 1 ) / threadsPerBlockDP );
   cudaStream_t stream = CU_STREAM_PER_THREAD;
-  cudaStream_t* const streams = &stream;
+  cudaStream_t *const streams = &stream;
   vector_PRECISION *partial_sums = p->gpu_dotprods_partial_sums;
   cuda_vector_PRECISION *dev_partial_sums = p->gpu_dotprods_dev_partial_sums;
   vector_PRECISION global_sums = p->gpu_dotprods_global_sums;
-  for ( int i=0; i<n; i++ )
-    _cuda_process_partial_inner_product_half_PRECISION<<< blocksPerGrid, threadsPerBlockDP >>>
-      ( ((__half2 const*) Vh[i])+start, psi+start, dev_partial_sums[i], N );
+  for ( int i = 0; i < n; i++ )
+    _cuda_process_partial_inner_product_half_PRECISION<<<blocksPerGrid, threadsPerBlockDP>>>(
+        ( (__half2 const *)Vh[i] ) + start, psi + start, dev_partial_sums[i], N );
   cuda_safe_call( cudaDeviceSynchronize() );
-  cuda_vector_PRECISION_copy( partial_sums[0], dev_partial_sums[0], 0, n*p->gpu_dotprods_memsize,
-                              l, _D2H, _CUDA_SYNC, 0, streams );
-  for ( int i=0; i<n; i++ ) {
+  cuda_vector_PRECISION_copy( partial_sums[0], dev_partial_sums[0], 0, n * p->gpu_dotprods_memsize, l, _D2H, _CUDA_SYNC,
+                              0, streams );
+  for ( int i = 0; i < n; i++ ) {
     result[i] = 0.0;
-    for ( int k=0; k<blocksPerGrid; k++ ) result[i] += partial_sums[i][k];
+    for ( int k = 0; k < blocksPerGrid; k++ ) result[i] += partial_sums[i][k];
     result[i] /= s;
   }
   if ( g.num_processes > 1 ) {
-    MPI_Allreduce( result, global_sums, n, MPI_COMPLEX_PRECISION, MPI_SUM, (l->depth==0)?g.comm_cart:l->gs_PRECISION.level_comm );
-    for ( int i=0; i<n; i++ ) result[i] = global_sums[i];
+    MPI_Allreduce( result, global_sums, n, MPI_COMPLEX_PRECISION, MPI_SUM,
+                   ( l->depth == 0 ) ? g.comm_cart : l->gs_PRECISION.level_comm );
+    for ( int i = 0; i < n; i++ ) result[i] = global_sums[i];
   }
 }
 #endif
@@ -613,43 +608,43 @@ extern "C" void cuda_global_inner_product_half_PRECISION( void **Vh, cuda_vector
  * @param l level
  * @param threading thread information
  */
-extern "C" void
-cuda_global_inner_product_PRECISION_vectorwrapper( vector_PRECISION* V, vector_PRECISION psi,
-                complex_PRECISION *result, int n, int start, int end, gmres_PRECISION_struct *p,
-                level_struct *l, struct Thread *threading ) {
+extern "C" void cuda_global_inner_product_PRECISION_vectorwrapper( vector_PRECISION *V, vector_PRECISION psi,
+                                                                   complex_PRECISION *result, int n, int start, int end,
+                                                                   gmres_PRECISION_struct *p, level_struct *l,
+                                                                   struct Thread *threading ) {
 
-  START_MASTER(threading)
+  START_MASTER( threading )
 
   // CUDA stream, only one as only the master thread is in charge of this
   cudaStream_t stream = CU_STREAM_PER_THREAD;
-  cudaStream_t* const streams = &stream;
+  cudaStream_t *const streams = &stream;
 
-  cuda_vector_PRECISION *V_gpu  = NULL;
+  cuda_vector_PRECISION *V_gpu = NULL;
   cuda_vector_PRECISION psi_gpu = NULL;
 
   // allocate input GPU vectors
   MALLOC( V_gpu, cuda_vector_PRECISION, n );
   V_gpu[0] = NULL;
-  CUDA_MALLOC( V_gpu[0], cu_cmplx_PRECISION, n*end );
-  for ( int i=1;i<n;i++ ) { V_gpu[i] = V_gpu[0]+i*end; }
+  CUDA_MALLOC( V_gpu[0], cu_cmplx_PRECISION, n * end );
+  for ( int i = 1; i < n; i++ ) { V_gpu[i] = V_gpu[0] + i * end; }
   CUDA_MALLOC( psi_gpu, cu_cmplx_PRECISION, end );
 
   // copy input data to GPUs
-  for ( int i=0;i<n;i++ ) {
-    cuda_vector_PRECISION_copy( V_gpu[i], V[i], start, end-start, l, _H2D, _CUDA_SYNC, 0, streams );
+  for ( int i = 0; i < n; i++ ) {
+    cuda_vector_PRECISION_copy( V_gpu[i], V[i], start, end - start, l, _H2D, _CUDA_SYNC, 0, streams );
   }
-  cuda_vector_PRECISION_copy( psi_gpu, psi, start, end-start, l, _H2D, _CUDA_SYNC, 0, streams );
+  cuda_vector_PRECISION_copy( psi_gpu, psi, start, end - start, l, _H2D, _CUDA_SYNC, 0, streams );
 
   // offload the dot product to the GPUs
   cuda_global_inner_product_PRECISION( V_gpu, psi_gpu, result, n, start, end, p, l, threading );
 
   // release the allocated buffer data
   CUDA_FREE( psi_gpu, cu_cmplx_PRECISION, end );
-  CUDA_FREE( V_gpu[0], cu_cmplx_PRECISION, n*end );
+  CUDA_FREE( V_gpu[0], cu_cmplx_PRECISION, n * end );
   FREE( V_gpu, cuda_vector_PRECISION, n );
 
-  END_MASTER(threading)
-  SYNC_CORES(threading)
+  END_MASTER( threading )
+  SYNC_CORES( threading )
 }
 
 #endif

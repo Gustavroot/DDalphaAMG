@@ -16,4 +16,4 @@ typedef struct {
   gmres_double_struct double_section;
 } gmres_MP_struct;
 
-#endif  // ALGORITHM_STRUCTS_H
+#endif // ALGORITHM_STRUCTS_H

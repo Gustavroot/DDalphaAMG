@@ -17,9 +17,9 @@
  * @param clover clover term
  * @param l finest level
  */
-void dirac_setup(config_double hopp, config_double clover, level_struct *l) {
-  cpu_dirac_setup(hopp, clover, l);
+void dirac_setup( config_double hopp, config_double clover, level_struct *l ) {
+  cpu_dirac_setup( hopp, clover, l );
 #ifdef CUDA_OPT
-  cuda_dirac_setup(hopp, clover, l);
+  cuda_dirac_setup( hopp, clover, l );
 #endif
 }
