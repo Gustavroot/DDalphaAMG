@@ -19,6 +19,12 @@
  * 
  */
 
+/**
+ * @file
+ * Flexible GCRO-DR (FL-GCRO-DR) solver of the coarsest level (-DGCRODR): GMRES with a recycled subspace of
+ * approximate eigenvectors kept between solves.
+ */
+
 #include "main.h"
 #include "proxies/linsolve_proxy_PRECISION.h"
 
@@ -42,6 +48,11 @@ void re_scale_Uk_PRECISION( gmres_PRECISION_struct *p, level_struct *l, struct T
 
 
 
+/**
+ * Initializes the GCRO-DR data of a solver structure.
+ *
+ * @param p solver structure
+ */
 void flgcrodr_PRECISION_struct_init( gmres_PRECISION_struct *p ) {
 
   //printf0( "Entered GCRO-DR\n" );
@@ -94,6 +105,21 @@ void flgcrodr_PRECISION_struct_init( gmres_PRECISION_struct *p ) {
 }
 
 
+/**
+ * Allocates a solver structure for FL-GCRO-DR: the FGMRES data plus the recycled subspace (U_k, C_k), the
+ * eigensolver and least-squares buffers.
+ *
+ * @param m number of entries
+ * @param n number of entries
+ * @param vl vector length
+ * @param tol relative tolerance
+ * @param type type
+ * @param prec_kind kind of preconditioning (_RIGHT, _LEFT or _NOTHING)
+ * @param precond preconditioner
+ * @param eval_op operator
+ * @param p solver structure
+ * @param l level
+ */
 void flgcrodr_PRECISION_struct_alloc( int m, int n, long int vl, PRECISION tol, const int type, const int prec_kind,
                                       void (*precond)(), void (*eval_op)(), gmres_PRECISION_struct *p, level_struct *l ) {
 
@@ -295,6 +321,12 @@ void flgcrodr_PRECISION_struct_alloc( int m, int n, long int vl, PRECISION tol, 
 }
 
 
+/**
+ * Frees the FL-GCRO-DR data of a solver structure.
+ *
+ * @param p solver structure
+ * @param l level
+ */
 void flgcrodr_PRECISION_struct_free( gmres_PRECISION_struct *p, level_struct *l ) {
 
   fgmres_PRECISION_struct_free( p, l );
@@ -369,7 +401,16 @@ void flgcrodr_PRECISION_struct_free( gmres_PRECISION_struct *p, level_struct *l 
 }
 
 
-// ASSUMING : right preconditioner (or no preconditioner)
+/**
+ * (Assuming a right preconditioner or none.) FL-GCRO-DR solve of p->op x = b: the first solve builds the
+ * recycled subspace with FGMRES, later solves project onto it and run cycles of m-k Arnoldi steps, updating
+ * the subspace with harmonic Ritz vectors; the subspace is rebuilt after a stagnation.
+ *
+ * @param p solver structure
+ * @param l level
+ * @param threading thread information
+ * @return number of iterations
+ */
 int flgcrodr_PRECISION( gmres_PRECISION_struct *p, level_struct *l, struct Thread *threading ){
 
   // in this context, <m> changes! It is not (necessarily) p->restart_length
@@ -952,7 +993,20 @@ int flgcrodr_PRECISION( gmres_PRECISION_struct *p, level_struct *l, struct Threa
 
 
 
-// build A and B for the generalized eigenvalue problem within FL-GCRO-DR
+/**
+ * build A and B for the generalized eigenvalue problem within FL-GCRO-DR : A = G^dagger G and B = G^dagger
+ * [W_m^dagger Z_m] for the harmonic Ritz problem.
+ *
+ * @param A matrix A of the generalized eigenproblem (output)
+ * @param B matrix B of the generalized eigenproblem (output)
+ * @param G matrix G = [C_k^dagger U_k, ...; H] of FL-GCRO-DR
+ * @param W basis W = A Z (flexible variant)
+ * @param Z preconditioned vectors
+ * @param mk size of the problem (m + k)
+ * @param p solver structure
+ * @param l level
+ * @param threading thread information
+ */
 void gev_buildAB_PRECISION( complex_PRECISION **A, complex_PRECISION **B, complex_PRECISION **G,
                             vector_PRECISION *W, vector_PRECISION *Z, int mk, gmres_PRECISION_struct *p,
                             level_struct *l, struct Thread *threading ){
@@ -1028,6 +1082,14 @@ void gev_buildAB_PRECISION( complex_PRECISION **A, complex_PRECISION **B, comple
 }
 
 
+/**
+ * FGMRES variant used by FL-GCRO-DR to build the first recycled subspace (keeps the Arnoldi data).
+ *
+ * @param p solver structure
+ * @param l level
+ * @param threading thread information
+ * @return number of iterations
+ */
 int fgmresx_PRECISION( gmres_PRECISION_struct *p, level_struct *l, struct Thread *threading ) {
 
 /*********************************************************************************
@@ -1199,7 +1261,15 @@ int fgmresx_PRECISION( gmres_PRECISION_struct *p, level_struct *l, struct Thread
 }
 
 
-// order the eigenpairs returned by the generalized eigenvalue solver from LAPACK
+/**
+ * order the eigenpairs returned by the generalized eigenvalue solver from LAPACK : permutation that orders
+ * the eigenvalues by increasing modulus.
+ *
+ * @param keys eigenvalues
+ * @param keys_cpy copy of the eigenvalues (sorted)
+ * @param output output: permutation ordering the eigenpairs
+ * @param n number of eigenvalues
+ */
 void order_pairs_PRECISION( vector_PRECISION keys, complex_PRECISION *keys_cpy, int *output, int n ){
   int i, j, buff1;
 
@@ -1227,6 +1297,18 @@ void order_pairs_PRECISION( vector_PRECISION keys, complex_PRECISION *keys_cpy, 
 }
 
 
+/**
+ * Builds the recycled subspace from the k harmonic Ritz vectors of the last cycle: generalized eigenproblem,
+ * QR of G P, new C_k and U_k.
+ *
+ * @param G matrix G = [C_k^dagger U_k, ...; H] of FL-GCRO-DR
+ * @param W basis W = A Z (flexible variant)
+ * @param Z preconditioned vectors
+ * @param p solver structure
+ * @param l level
+ * @param threading thread information
+ * @param m number of Arnoldi steps of the last cycle
+ */
 void build_CU_PRECISION( complex_PRECISION **G, vector_PRECISION *W, vector_PRECISION *Z,
                          gmres_PRECISION_struct *p, level_struct *l, struct Thread *threading, int m ){
 
@@ -1394,6 +1476,21 @@ void build_CU_PRECISION( complex_PRECISION **G, vector_PRECISION *W, vector_PREC
 }
 
 
+/**
+ * Arnoldi step of fgmresx_PRECISION (arnoldi_step_PRECISION).
+ *
+ * @param V Krylov basis
+ * @param Z preconditioned vectors
+ * @param w work vector
+ * @param H Hessenberg matrix
+ * @param buffer buffer for the inner products
+ * @param j current iteration
+ * @param prec preconditioner
+ * @param p solver structure
+ * @param l level
+ * @param threading thread information
+ * @return as arnoldi_step_PRECISION
+ */
 int arnoldix_step_PRECISION( vector_PRECISION *V, vector_PRECISION *Z, vector_PRECISION w,
                              complex_PRECISION **H, complex_PRECISION* buffer, int j, void (*prec)(),
                              gmres_PRECISION_struct *p, level_struct *l, struct Thread *threading ) {
@@ -1404,6 +1501,13 @@ int arnoldix_step_PRECISION( vector_PRECISION *V, vector_PRECISION *Z, vector_PR
 
 }
 
+/**
+ * Rescales the columns of U_k so that they have unit norm (with the matching scaling of the related data).
+ *
+ * @param p solver structure
+ * @param l level
+ * @param threading thread information
+ */
 void re_scale_Uk_PRECISION( gmres_PRECISION_struct *p, level_struct *l, struct Thread *threading ){
   int i;
   int k = p->gcrodr_PRECISION.k;

@@ -19,6 +19,12 @@
  * 
  */
 
+/**
+ * @file
+ * Input and output of gauge configurations and vectors (binary files, LIME through lime_io.c, or HDF5 with
+ * HAVE_HDF5).
+ */
+
 /*
  * 2016 Aug. 25: Issaku Kanamori
  *   modified read_conf(), to avoid reading from non-master nodes
@@ -31,6 +37,13 @@
 
 #ifdef HAVE_HDF5
 
+/**
+ * Opens the HDF5 group groupname of parent, creating it if it does not exist.
+ *
+ * @param parent HDF5 parent group
+ * @param groupname name of the group
+ * @return the group id
+ */
 hid_t openCreateGroup( hid_t parent, char* groupname ) {
   htri_t group_ex = H5Lexists(parent, groupname, H5P_DEFAULT);
   ASSERT( group_ex >= 0 );
@@ -52,6 +65,12 @@ hid_t openCreateGroup( hid_t parent, char* groupname ) {
 }
 
 
+/**
+ * Opens (or creates) the HDF5 group of eigenmode index in the configuration group.
+ *
+ * @param index index of the eigenmode
+ * @return 0 on success
+ */
 unsigned int stepIntoEigenmode( int index ) {
   ASSERT( h5info.isOpen == 1 );
   ASSERT( h5info.configgroup_id > 0 );
@@ -74,6 +93,13 @@ unsigned int stepIntoEigenmode( int index ) {
 }
 
 
+/**
+ * Writes a double scalar dataset (HDF5).
+ *
+ * @param parent HDF5 parent group
+ * @param name name of the dataset
+ * @param value value(s) to write
+ */
 void writeSmallDataset_double( hid_t parent, char* name, double value) {
   hid_t data_id, space_id, status;
     /*
@@ -103,6 +129,14 @@ void writeSmallDataset_double( hid_t parent, char* name, double value) {
 }
 
 
+/**
+ * Writes a double array dataset (HDF5).
+ *
+ * @param parent HDF5 parent group
+ * @param name name of the dataset
+ * @param value value(s) to write
+ * @param len length
+ */
 void writeSmallDataset_doublearr( hid_t parent, char* name, double *value, int len) {
   hid_t data_id, space_id, status;
   htri_t link_ex = H5Lexists(parent, name, H5P_DEFAULT);
@@ -134,6 +168,13 @@ void writeSmallDataset_doublearr( hid_t parent, char* name, double *value, int l
 }
 
 
+/**
+ * Writes an int scalar dataset (HDF5).
+ *
+ * @param parent HDF5 parent group
+ * @param name name of the dataset
+ * @param value value(s) to write
+ */
 void writeSmallDataset_int( hid_t parent, char* name, int value) {
   hid_t data_id, space_id, status;
     /*
@@ -162,6 +203,14 @@ void writeSmallDataset_int( hid_t parent, char* name, int value) {
 }
 
 
+/**
+ * Writes an int array dataset (HDF5).
+ *
+ * @param parent HDF5 parent group
+ * @param name name of the dataset
+ * @param value value(s) to write
+ * @param len length
+ */
 void writeSmallDataset_intarr( hid_t parent, char* name, int *value, int len) {
   hid_t data_id, space_id, status;
   htri_t link_ex = H5Lexists(parent, name, H5P_DEFAULT);
@@ -193,6 +242,14 @@ void writeSmallDataset_intarr( hid_t parent, char* name, int *value, int len) {
 }
 
 
+/**
+ * Writes a string dataset (HDF5).
+ *
+ * @param parent HDF5 parent group
+ * @param name name of the dataset
+ * @param value value(s) to write
+ * @param len length
+ */
 void writeSmallDataset_str( hid_t parent, char* name, char* value, unsigned int len) {
   hid_t data_id, space_id, status;
     /*
@@ -224,6 +281,14 @@ void writeSmallDataset_str( hid_t parent, char* name, char* value, unsigned int 
 }
 
 
+/**
+ * Opens or creates an HDF5 file for reading or writing (all processes, MPI-IO) and its configuration group.
+ *
+ * @param filename file name
+ * @param mode _READ or _WRITE
+ * @param l level
+ * @return 0 on success
+ */
 unsigned int initFile( char *filename, const int mode, level_struct *l ) {
   /*
    * This routine opens a hdf5 file and returns the file_id.
@@ -402,6 +467,9 @@ unsigned int initFile( char *filename, const int mode, level_struct *l ) {
 }
 
 
+/**
+ * Closes the HDF5 file.
+ */
 void closeFile() {
   double fnEntryTime;
   fnEntryTime = MPI_Wtime();
@@ -421,6 +489,11 @@ void closeFile() {
 #endif
 
 
+/**
+ * Reverses the order of 4 bytes (endianness).
+ *
+ * @param in 4 or 8 bytes, swapped in place
+ */
 void byteswap( char *in ) {
 
   char tmp[4];
@@ -434,6 +507,11 @@ void byteswap( char *in ) {
   in[2] = tmp[2];
   in[3] = tmp[3];
 }
+/**
+ * Reverses the order of 8 bytes (endianness).
+ *
+ * @param in 4 or 8 bytes, swapped in place
+ */
 void byteswap8(char *in ) {
   
   char tmp[8];
@@ -456,6 +534,15 @@ void byteswap8(char *in ) {
   in[7] = tmp[7];
 }
 
+/**
+ * Reads a gauge configuration (format of g.conf_format): the master reads the file slice by slice and sends
+ * each process its part; computes the plaquette.
+ *
+ * @param input_data output: gauge configuration
+ * @param input_name file name
+ * @param conf_plaq output: plaquette of the configuration
+ * @param l level
+ */
 void read_conf( double *input_data, char *input_name, double *conf_plaq, level_struct *l ) {
   
 /*********************************************************************************
@@ -563,6 +650,14 @@ void read_conf( double *input_data, char *input_name, double *conf_plaq, level_s
 
 
 
+/**
+ * As read_conf, for configurations stored in several files.
+ *
+ * @param input_data output: gauge configuration
+ * @param input_name file name
+ * @param conf_plaq output: plaquette of the configuration
+ * @param l level
+ */
 void read_conf_multi( double *input_data, char *input_name, double *conf_plaq, level_struct *l ) {
   
 /*********************************************************************************
@@ -668,6 +763,15 @@ void read_conf_multi( double *input_data, char *input_name, double *conf_plaq, l
 }
 
 
+/**
+ * Writes the XML-like header of a vector file (lattice, number of vectors, eigenvalues).
+ *
+ * @param file file handle
+ * @param lambda eigenvalues written to the header
+ * @param vector_type type of the vectors written to the header
+ * @param n number of vectors
+ * @param l level
+ */
 void write_header( FILE **file, double *lambda, char* vector_type, int n, level_struct *l ) {
   
   fprintf( *file, "<header>\n" );
@@ -701,6 +805,14 @@ void write_header( FILE **file, double *lambda, char* vector_type, int n, level_
 }
 
 #ifndef HAVE_HDF5
+/**
+ * Reads or writes a vector of the finest level (binary file, master process collecting the slices).
+ *
+ * @param phi vector
+ * @param filename file name
+ * @param mode _READ or _WRITE
+ * @param l level
+ */
 void vector_io( double *phi, char *filename, const int mode, level_struct *l ) {
   
   int t, z, y, x, *gl=l->global_lattice, *ll=l->local_lattice, bar_size = 24*ll[X], desired_rank;
@@ -846,6 +958,14 @@ void vector_io( double *phi, char *filename, const int mode, level_struct *l ) {
   printf0("...done (%lf seconds)\n\n", t1-t0 ); 
 }
 #else
+/**
+ * Reads or writes a vector of the finest level (HDF5).
+ *
+ * @param phi vector
+ * @param filename file name
+ * @param mode _READ or _WRITE
+ * @param l level
+ */
 void vector_io( double *phi, char *filename, const int mode, level_struct *l ) {
   double norm;
   // pointers to inner file structures.
@@ -948,6 +1068,17 @@ void vector_io( double *phi, char *filename, const int mode, level_struct *l ) {
 
 
 #ifndef HAVE_HDF5
+/**
+ * Reads or writes n vectors (with their eigenvalues) in one file.
+ *
+ * @param psi vectors
+ * @param lambda eigenvalues written to the header
+ * @param filename file name
+ * @param mode _READ or _WRITE
+ * @param n number of vectors
+ * @param vector_type type of the vectors written to the header
+ * @param l level
+ */
 void vector_io_single_file( double *psi, double *lambda, char *filename, const int mode, int n, char *vector_type, level_struct *l ) {
   
   int t, z, y, x, *gl=l->global_lattice, *ll=l->local_lattice, bar_size = 24*ll[X], desired_rank, j;
@@ -1121,6 +1252,17 @@ void vector_io_single_file( double *psi, double *lambda, char *filename, const i
   printf0("...done (%lf seconds)\n\n", t1-t0 ); 
 }
 #else
+/**
+ * Not implemented with HDF5 (prints a message).
+ *
+ * @param psi vectors
+ * @param lambda eigenvalues written to the header
+ * @param filename file name
+ * @param mode _READ or _WRITE
+ * @param n number of vectors
+ * @param vector_type type of the vectors written to the header
+ * @param l level
+ */
 void vector_io_single_file( double *psi, double *lambda, char *filename, const int mode, int n, char *vector_type, level_struct *l ) {
   printf0("io.c: vector_io_single_file: method not implemented using hdf5.");
   return;
@@ -1128,6 +1270,12 @@ void vector_io_single_file( double *psi, double *lambda, char *filename, const i
 #endif
 
 
+/**
+ * Debugging helper: prints the couplings of the operator (single process only).
+ *
+ * @param D operator couplings
+ * @param l level
+ */
 void d_dump( config_double D, level_struct *l ) {
   
   if ( g.num_processes == 1 ) {

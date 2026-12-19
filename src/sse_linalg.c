@@ -19,11 +19,26 @@
  * 
  */
 
+/**
+ * @file
+ * Vector operations, inner products and norms on the CPU with SSE (double and float).
+ */
+
 #include "main.h"
 
 #ifdef SSE
 
 #ifdef OPTIMIZED_LINALG_double
+/**
+ * z = alpha x on start..end-1.
+ *
+ * @param z output vector
+ * @param x input vector
+ * @param alpha factor(s)
+ * @param start first index
+ * @param end index after the last
+ * @param l level
+ */
 void vector_double_scale( vector_double z, vector_double x, complex_double alpha, int start, int end, level_struct *l ) {
   
   int thread = omp_get_thread_num();
@@ -58,6 +73,16 @@ void vector_double_scale( vector_double z, vector_double x, complex_double alpha
 #endif
 
 #ifdef OPTIMIZED_LINALG_float
+/**
+ * z = alpha x on start..end-1.
+ *
+ * @param z output vector
+ * @param x input vector
+ * @param alpha factor(s)
+ * @param start first index
+ * @param end index after the last
+ * @param l level
+ */
 void vector_float_scale( vector_float z, vector_float x, complex_float alpha, int start, int end, level_struct *l ) {
   
   int thread = omp_get_thread_num();
@@ -107,6 +132,17 @@ void vector_float_scale( vector_float z, vector_float x, complex_float alpha, in
 #endif
 
 #ifdef OPTIMIZED_LINALG_float
+/**
+ * z = x + alpha y on start..end-1.
+ *
+ * @param z output vector
+ * @param x input vector
+ * @param y second input vector
+ * @param alpha factor(s)
+ * @param start first index
+ * @param end index after the last
+ * @param l level
+ */
 void vector_float_saxpy( vector_float z, vector_float x, vector_float y, complex_float alpha, int start, int end, level_struct *l ) {
   
   int thread = omp_get_thread_num();
@@ -146,6 +182,17 @@ void vector_float_saxpy( vector_float z, vector_float x, vector_float y, complex
 #endif
 
 #ifdef OPTIMIZED_LINALG_double
+/**
+ * z = x + alpha y on start..end-1.
+ *
+ * @param z output vector
+ * @param x input vector
+ * @param y second input vector
+ * @param alpha factor(s)
+ * @param start first index
+ * @param end index after the last
+ * @param l level
+ */
 void vector_double_saxpy( vector_double z, vector_double x, vector_double y, complex_double alpha, int start, int end, level_struct *l ) {
   
   int thread = omp_get_thread_num();
@@ -174,6 +221,20 @@ void vector_double_saxpy( vector_double z, vector_double x, vector_double y, com
 #endif
 
 #ifdef OPTIMIZED_LINALG_double
+/**
+ * Global inner product V[0]^dagger psi over start..end-1 and all processes of the level.
+ *
+ * @param V vectors (only V[0] is used)
+ * @param psi vector
+ * @param result not used
+ * @param n not used
+ * @param start first index
+ * @param end index after the last
+ * @param p solver structure
+ * @param l level
+ * @param threading thread information
+ * @return the inner product, on all threads
+ */
 complex_double global_inner_product_double_cpu( vector_double *V, vector_double psi,
                complex_double *result, int n, int start, int end, gmres_double_struct *p,
                level_struct *l, struct Thread *threading ) {
@@ -253,6 +314,20 @@ complex_double global_inner_product_double_cpu( vector_double *V, vector_double 
 #endif
 
 #ifdef OPTIMIZED_LINALG_float
+/**
+ * Global inner product V[0]^dagger psi over start..end-1 and all processes of the level.
+ *
+ * @param V vectors (only V[0] is used)
+ * @param psi vector
+ * @param result not used
+ * @param n not used
+ * @param start first index
+ * @param end index after the last
+ * @param p solver structure
+ * @param l level
+ * @param threading thread information
+ * @return the inner product, on all threads
+ */
 complex_float global_inner_product_float_cpu( vector_float *V, vector_float psi,
               complex_float *result, int n, int start, int end, gmres_float_struct *p,
               level_struct *l, struct Thread *threading ) {
@@ -339,6 +414,16 @@ complex_float global_inner_product_float_cpu( vector_float *V, vector_float psi,
 #endif
 
 #ifdef OPTIMIZED_LINALG_double
+/**
+ * Global 2-norm over start..end-1 and all processes of the level.
+ *
+ * @param x input vector
+ * @param start first index
+ * @param end index after the last
+ * @param l level
+ * @param threading thread information
+ * @return the norm, on all threads
+ */
 double global_norm_double( vector_double x, int start, int end, level_struct *l, struct Thread *threading ) {
   
   PROF_double_START( _GIP, threading );
@@ -388,6 +473,16 @@ double global_norm_double( vector_double x, int start, int end, level_struct *l,
 #endif
 
 #ifdef OPTIMIZED_LINALG_float
+/**
+ * Global 2-norm over start..end-1 and all processes of the level.
+ *
+ * @param x input vector
+ * @param start first index
+ * @param end index after the last
+ * @param l level
+ * @param threading thread information
+ * @return the norm, on all threads
+ */
 float global_norm_float( vector_float x, int start, int end, level_struct *l, struct Thread *threading ) {
   
   PROF_float_START( _GIP, threading );
@@ -457,6 +552,18 @@ float global_norm_float( vector_float x, int start, int end, level_struct *l, st
 #endif
 
 #ifdef OPTIMIZED_LINALG_double
+/**
+ * z = z + sign sum_i alpha_i V_i, i < count, on start..end-1.
+ *
+ * @param z output vector
+ * @param V vectors
+ * @param alpha factor(s)
+ * @param sign sign of the term (+1 or -1)
+ * @param count number of vectors
+ * @param start first index
+ * @param end index after the last
+ * @param l level
+ */
 void vector_double_multi_saxpy( vector_double z, vector_double *V, complex_double *alpha,
                                 int sign, int count, int start, int end, level_struct *l ) {
 
@@ -510,6 +617,18 @@ void vector_double_multi_saxpy( vector_double z, vector_double *V, complex_doubl
 #endif
 
 #ifdef OPTIMIZED_LINALG_float
+/**
+ * z = z + sign sum_i alpha_i V_i, i < count, on start..end-1.
+ *
+ * @param z output vector
+ * @param V vectors
+ * @param alpha factor(s)
+ * @param sign sign of the term (+1 or -1)
+ * @param count number of vectors
+ * @param start first index
+ * @param end index after the last
+ * @param l level
+ */
 void vector_float_multi_saxpy( vector_float z, vector_float *V, complex_float *alpha,
                                int sign, int count, int start, int end, level_struct *l ) {
 
@@ -589,6 +708,19 @@ void vector_float_multi_saxpy( vector_float z, vector_float *V, complex_float *a
 #endif
 
 #ifdef OPTIMIZED_LINALG_float
+/**
+ * Local inner products results[c] = phi[c]^dagger psi of float vectors accumulated in double (threads
+ * summed, no MPI reduction), SSE.
+ *
+ * @param count number of vectors
+ * @param results output: the inner products
+ * @param phi vectors
+ * @param psi vector
+ * @param start first index
+ * @param end index after the last
+ * @param l level
+ * @param threading thread information
+ */
 void process_multi_inner_product_MP( int count, complex_double *results, vector_float *phi,
                                      vector_float psi, int start, int end, level_struct *l,
                                      struct Thread *threading ) {
@@ -652,6 +784,18 @@ void process_multi_inner_product_MP( int count, complex_double *results, vector_
 #endif
 
 #ifdef OPTIMIZED_LINALG_float
+/**
+ * Local inner products results[c] = phi[c]^dagger psi, c < count (threads summed, no MPI reduction).
+ *
+ * @param count number of vectors
+ * @param results output: the inner products
+ * @param phi vectors
+ * @param psi vector
+ * @param start first index
+ * @param end index after the last
+ * @param l level
+ * @param threading thread information
+ */
 void process_multi_inner_product_float( int count, complex_float *results, vector_float *phi, vector_float psi,
     int start, int end, level_struct *l, struct Thread *threading ) {
 
@@ -726,6 +870,18 @@ void process_multi_inner_product_float( int count, complex_float *results, vecto
 #endif
 
 #ifdef OPTIMIZED_LINALG_double
+/**
+ * Local inner products results[c] = phi[c]^dagger psi, c < count (threads summed, no MPI reduction).
+ *
+ * @param count number of vectors
+ * @param results output: the inner products
+ * @param phi vectors
+ * @param psi vector
+ * @param start first index
+ * @param end index after the last
+ * @param l level
+ * @param threading thread information
+ */
 void process_multi_inner_product_double( int count, complex_double *results, vector_double *phi, vector_double psi,
     int start, int end, level_struct *l, struct Thread *threading ) {
 

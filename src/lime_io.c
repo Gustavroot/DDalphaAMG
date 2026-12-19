@@ -19,6 +19,11 @@
  * 
  */
 
+/**
+ * @file
+ * Input and output in the LIME format (ILDG configurations and vectors), with HAVE_LIME.
+ */
+
 #include "main.h"
 
 #ifdef HAVE_LIME
@@ -47,6 +52,14 @@ typedef struct lime_fileinfo {
  ** SU3 matrices stored in row major format             
  **/
 
+/**
+ * Reverses the order of the n_ind_to_swap spin indices of the data (bins of fixed_size doubles).
+ *
+ * @param data_pt data, reordered in place
+ * @param tot_size number of doubles
+ * @param fixed_size number of doubles per spin component
+ * @param n_ind_to_swap number of spin indices
+ */
 void swap_order(double* data_pt, int tot_size, int fixed_size, int n_ind_to_swap ) {
   
   ASSERT((tot_size%(n_ind_to_swap*fixed_size))==0);
@@ -67,14 +80,35 @@ void swap_order(double* data_pt, int tot_size, int fixed_size, int n_ind_to_swap
   free(tmp);
 }
 
+/**
+ * Spin reordering of a configuration (18 doubles per index).
+ *
+ * @param data_pt data, reordered in place
+ * @param size number of doubles
+ */
 void swap_spin_in_conf(double* data_pt, int size) {
   swap_order(data_pt, size, 18, 4);
 }
 
+/**
+ * Spin reordering of a vector (6 doubles per index).
+ *
+ * @param data_pt data, reordered in place
+ * @param size number of doubles
+ */
 void swap_spin_in_vector(double* data_pt, int size) {
   swap_order(data_pt, size, 6, 4);
 }
 
+/**
+ * Finds the value of a parameter token in the XML text of a LIME header.
+ *
+ * @param token name of the parameter
+ * @param params XML text of the header
+ * @param len length of params
+ * @param lastchar character ending the value
+ * @return pointer to the value in params (NULL if not found)
+ */
 char* lime_getParam(char token[],char* params,int len, int lastchar)
 {
   int i,token_len=strlen(token);
@@ -91,6 +125,14 @@ char* lime_getParam(char token[],char* params,int len, int lastchar)
   return params+i;
 }
 
+/**
+ * Reads the header of a LIME file (lattice size, precision, ...) and positions the reader at the binary
+ * record binary_data.
+ *
+ * @param fin input file
+ * @param lime file information
+ * @param binary_data name of the binary record
+ */
 void lime_read_info(FILE **fin, lime_fileinfo *lime, char* binary_data) {
   LimeReader *limereader;
   char *lime_type,*lime_data;
@@ -149,6 +191,12 @@ void lime_read_info(FILE **fin, lime_fileinfo *lime, char* binary_data) {
   limeDestroyReader(limereader);
 }
 
+/**
+ * Checks that the header matches the lattice of the run and the expected size per site.
+ *
+ * @param lime file information
+ * @param data_size_per_site number of bytes per site
+ */
 void lime_check_info(lime_fileinfo lime, n_uint64_t data_size_per_site) {
   int vol=1, mu;
   for ( mu=0; mu<4; mu++ ){
@@ -160,6 +208,14 @@ void lime_check_info(lime_fileinfo lime, n_uint64_t data_size_per_site) {
   *((n_uint64_t)(lime.precision==64?sizeof(complex_double):sizeof(complex_float))));
 }
 
+/**
+ * Writes the header of a LIME file and the header of the binary record; returns its offset.
+ *
+ * @param fout output file
+ * @param binary_data name of the binary record
+ * @param data_size_per_site number of bytes per site
+ * @param offset output: offset of the binary data
+ */
 void lime_write_info(FILE **fout, char* binary_data, n_uint64_t data_size_per_site, n_uint64_t *offset) {
   
   LimeWriter *limewriter;
@@ -219,6 +275,13 @@ void lime_write_info(FILE **fout, char* binary_data, n_uint64_t data_size_per_si
 #endif
 
 
+/**
+ * Reads a gauge configuration in the ILDG LIME format and computes its plaquette.
+ *
+ * @param input_data output: gauge configuration
+ * @param input_name file name
+ * @param conf_plaq output: plaquette
+ */
 void lime_read_conf( double *input_data, char *input_name, double *conf_plaq ) {
   
   /*********************************************************************************
@@ -336,6 +399,12 @@ void lime_read_conf( double *input_data, char *input_name, double *conf_plaq ) {
         
 }
 
+/**
+ * Reads a vector in the LIME format.
+ *
+ * @param phi vector
+ * @param filename file name
+ */
 void lime_read_vector( double *phi, char *filename ) {
   
   #ifdef HAVE_LIME
@@ -446,6 +515,12 @@ void lime_read_vector( double *phi, char *filename ) {
         #endif
 }
 
+/**
+ * Writes a vector in the LIME format.
+ *
+ * @param phi vector
+ * @param filename file name
+ */
 void lime_write_vector( double *phi, char *filename ) {
   
   #ifdef HAVE_LIME

@@ -19,6 +19,12 @@
  * 
  */
 
+/**
+ * @file
+ * Gram-Schmidt orthonormalization on the aggregates (setup of the interpolation) with SSE, and the dot
+ * products and axpys of the global Gram-Schmidt.
+ */
+
 #include "main.h"
 
 #ifdef SSE
@@ -27,17 +33,43 @@
 #include "sse_float_intrinsic.h"
 #include "sse_linalg.h"
 
+/**
+ * Gram-Schmidt of num_vec vectors on each aggregate (sse_aggregate_gram_schmidt_PRECISION).
+ *
+ * @param V vectors
+ * @param num_vec number of vectors
+ * @param l level
+ * @param threading thread information
+ */
 void aggregate_gram_schmidt_PRECISION_vectorized( complex_PRECISION *V, const int num_vec, level_struct *l, struct Thread *threading ) {
     sse_aggregate_gram_schmidt_PRECISION( V, num_vec, l, threading );
 }
 
 
+/**
+ * Gram-Schmidt of a block of vectors in the SSE layout on each aggregate.
+ *
+ * @param V vectors
+ * @param num_vec number of vectors
+ * @param leading_dimension leading dimension of the block
+ * @param l level
+ * @param threading thread information
+ */
 void aggregate_gram_schmidt_block_PRECISION( PRECISION *V,
     int num_vec, int leading_dimension, level_struct *l, struct Thread *threading ) {
     sse_aggregate_gram_schmidt_block_PRECISION( V, num_vec, leading_dimension, l, threading );
 }
 
 
+/**
+ * Block Gram-Schmidt of the vectors on each aggregate (blocks of SIMD length, orthogonalized against the
+ * previous blocks and then within).
+ *
+ * @param V vectors
+ * @param num_vec number of vectors
+ * @param l level
+ * @param threading thread information
+ */
 void aggregate_block_gram_schmidt_PRECISION_vectorized( complex_PRECISION *V, const int num_vec, level_struct *l, struct Thread *threading ) {
 
   PROF_PRECISION_START( _GRAM_SCHMIDT_ON_AGGREGATES, threading );
@@ -58,6 +90,15 @@ void aggregate_block_gram_schmidt_PRECISION_vectorized( complex_PRECISION *V, co
 }
 
 
+/**
+ * (The block version has optimizations correct only on the fine grid.) Gram-Schmidt on the aggregates: block
+ * version on the finest level, plain version on the coarse levels.
+ *
+ * @param V vectors
+ * @param num_vec number of vectors
+ * @param l level
+ * @param threading thread information
+ */
 void gram_schmidt_on_aggregates_PRECISION_vectorized( complex_PRECISION *V, const int num_vec, level_struct *l, struct Thread *threading ) {
 
   // the block version has some optimizations which are correct only on the fine grid
@@ -68,6 +109,15 @@ void gram_schmidt_on_aggregates_PRECISION_vectorized( complex_PRECISION *V, cons
 }
 
 
+/**
+ * B = B - U (U^dagger B) on each aggregate.
+ *
+ * @param B block of vectors (SSE layout), output
+ * @param U orthonormal block (SSE layout)
+ * @param num_vec number of vectors
+ * @param l level
+ * @param threading thread information
+ */
 void aggregate_orthogonalize_block_wrt_orthonormal_block_PRECISION( PRECISION *B, PRECISION *U, int num_vec, level_struct *l, struct Thread *threading ) {
   START_NO_HYPERTHREADS(threading)
 
@@ -90,18 +140,53 @@ void aggregate_orthogonalize_block_wrt_orthonormal_block_PRECISION( PRECISION *B
 }
 
 
+/**
+ * S = U^dagger B on each aggregate.
+ *
+ * @param S inner products of the blocks (output)
+ * @param U orthonormal block (SSE layout)
+ * @param B block of vectors (SSE layout), output
+ * @param num_vec number of vectors
+ * @param leading_dimension leading dimension of the block
+ * @param l level
+ * @param threading thread information
+ */
 void aggregate_block_dot_block_PRECISION( PRECISION *S, PRECISION *U, PRECISION *B,
     int num_vec, int leading_dimension, level_struct *l, struct Thread *threading ) {
     sse_aggregate_block_dot_block_PRECISION( S, U, B, num_vec, leading_dimension, l, threading );
 }
 
 
+/**
+ * B = B - U S on each aggregate.
+ *
+ * @param B block of vectors (SSE layout), output
+ * @param U orthonormal block (SSE layout)
+ * @param S inner products of the blocks (output)
+ * @param num_vec number of vectors
+ * @param leading_dimension leading dimension of the block
+ * @param l level
+ * @param threading thread information
+ */
 void aggregate_block_minus_block_times_dot_PRECISION( PRECISION *B, PRECISION *U, PRECISION *S,
     int num_vec, int leading_dimension, level_struct *l, struct Thread *threading ) {
     sse_aggregate_block_minus_block_times_dot_PRECISION( B, U, S, num_vec, leading_dimension, l, threading );
 }
 
 #ifdef GRAM_SCHMIDT_VECTORIZED_PRECISION
+/**
+ * Partial inner products of V[offset] with V[0..count-1] over this thread's part of start..end-1 (global
+ * Gram-Schmidt of the setup).
+ *
+ * @param thread_buffer per-thread buffer of the partial results
+ * @param V vectors
+ * @param count number of vectors
+ * @param offset index of the vector to orthogonalize
+ * @param start first index
+ * @param end index after the last
+ * @param l level
+ * @param threading thread information
+ */
 void setup_gram_schmidt_PRECISION_compute_dots(
     complex_PRECISION *thread_buffer, vector_PRECISION *V, int count, int offset,
     int start, int end, level_struct *l, struct Thread *threading) {
@@ -183,6 +268,18 @@ void setup_gram_schmidt_PRECISION_compute_dots(
 #endif
 
 #ifdef GRAM_SCHMIDT_VECTORIZED_PRECISION
+/**
+ * V[offset] -= sum_i dots_i V[i] over this thread's part of start..end-1 (global Gram-Schmidt of the setup).
+ *
+ * @param thread_buffer per-thread buffer of the partial results
+ * @param V vectors
+ * @param count number of vectors
+ * @param offset index of the vector to orthogonalize
+ * @param start first index
+ * @param end index after the last
+ * @param l level
+ * @param threading thread information
+ */
 void setup_gram_schmidt_PRECISION_axpys(
     complex_PRECISION *thread_buffer, vector_PRECISION *V, int count, int offset,
     int start, int end, level_struct *l, struct Thread *threading) {
