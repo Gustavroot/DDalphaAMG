@@ -114,8 +114,8 @@ void cpu_interpolation_PRECISION_free( level_struct *l ) {
 
 
 /**
- * Swaps the halves of each group of 8 reals (conversion between the plain and the SSE layout of complex
- * blocks).
+ * De-interleaves 8 reals in place: the 4 real parts first, then the 4 imaginary parts (interleaved complex
+ * -> SSE block layout).
  *
  * @param data array of 8 reals, modified in place
  */

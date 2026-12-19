@@ -141,8 +141,8 @@ void dirctslvr_PRECISION(dirctslvr_PRECISION_struct* dirctslvr)
  * @param b right-hand side, overwritten
  * @param ldb leading dimension of b
  * @param c solution (output)
- * @param k number of columns of the recycling space (GCRO-DR)
- * @param m number of rows of the Arnoldi part
+ * @param k number of recycled columns (GCRO-DR): the Hessenberg part starts at row k
+ * @param m number of columns of the Hessenberg part
  * @param p solver structure
  */
 void gels_via_givens_PRECISION( int ida, int idb, complex_PRECISION* a, int lda, complex_PRECISION* b, int ldb, complex_PRECISION* c, int k, int m, gmres_PRECISION_struct *p ) {
