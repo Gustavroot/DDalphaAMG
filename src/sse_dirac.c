@@ -19,6 +19,12 @@
  * 
  */
 
+/**
+ * @file
+ * SSE kernels of the Wilson-clover operator on the finest level: spin projections, hopping terms of the
+ * Schwarz blocks (odd-even), and the clover term in the SSE layout.
+ */
+
 #include "main.h"
 #include "vectorization_dirac_float.h"
 
@@ -29,6 +35,16 @@
 
 #define neighbor_coupling_file "sse_dirac_su3local.h"
 
+/**
+ * SSE: spin projections of phi for the hopping from the negative directions: prn[mu] gets the half spinors
+ * of the four directions, which are then sent in the negative directions (first step of the Wilson
+ * operator).
+ *
+ * @param prn output: the half spinors, one array per direction
+ * @param phi input vector
+ * @param start first index
+ * @param end index after the last
+ */
 void prp_double( complex_double *prn[4], complex_double *phi, int start, int end ) {   
   
   double *phi_pt = (double*)(phi+start);
@@ -74,6 +90,16 @@ void prp_double( complex_double *prn[4], complex_double *phi, int start, int end
 }
 
 
+/**
+ * SSE: spin projections of phi for the hopping from the negative directions: prn[mu] gets the half spinors
+ * of the four directions, which are then sent in the negative directions (first step of the Wilson
+ * operator).
+ *
+ * @param prn output: the half spinors, one array per direction
+ * @param phi input vector
+ * @param start first index
+ * @param end index after the last
+ */
 void prp_float( complex_float *prn[4], complex_float *phi, int start, int end ) { 
   
   float *phi_pt = (float*)(phi+start);
@@ -130,6 +156,17 @@ void prp_float( complex_float *prn[4], complex_float *phi, int start, int end ) 
 }
 
 
+/**
+ * SSE: spin projections of phi for the hopping from the positive directions, multiplied with the link
+ * U^dagger and stored at the neighbor index (prp[mu]), then sent in the positive directions.
+ *
+ * @param prp output: the half spinors, one array per direction
+ * @param phi input vector
+ * @param op operator
+ * @param neighbor neighbor table
+ * @param start first index
+ * @param end index after the last
+ */
 void prn_su3_double( complex_double *prp[4], complex_double *phi, operator_double_struct *op, int *neighbor, int start, int end ) {
   
   double *phi_pt = (double*)(phi+start);
@@ -198,6 +235,17 @@ void prn_su3_double( complex_double *prp[4], complex_double *phi, operator_doubl
 }
 
 
+/**
+ * SSE: spin projections of phi for the hopping from the positive directions, multiplied with the link
+ * U^dagger and stored at the neighbor index (prp[mu]), then sent in the positive directions.
+ *
+ * @param prp output: the half spinors, one array per direction
+ * @param phi input vector
+ * @param op operator
+ * @param neighbor neighbor table
+ * @param start first index
+ * @param end index after the last
+ */
 void prn_su3_float( complex_float *prp[4], complex_float *phi, operator_float_struct *op, int *neighbor, int start, int end ) { 
   
   float *phi_pt = (float*)(phi+start);
@@ -306,6 +354,15 @@ void prn_su3_float( complex_float *prp[4], complex_float *phi, operator_float_st
 }
 
 
+/**
+ * SSE: eta -= the half spinors prp of the four directions, projected back to full spinors (last step of the
+ * hopping from the positive directions).
+ *
+ * @param eta output vector, updated
+ * @param prp half spinors, one array per direction
+ * @param start first index
+ * @param end index after the last
+ */
 void pbn_double( complex_double *eta, complex_double *prp[4], int start, int end ) {
   
   double *pr[4] = {(double*)(prp[0]),(double*)(prp[1]),(double*)(prp[2]),(double*)(prp[3])};
@@ -392,6 +449,15 @@ void pbn_double( complex_double *eta, complex_double *prp[4], int start, int end
 }
 
 
+/**
+ * SSE: eta -= the half spinors prp of the four directions, projected back to full spinors (last step of the
+ * hopping from the positive directions).
+ *
+ * @param eta output vector, updated
+ * @param prp half spinors, one array per direction
+ * @param start first index
+ * @param end index after the last
+ */
 void pbn_float( complex_float *eta, complex_float *prp[4], int start, int end ) {
   
   float *pr[4] = {(float*)(prp[0]),(float*)(prp[1]),(float*)(prp[2]),(float*)(prp[3])};
@@ -486,6 +552,17 @@ void pbn_float( complex_float *eta, complex_float *prp[4], int start, int end ) 
 
 
 
+/**
+ * SSE: eta -= U times the half spinors prn of the neighbors, projected back to full spinors (last step of
+ * the hopping from the negative directions).
+ *
+ * @param eta output vector, updated
+ * @param prn half spinors, one array per direction
+ * @param op operator
+ * @param neighbor neighbor table
+ * @param start first index
+ * @param end index after the last
+ */
 void su3_pbp_double( complex_double* eta, complex_double *prn[4], operator_double_struct *op,
                      int *neighbor, int start, int end ) {  
   
@@ -725,6 +802,17 @@ void su3_pbp_double( complex_double* eta, complex_double *prn[4], operator_doubl
 }
 
 
+/**
+ * SSE: eta -= U times the half spinors prn of the neighbors, projected back to full spinors (last step of
+ * the hopping from the negative directions).
+ *
+ * @param eta output vector, updated
+ * @param prn half spinors, one array per direction
+ * @param op operator
+ * @param neighbor neighbor table
+ * @param start first index
+ * @param end index after the last
+ */
 void su3_pbp_float( complex_float* eta, complex_float *prn[4], operator_float_struct *op,
                      int *neighbor, int start, int end ) {
   
@@ -870,7 +958,32 @@ void su3_pbp_float( complex_float* eta, complex_float *prn[4], operator_float_st
 
 
 
+/**
+ * Double-precision variant of the block_oddeven_plus_coupling dispatcher: not implemented (empty), only the
+ * float version is vectorized.
+ *
+ * @param eta output vector, updated
+ * @param D gauge links
+ * @param phi input vector
+ * @param mu direction (0..3)
+ * @param start first index
+ * @param end index after the last
+ * @param ind indices of the sites (odd-even block layout)
+ * @param neighbor neighbor table
+ */
 void block_oddeven_plus_coupling_double( double *eta, double *D, double *phi, int mu, int start, int end, int *ind, int *neighbor ) { }
+/**
+ * SSE: adds the hopping term in direction +T within a Schwarz block (odd-even layout) to eta, for the sites
+ * ind[start..end-1].
+ *
+ * @param eta output vector, updated
+ * @param D gauge links
+ * @param phi input vector
+ * @param start first index
+ * @param end index after the last
+ * @param ind indices of the sites (odd-even block layout)
+ * @param neighbor neighbor table
+ */
 void block_oddeven_pT_coupling_float( float *eta, float *D, float *phi, int start, int end, int *ind, int *neighbor ) {
 #define UPD _mm_sub_ps
 #define MU 0
@@ -878,6 +991,18 @@ void block_oddeven_pT_coupling_float( float *eta, float *D, float *phi, int star
 #undef MU
 #undef UPD
 }
+/**
+ * SSE: adds the hopping term in direction +Z within a Schwarz block (odd-even layout) to eta, for the sites
+ * ind[start..end-1].
+ *
+ * @param eta output vector, updated
+ * @param D gauge links
+ * @param phi input vector
+ * @param start first index
+ * @param end index after the last
+ * @param ind indices of the sites (odd-even block layout)
+ * @param neighbor neighbor table
+ */
 void block_oddeven_pZ_coupling_float( float *eta, float *D, float *phi, int start, int end, int *ind, int *neighbor ) {
 #define UPD _mm_sub_ps
 #define MU 1
@@ -885,6 +1010,18 @@ void block_oddeven_pZ_coupling_float( float *eta, float *D, float *phi, int star
 #undef MU
 #undef UPD
 }
+/**
+ * SSE: adds the hopping term in direction +Y within a Schwarz block (odd-even layout) to eta, for the sites
+ * ind[start..end-1].
+ *
+ * @param eta output vector, updated
+ * @param D gauge links
+ * @param phi input vector
+ * @param start first index
+ * @param end index after the last
+ * @param ind indices of the sites (odd-even block layout)
+ * @param neighbor neighbor table
+ */
 void block_oddeven_pY_coupling_float( float *eta, float *D, float *phi, int start, int end, int *ind, int *neighbor ) {
 #define UPD _mm_sub_ps
 #define MU 2
@@ -892,6 +1029,18 @@ void block_oddeven_pY_coupling_float( float *eta, float *D, float *phi, int star
 #undef MU
 #undef UPD
 }
+/**
+ * SSE: adds the hopping term in direction +X within a Schwarz block (odd-even layout) to eta, for the sites
+ * ind[start..end-1].
+ *
+ * @param eta output vector, updated
+ * @param D gauge links
+ * @param phi input vector
+ * @param start first index
+ * @param end index after the last
+ * @param ind indices of the sites (odd-even block layout)
+ * @param neighbor neighbor table
+ */
 void block_oddeven_pX_coupling_float( float *eta, float *D, float *phi, int start, int end, int *ind, int *neighbor ) {
 #define UPD _mm_sub_ps
 #define MU 3
@@ -899,6 +1048,19 @@ void block_oddeven_pX_coupling_float( float *eta, float *D, float *phi, int star
 #undef MU
 #undef UPD
 }
+/**
+ * SSE: adds the hopping term in direction +mu within a Schwarz block (odd-even layout) to eta (dispatches to
+ * the T, Z, Y, X versions).
+ *
+ * @param eta output vector, updated
+ * @param D gauge links
+ * @param phi input vector
+ * @param mu direction (0..3)
+ * @param start first index
+ * @param end index after the last
+ * @param ind indices of the sites (odd-even block layout)
+ * @param neighbor neighbor table
+ */
 void block_oddeven_plus_coupling_float( float *eta, float *D, float *phi, int mu, int start, int end, int *ind, int *neighbor ) {
   switch ( mu ) {
     case T: block_oddeven_pT_coupling_float( eta, D, phi, start, end, ind, neighbor ); break;
@@ -910,7 +1072,32 @@ void block_oddeven_plus_coupling_float( float *eta, float *D, float *phi, int mu
 }
 
 
+/**
+ * Double-precision variant of the block_oddeven_nplus_coupling dispatcher: not implemented (empty), only the
+ * float version is vectorized.
+ *
+ * @param eta output vector, updated
+ * @param D gauge links
+ * @param phi input vector
+ * @param mu direction (0..3)
+ * @param start first index
+ * @param end index after the last
+ * @param ind indices of the sites (odd-even block layout)
+ * @param neighbor neighbor table
+ */
 void block_oddeven_nplus_coupling_double( double *eta, double *D, double *phi, int mu, int start, int end, int *ind, int *neighbor ) { }
+/**
+ * SSE: subtracts the hopping term in direction +T within a Schwarz block (odd-even layout) from eta, for the
+ * sites ind[start..end-1].
+ *
+ * @param eta output vector, updated
+ * @param D gauge links
+ * @param phi input vector
+ * @param start first index
+ * @param end index after the last
+ * @param ind indices of the sites (odd-even block layout)
+ * @param neighbor neighbor table
+ */
 void block_oddeven_npT_coupling_float( float *eta, float *D, float *phi, int start, int end, int *ind, int *neighbor ) {
 #define UPD _mm_add_ps
 #define MU 0
@@ -918,6 +1105,18 @@ void block_oddeven_npT_coupling_float( float *eta, float *D, float *phi, int sta
 #undef MU
 #undef UPD
 }
+/**
+ * SSE: subtracts the hopping term in direction +Z within a Schwarz block (odd-even layout) from eta, for the
+ * sites ind[start..end-1].
+ *
+ * @param eta output vector, updated
+ * @param D gauge links
+ * @param phi input vector
+ * @param start first index
+ * @param end index after the last
+ * @param ind indices of the sites (odd-even block layout)
+ * @param neighbor neighbor table
+ */
 void block_oddeven_npZ_coupling_float( float *eta, float *D, float *phi, int start, int end, int *ind, int *neighbor ) {
 #define UPD _mm_add_ps
 #define MU 1
@@ -925,6 +1124,18 @@ void block_oddeven_npZ_coupling_float( float *eta, float *D, float *phi, int sta
 #undef MU
 #undef UPD
 }
+/**
+ * SSE: subtracts the hopping term in direction +Y within a Schwarz block (odd-even layout) from eta, for the
+ * sites ind[start..end-1].
+ *
+ * @param eta output vector, updated
+ * @param D gauge links
+ * @param phi input vector
+ * @param start first index
+ * @param end index after the last
+ * @param ind indices of the sites (odd-even block layout)
+ * @param neighbor neighbor table
+ */
 void block_oddeven_npY_coupling_float( float *eta, float *D, float *phi, int start, int end, int *ind, int *neighbor ) {
 #define UPD _mm_add_ps
 #define MU 2
@@ -932,6 +1143,18 @@ void block_oddeven_npY_coupling_float( float *eta, float *D, float *phi, int sta
 #undef MU
 #undef UPD
 }
+/**
+ * SSE: subtracts the hopping term in direction +X within a Schwarz block (odd-even layout) from eta, for the
+ * sites ind[start..end-1].
+ *
+ * @param eta output vector, updated
+ * @param D gauge links
+ * @param phi input vector
+ * @param start first index
+ * @param end index after the last
+ * @param ind indices of the sites (odd-even block layout)
+ * @param neighbor neighbor table
+ */
 void block_oddeven_npX_coupling_float( float *eta, float *D, float *phi, int start, int end, int *ind, int *neighbor ) {
 #define UPD _mm_add_ps
 #define MU 3
@@ -939,6 +1162,19 @@ void block_oddeven_npX_coupling_float( float *eta, float *D, float *phi, int sta
 #undef MU
 #undef UPD
 }
+/**
+ * SSE: subtracts the hopping term in direction +mu within a Schwarz block (odd-even layout) from eta
+ * (dispatches to the T, Z, Y, X versions).
+ *
+ * @param eta output vector, updated
+ * @param D gauge links
+ * @param phi input vector
+ * @param mu direction (0..3)
+ * @param start first index
+ * @param end index after the last
+ * @param ind indices of the sites (odd-even block layout)
+ * @param neighbor neighbor table
+ */
 void block_oddeven_nplus_coupling_float( float *eta, float *D, float *phi, int mu, int start, int end, int *ind, int *neighbor ) {
   switch ( mu ) {
     case T: block_oddeven_npT_coupling_float( eta, D, phi, start, end, ind, neighbor ); break;
@@ -950,7 +1186,32 @@ void block_oddeven_nplus_coupling_float( float *eta, float *D, float *phi, int m
 }
 
 
+/**
+ * Double-precision variant of the block_oddeven_minus_coupling dispatcher: not implemented (empty), only the
+ * float version is vectorized.
+ *
+ * @param eta output vector, updated
+ * @param D gauge links
+ * @param phi input vector
+ * @param mu direction (0..3)
+ * @param start first index
+ * @param end index after the last
+ * @param ind indices of the sites (odd-even block layout)
+ * @param neighbor neighbor table
+ */
 void block_oddeven_minus_coupling_double( double *eta, double *D, double *phi, int mu, int start, int end, int *ind, int *neighbor ) { }
+/**
+ * SSE: adds the hopping term in direction -T within a Schwarz block (odd-even layout) to eta, for the sites
+ * ind[start..end-1].
+ *
+ * @param eta output vector, updated
+ * @param D gauge links
+ * @param phi input vector
+ * @param start first index
+ * @param end index after the last
+ * @param ind indices of the sites (odd-even block layout)
+ * @param neighbor neighbor table
+ */
 void block_oddeven_mT_coupling_float( float *eta, float *D, float *phi, int start, int end, int *ind, int *neighbor ) {
 #define UPD _mm_sub_ps
 #define MU 0
@@ -960,6 +1221,18 @@ void block_oddeven_mT_coupling_float( float *eta, float *D, float *phi, int star
 #undef MU
 #undef UPD
 }
+/**
+ * SSE: adds the hopping term in direction -Z within a Schwarz block (odd-even layout) to eta, for the sites
+ * ind[start..end-1].
+ *
+ * @param eta output vector, updated
+ * @param D gauge links
+ * @param phi input vector
+ * @param start first index
+ * @param end index after the last
+ * @param ind indices of the sites (odd-even block layout)
+ * @param neighbor neighbor table
+ */
 void block_oddeven_mZ_coupling_float( float *eta, float *D, float *phi, int start, int end, int *ind, int *neighbor ) {
 #define UPD _mm_sub_ps
 #define MU 1
@@ -969,6 +1242,18 @@ void block_oddeven_mZ_coupling_float( float *eta, float *D, float *phi, int star
 #undef MU
 #undef UPD
 }
+/**
+ * SSE: adds the hopping term in direction -Y within a Schwarz block (odd-even layout) to eta, for the sites
+ * ind[start..end-1].
+ *
+ * @param eta output vector, updated
+ * @param D gauge links
+ * @param phi input vector
+ * @param start first index
+ * @param end index after the last
+ * @param ind indices of the sites (odd-even block layout)
+ * @param neighbor neighbor table
+ */
 void block_oddeven_mY_coupling_float( float *eta, float *D, float *phi, int start, int end, int *ind, int *neighbor ) {
 #define UPD _mm_sub_ps
 #define MU 2
@@ -978,6 +1263,18 @@ void block_oddeven_mY_coupling_float( float *eta, float *D, float *phi, int star
 #undef MU
 #undef UPD
 }
+/**
+ * SSE: adds the hopping term in direction -X within a Schwarz block (odd-even layout) to eta, for the sites
+ * ind[start..end-1].
+ *
+ * @param eta output vector, updated
+ * @param D gauge links
+ * @param phi input vector
+ * @param start first index
+ * @param end index after the last
+ * @param ind indices of the sites (odd-even block layout)
+ * @param neighbor neighbor table
+ */
 void block_oddeven_mX_coupling_float( float *eta, float *D, float *phi, int start, int end, int *ind, int *neighbor ) {
 #define UPD _mm_sub_ps
 #define MU 3
@@ -987,6 +1284,19 @@ void block_oddeven_mX_coupling_float( float *eta, float *D, float *phi, int star
 #undef MU
 #undef UPD
 }
+/**
+ * SSE: adds the hopping term in direction -mu within a Schwarz block (odd-even layout) to eta (dispatches to
+ * the T, Z, Y, X versions).
+ *
+ * @param eta output vector, updated
+ * @param D gauge links
+ * @param phi input vector
+ * @param mu direction (0..3)
+ * @param start first index
+ * @param end index after the last
+ * @param ind indices of the sites (odd-even block layout)
+ * @param neighbor neighbor table
+ */
 void block_oddeven_minus_coupling_float( float *eta, float *D, float *phi, int mu, int start, int end, int *ind, int *neighbor ) {
   switch ( mu ) {
     case T: block_oddeven_mT_coupling_float( eta, D, phi, start, end, ind, neighbor ); break;
@@ -998,7 +1308,32 @@ void block_oddeven_minus_coupling_float( float *eta, float *D, float *phi, int m
 }
 
 
+/**
+ * Double-precision variant of the block_oddeven_nminus_coupling dispatcher: not implemented (empty), only
+ * the float version is vectorized.
+ *
+ * @param eta output vector, updated
+ * @param D gauge links
+ * @param phi input vector
+ * @param mu direction (0..3)
+ * @param start first index
+ * @param end index after the last
+ * @param ind indices of the sites (odd-even block layout)
+ * @param neighbor neighbor table
+ */
 void block_oddeven_nminus_coupling_double( double *eta, double *D, double *phi, int mu, int start, int end, int *ind, int *neighbor ) { }
+/**
+ * SSE: subtracts the hopping term in direction -T within a Schwarz block (odd-even layout) from eta, for the
+ * sites ind[start..end-1].
+ *
+ * @param eta output vector, updated
+ * @param D gauge links
+ * @param phi input vector
+ * @param start first index
+ * @param end index after the last
+ * @param ind indices of the sites (odd-even block layout)
+ * @param neighbor neighbor table
+ */
 void block_oddeven_nmT_coupling_float( float *eta, float *D, float *phi, int start, int end, int *ind, int *neighbor ) {
 #define UPD _mm_add_ps
 #define MU 0
@@ -1008,6 +1343,18 @@ void block_oddeven_nmT_coupling_float( float *eta, float *D, float *phi, int sta
 #undef MU
 #undef UPD
 }
+/**
+ * SSE: subtracts the hopping term in direction -Z within a Schwarz block (odd-even layout) from eta, for the
+ * sites ind[start..end-1].
+ *
+ * @param eta output vector, updated
+ * @param D gauge links
+ * @param phi input vector
+ * @param start first index
+ * @param end index after the last
+ * @param ind indices of the sites (odd-even block layout)
+ * @param neighbor neighbor table
+ */
 void block_oddeven_nmZ_coupling_float( float *eta, float *D, float *phi, int start, int end, int *ind, int *neighbor ) {
 #define UPD _mm_add_ps
 #define MU 1
@@ -1017,6 +1364,18 @@ void block_oddeven_nmZ_coupling_float( float *eta, float *D, float *phi, int sta
 #undef MU
 #undef UPD
 }
+/**
+ * SSE: subtracts the hopping term in direction -Y within a Schwarz block (odd-even layout) from eta, for the
+ * sites ind[start..end-1].
+ *
+ * @param eta output vector, updated
+ * @param D gauge links
+ * @param phi input vector
+ * @param start first index
+ * @param end index after the last
+ * @param ind indices of the sites (odd-even block layout)
+ * @param neighbor neighbor table
+ */
 void block_oddeven_nmY_coupling_float( float *eta, float *D, float *phi, int start, int end, int *ind, int *neighbor ) {
 #define UPD _mm_add_ps
 #define MU 2
@@ -1026,6 +1385,18 @@ void block_oddeven_nmY_coupling_float( float *eta, float *D, float *phi, int sta
 #undef MU
 #undef UPD
 }
+/**
+ * SSE: subtracts the hopping term in direction -X within a Schwarz block (odd-even layout) from eta, for the
+ * sites ind[start..end-1].
+ *
+ * @param eta output vector, updated
+ * @param D gauge links
+ * @param phi input vector
+ * @param start first index
+ * @param end index after the last
+ * @param ind indices of the sites (odd-even block layout)
+ * @param neighbor neighbor table
+ */
 void block_oddeven_nmX_coupling_float( float *eta, float *D, float *phi, int start, int end, int *ind, int *neighbor ) {
 #define UPD _mm_add_ps
 #define MU 3
@@ -1035,6 +1406,19 @@ void block_oddeven_nmX_coupling_float( float *eta, float *D, float *phi, int sta
 #undef MU
 #undef UPD
 }
+/**
+ * SSE: subtracts the hopping term in direction -mu within a Schwarz block (odd-even layout) from eta
+ * (dispatches to the T, Z, Y, X versions).
+ *
+ * @param eta output vector, updated
+ * @param D gauge links
+ * @param phi input vector
+ * @param mu direction (0..3)
+ * @param start first index
+ * @param end index after the last
+ * @param ind indices of the sites (odd-even block layout)
+ * @param neighbor neighbor table
+ */
 void block_oddeven_nminus_coupling_float( float *eta, float *D, float *phi, int mu, int start, int end, int *ind, int *neighbor ) {
   switch ( mu ) {
     case T: block_oddeven_nmT_coupling_float( eta, D, phi, start, end, ind, neighbor ); break;
@@ -1046,7 +1430,32 @@ void block_oddeven_nminus_coupling_float( float *eta, float *D, float *phi, int 
 }
 
 
+/**
+ * Double-precision variant of the boundary_nminus_coupling dispatcher: not implemented (empty), only the
+ * float version is vectorized.
+ *
+ * @param eta output vector, updated
+ * @param D gauge links
+ * @param phi input vector
+ * @param mu direction (0..3)
+ * @param start first index
+ * @param end index after the last
+ * @param ind indices of the sites (odd-even block layout)
+ * @param neighbor neighbor table
+ */
 void boundary_nminus_coupling_double( double *eta, double *D, double *phi, int mu, int start, int end, int *ind, int *neighbor ) { }
+/**
+ * SSE: subtracts the hopping term in direction -T across the boundary of a Schwarz block from eta, for the
+ * sites ind[start..end-1].
+ *
+ * @param eta output vector, updated
+ * @param D gauge links
+ * @param phi input vector
+ * @param start first index
+ * @param end index after the last
+ * @param ind indices of the sites (odd-even block layout)
+ * @param neighbor neighbor table
+ */
 void boundary_nmT_coupling_float( float *eta, float *D, float *phi, int start, int end, int *ind, int *neighbor ) {
 #define UPD _mm_add_ps
 #define MU 0
@@ -1058,6 +1467,18 @@ void boundary_nmT_coupling_float( float *eta, float *D, float *phi, int start, i
 #undef MU
 #undef UPD
 }
+/**
+ * SSE: subtracts the hopping term in direction -Z across the boundary of a Schwarz block from eta, for the
+ * sites ind[start..end-1].
+ *
+ * @param eta output vector, updated
+ * @param D gauge links
+ * @param phi input vector
+ * @param start first index
+ * @param end index after the last
+ * @param ind indices of the sites (odd-even block layout)
+ * @param neighbor neighbor table
+ */
 void boundary_nmZ_coupling_float( float *eta, float *D, float *phi, int start, int end, int *ind, int *neighbor ) {
 #define UPD _mm_add_ps
 #define MU 1
@@ -1069,6 +1490,18 @@ void boundary_nmZ_coupling_float( float *eta, float *D, float *phi, int start, i
 #undef MU
 #undef UPD
 }
+/**
+ * SSE: subtracts the hopping term in direction -Y across the boundary of a Schwarz block from eta, for the
+ * sites ind[start..end-1].
+ *
+ * @param eta output vector, updated
+ * @param D gauge links
+ * @param phi input vector
+ * @param start first index
+ * @param end index after the last
+ * @param ind indices of the sites (odd-even block layout)
+ * @param neighbor neighbor table
+ */
 void boundary_nmY_coupling_float( float *eta, float *D, float *phi, int start, int end, int *ind, int *neighbor ) {
 #define UPD _mm_add_ps
 #define MU 2
@@ -1080,6 +1513,18 @@ void boundary_nmY_coupling_float( float *eta, float *D, float *phi, int start, i
 #undef MU
 #undef UPD
 }
+/**
+ * SSE: subtracts the hopping term in direction -X across the boundary of a Schwarz block from eta, for the
+ * sites ind[start..end-1].
+ *
+ * @param eta output vector, updated
+ * @param D gauge links
+ * @param phi input vector
+ * @param start first index
+ * @param end index after the last
+ * @param ind indices of the sites (odd-even block layout)
+ * @param neighbor neighbor table
+ */
 void boundary_nmX_coupling_float( float *eta, float *D, float *phi, int start, int end, int *ind, int *neighbor ) {
 #define UPD _mm_add_ps
 #define MU 3
@@ -1091,6 +1536,19 @@ void boundary_nmX_coupling_float( float *eta, float *D, float *phi, int start, i
 #undef MU
 #undef UPD
 }
+/**
+ * SSE: subtracts the hopping term in direction -mu across the boundary of a Schwarz block from eta
+ * (dispatches to the T, Z, Y, X versions).
+ *
+ * @param eta output vector, updated
+ * @param D gauge links
+ * @param phi input vector
+ * @param mu direction (0..3)
+ * @param start first index
+ * @param end index after the last
+ * @param ind indices of the sites (odd-even block layout)
+ * @param neighbor neighbor table
+ */
 void boundary_nminus_coupling_float( float *eta, float *D, float *phi, int mu, int start, int end, int *ind, int *neighbor ) {
   switch ( mu ) {
     case T: boundary_nmT_coupling_float( eta, D, phi, start, end, ind, neighbor ); break;
@@ -1102,7 +1560,32 @@ void boundary_nminus_coupling_float( float *eta, float *D, float *phi, int mu, i
 }
 
 
+/**
+ * Double-precision variant of the boundary_nplus_coupling dispatcher: not implemented (empty), only the
+ * float version is vectorized.
+ *
+ * @param eta output vector, updated
+ * @param D gauge links
+ * @param phi input vector
+ * @param mu direction (0..3)
+ * @param start first index
+ * @param end index after the last
+ * @param ind indices of the sites (odd-even block layout)
+ * @param neighbor neighbor table
+ */
 void boundary_nplus_coupling_double( double *eta, double *D, double *phi, int mu, int start, int end, int *ind, int *neighbor ) { }
+/**
+ * SSE: subtracts the hopping term in direction +T across the boundary of a Schwarz block from eta, for the
+ * sites ind[start..end-1].
+ *
+ * @param eta output vector, updated
+ * @param D gauge links
+ * @param phi input vector
+ * @param start first index
+ * @param end index after the last
+ * @param ind indices of the sites (odd-even block layout)
+ * @param neighbor neighbor table
+ */
 void boundary_npT_coupling_float( float *eta, float *D, float *phi, int start, int end, int *ind, int *neighbor ) {
 #define UPD _mm_add_ps
 #define MU 0
@@ -1112,6 +1595,18 @@ void boundary_npT_coupling_float( float *eta, float *D, float *phi, int start, i
 #undef MU
 #undef UPD
 }
+/**
+ * SSE: subtracts the hopping term in direction +Z across the boundary of a Schwarz block from eta, for the
+ * sites ind[start..end-1].
+ *
+ * @param eta output vector, updated
+ * @param D gauge links
+ * @param phi input vector
+ * @param start first index
+ * @param end index after the last
+ * @param ind indices of the sites (odd-even block layout)
+ * @param neighbor neighbor table
+ */
 void boundary_npZ_coupling_float( float *eta, float *D, float *phi, int start, int end, int *ind, int *neighbor ) {
 #define UPD _mm_add_ps
 #define MU 1
@@ -1121,6 +1616,18 @@ void boundary_npZ_coupling_float( float *eta, float *D, float *phi, int start, i
 #undef MU
 #undef UPD
 }
+/**
+ * SSE: subtracts the hopping term in direction +Y across the boundary of a Schwarz block from eta, for the
+ * sites ind[start..end-1].
+ *
+ * @param eta output vector, updated
+ * @param D gauge links
+ * @param phi input vector
+ * @param start first index
+ * @param end index after the last
+ * @param ind indices of the sites (odd-even block layout)
+ * @param neighbor neighbor table
+ */
 void boundary_npY_coupling_float( float *eta, float *D, float *phi, int start, int end, int *ind, int *neighbor ) {
 #define UPD _mm_add_ps
 #define MU 2
@@ -1130,6 +1637,18 @@ void boundary_npY_coupling_float( float *eta, float *D, float *phi, int start, i
 #undef MU
 #undef UPD
 }
+/**
+ * SSE: subtracts the hopping term in direction +X across the boundary of a Schwarz block from eta, for the
+ * sites ind[start..end-1].
+ *
+ * @param eta output vector, updated
+ * @param D gauge links
+ * @param phi input vector
+ * @param start first index
+ * @param end index after the last
+ * @param ind indices of the sites (odd-even block layout)
+ * @param neighbor neighbor table
+ */
 void boundary_npX_coupling_float( float *eta, float *D, float *phi, int start, int end, int *ind, int *neighbor ) {
 #define UPD _mm_add_ps
 #define MU 3
@@ -1139,6 +1658,19 @@ void boundary_npX_coupling_float( float *eta, float *D, float *phi, int start, i
 #undef MU
 #undef UPD
 }
+/**
+ * SSE: subtracts the hopping term in direction +mu across the boundary of a Schwarz block from eta
+ * (dispatches to the T, Z, Y, X versions).
+ *
+ * @param eta output vector, updated
+ * @param D gauge links
+ * @param phi input vector
+ * @param mu direction (0..3)
+ * @param start first index
+ * @param end index after the last
+ * @param ind indices of the sites (odd-even block layout)
+ * @param neighbor neighbor table
+ */
 void boundary_nplus_coupling_float( float *eta, float *D, float *phi, int mu, int start, int end, int *ind, int *neighbor ) {
   switch ( mu ) {
     case T: boundary_npT_coupling_float( eta, D, phi, start, end, ind, neighbor ); break;
@@ -1150,7 +1682,32 @@ void boundary_nplus_coupling_float( float *eta, float *D, float *phi, int mu, in
 }
 
 
+/**
+ * Double-precision variant of the boundary_minus_coupling dispatcher: not implemented (empty), only the
+ * float version is vectorized.
+ *
+ * @param eta output vector, updated
+ * @param D gauge links
+ * @param phi input vector
+ * @param mu direction (0..3)
+ * @param start first index
+ * @param end index after the last
+ * @param ind indices of the sites (odd-even block layout)
+ * @param neighbor neighbor table
+ */
 void boundary_minus_coupling_double( double *eta, double *D, double *phi, int mu, int start, int end, int *ind, int *neighbor ) { }
+/**
+ * SSE: adds the hopping term in direction -T across the boundary of a Schwarz block to eta, for the sites
+ * ind[start..end-1].
+ *
+ * @param eta output vector, updated
+ * @param D gauge links
+ * @param phi input vector
+ * @param start first index
+ * @param end index after the last
+ * @param ind indices of the sites (odd-even block layout)
+ * @param neighbor neighbor table
+ */
 void boundary_mT_coupling_float( float *eta, float *D, float *phi, int start, int end, int *ind, int *neighbor ) {
 #define UPD _mm_sub_ps
 #define MU 0
@@ -1162,6 +1719,18 @@ void boundary_mT_coupling_float( float *eta, float *D, float *phi, int start, in
 #undef MU
 #undef UPD
 }
+/**
+ * SSE: adds the hopping term in direction -Z across the boundary of a Schwarz block to eta, for the sites
+ * ind[start..end-1].
+ *
+ * @param eta output vector, updated
+ * @param D gauge links
+ * @param phi input vector
+ * @param start first index
+ * @param end index after the last
+ * @param ind indices of the sites (odd-even block layout)
+ * @param neighbor neighbor table
+ */
 void boundary_mZ_coupling_float( float *eta, float *D, float *phi, int start, int end, int *ind, int *neighbor ) {
 #define UPD _mm_sub_ps
 #define MU 1
@@ -1173,6 +1742,18 @@ void boundary_mZ_coupling_float( float *eta, float *D, float *phi, int start, in
 #undef MU
 #undef UPD
 }
+/**
+ * SSE: adds the hopping term in direction -Y across the boundary of a Schwarz block to eta, for the sites
+ * ind[start..end-1].
+ *
+ * @param eta output vector, updated
+ * @param D gauge links
+ * @param phi input vector
+ * @param start first index
+ * @param end index after the last
+ * @param ind indices of the sites (odd-even block layout)
+ * @param neighbor neighbor table
+ */
 void boundary_mY_coupling_float( float *eta, float *D, float *phi, int start, int end, int *ind, int *neighbor ) {
 #define UPD _mm_sub_ps
 #define MU 2
@@ -1184,6 +1765,18 @@ void boundary_mY_coupling_float( float *eta, float *D, float *phi, int start, in
 #undef MU
 #undef UPD
 }
+/**
+ * SSE: adds the hopping term in direction -X across the boundary of a Schwarz block to eta, for the sites
+ * ind[start..end-1].
+ *
+ * @param eta output vector, updated
+ * @param D gauge links
+ * @param phi input vector
+ * @param start first index
+ * @param end index after the last
+ * @param ind indices of the sites (odd-even block layout)
+ * @param neighbor neighbor table
+ */
 void boundary_mX_coupling_float( float *eta, float *D, float *phi, int start, int end, int *ind, int *neighbor ) {
 #define UPD _mm_sub_ps
 #define MU 3
@@ -1195,6 +1788,19 @@ void boundary_mX_coupling_float( float *eta, float *D, float *phi, int start, in
 #undef MU
 #undef UPD
 }
+/**
+ * SSE: adds the hopping term in direction -mu across the boundary of a Schwarz block to eta (dispatches to
+ * the T, Z, Y, X versions).
+ *
+ * @param eta output vector, updated
+ * @param D gauge links
+ * @param phi input vector
+ * @param mu direction (0..3)
+ * @param start first index
+ * @param end index after the last
+ * @param ind indices of the sites (odd-even block layout)
+ * @param neighbor neighbor table
+ */
 void boundary_minus_coupling_float( float *eta, float *D, float *phi, int mu, int start, int end, int *ind, int *neighbor ) {
   switch ( mu ) {
     case T: boundary_mT_coupling_float( eta, D, phi, start, end, ind, neighbor ); break;
@@ -1206,7 +1812,32 @@ void boundary_minus_coupling_float( float *eta, float *D, float *phi, int mu, in
 }
 
 
+/**
+ * Double-precision variant of the boundary_plus_coupling dispatcher: not implemented (empty), only the float
+ * version is vectorized.
+ *
+ * @param eta output vector, updated
+ * @param D gauge links
+ * @param phi input vector
+ * @param mu direction (0..3)
+ * @param start first index
+ * @param end index after the last
+ * @param ind indices of the sites (odd-even block layout)
+ * @param neighbor neighbor table
+ */
 void boundary_plus_coupling_double( double *eta, double *D, double *phi, int mu, int start, int end, int *ind, int *neighbor ) { }
+/**
+ * SSE: adds the hopping term in direction +T across the boundary of a Schwarz block to eta, for the sites
+ * ind[start..end-1].
+ *
+ * @param eta output vector, updated
+ * @param D gauge links
+ * @param phi input vector
+ * @param start first index
+ * @param end index after the last
+ * @param ind indices of the sites (odd-even block layout)
+ * @param neighbor neighbor table
+ */
 void boundary_pT_coupling_float( float *eta, float *D, float *phi, int start, int end, int *ind, int *neighbor ) {
 #define UPD _mm_sub_ps
 #define MU 0
@@ -1216,6 +1847,18 @@ void boundary_pT_coupling_float( float *eta, float *D, float *phi, int start, in
 #undef MU
 #undef UPD
 }
+/**
+ * SSE: adds the hopping term in direction +Z across the boundary of a Schwarz block to eta, for the sites
+ * ind[start..end-1].
+ *
+ * @param eta output vector, updated
+ * @param D gauge links
+ * @param phi input vector
+ * @param start first index
+ * @param end index after the last
+ * @param ind indices of the sites (odd-even block layout)
+ * @param neighbor neighbor table
+ */
 void boundary_pZ_coupling_float( float *eta, float *D, float *phi, int start, int end, int *ind, int *neighbor ) {
 #define UPD _mm_sub_ps
 #define MU 1
@@ -1225,6 +1868,18 @@ void boundary_pZ_coupling_float( float *eta, float *D, float *phi, int start, in
 #undef MU
 #undef UPD
 }
+/**
+ * SSE: adds the hopping term in direction +Y across the boundary of a Schwarz block to eta, for the sites
+ * ind[start..end-1].
+ *
+ * @param eta output vector, updated
+ * @param D gauge links
+ * @param phi input vector
+ * @param start first index
+ * @param end index after the last
+ * @param ind indices of the sites (odd-even block layout)
+ * @param neighbor neighbor table
+ */
 void boundary_pY_coupling_float( float *eta, float *D, float *phi, int start, int end, int *ind, int *neighbor ) {
 #define UPD _mm_sub_ps
 #define MU 2
@@ -1234,6 +1889,18 @@ void boundary_pY_coupling_float( float *eta, float *D, float *phi, int start, in
 #undef MU
 #undef UPD
 }
+/**
+ * SSE: adds the hopping term in direction +X across the boundary of a Schwarz block to eta, for the sites
+ * ind[start..end-1].
+ *
+ * @param eta output vector, updated
+ * @param D gauge links
+ * @param phi input vector
+ * @param start first index
+ * @param end index after the last
+ * @param ind indices of the sites (odd-even block layout)
+ * @param neighbor neighbor table
+ */
 void boundary_pX_coupling_float( float *eta, float *D, float *phi, int start, int end, int *ind, int *neighbor ) {
 #define UPD _mm_sub_ps
 #define MU 3
@@ -1243,6 +1910,19 @@ void boundary_pX_coupling_float( float *eta, float *D, float *phi, int start, in
 #undef MU
 #undef UPD
 }
+/**
+ * SSE: adds the hopping term in direction +mu across the boundary of a Schwarz block to eta (dispatches to
+ * the T, Z, Y, X versions).
+ *
+ * @param eta output vector, updated
+ * @param D gauge links
+ * @param phi input vector
+ * @param mu direction (0..3)
+ * @param start first index
+ * @param end index after the last
+ * @param ind indices of the sites (odd-even block layout)
+ * @param neighbor neighbor table
+ */
 void boundary_plus_coupling_float( float *eta, float *D, float *phi, int mu, int start, int end, int *ind, int *neighbor ) {
   switch ( mu ) {
     case T: boundary_pT_coupling_float( eta, D, phi, start, end, ind, neighbor ); break;
@@ -1257,16 +1937,44 @@ void boundary_plus_coupling_float( float *eta, float *D, float *phi, int mu, int
 
 
 
+/**
+ * Index of the real part of entry (i, j) in the SSE clover layout.
+ *
+ * @param i row
+ * @param j column
+ * @return the index
+ */
 static inline int sse_clover_real_index( int i, int j ) {
   return (i/SIMD_LENGTH_float)*12*SIMD_LENGTH_float + SIMD_LENGTH_float*j*2 + i%SIMD_LENGTH_float;
 }
 
+/**
+ * Index of the imaginary part of entry (i, j) in the SSE clover layout.
+ *
+ * @param i row
+ * @param j column
+ * @return the index
+ */
 static inline int sse_clover_imag_index( int i, int j ) {
   return (i/SIMD_LENGTH_float)*12*SIMD_LENGTH_float + SIMD_LENGTH_float*(j*2+1) + i%SIMD_LENGTH_float;
 }
 
+/**
+ * Clover term of one site in the SSE layout (full 12x12 matrix split in two 6x6 blocks, columns of SIMD
+ * length): not implemented for double (empty).
+ *
+ * @param out output: clover term in the SSE layout
+ * @param in clover term of one site (42 entries)
+ */
 void sse_set_clover_double( double *out, complex_double *in ) { }
 
+/**
+ * Clover term of one site in the SSE layout (full 12x12 matrix split in two 6x6 blocks, columns of SIMD
+ * length).
+ *
+ * @param out output: clover term in the SSE layout
+ * @param in clover term of one site (42 entries)
+ */
 void sse_set_clover_float( float *out, complex_double *in ) {
     
   int index;
@@ -1311,6 +2019,17 @@ void sse_set_clover_float( float *out, complex_double *in ) {
 }
 
 
+/**
+ * eta = the clover term applied to phi on the sites of start..end-1 (plain version).
+ *
+ * @param eta output vector
+ * @param phi input vector
+ * @param op operator
+ * @param start first index
+ * @param end index after the last
+ * @param l level
+ * @param threading thread information
+ */
 void sse_clover_double( vector_double eta, vector_double phi, operator_double_struct *op, int start, int end,
                         level_struct *l, struct Thread *threading ) {
   
@@ -1319,6 +2038,17 @@ void sse_clover_double( vector_double eta, vector_double phi, operator_double_st
 }
 
 
+/**
+ * eta = the clover term applied to phi on the sites of start..end-1 (SSE layout).
+ *
+ * @param eta output vector
+ * @param phi input vector
+ * @param op operator
+ * @param start first index
+ * @param end index after the last
+ * @param l level
+ * @param threading thread information
+ */
 void sse_clover_float( vector_float eta, vector_float phi, operator_float_struct *op, int start, int end,
                        level_struct *l, struct Thread *threading ) {
   
@@ -1329,10 +2059,24 @@ void sse_clover_float( vector_float eta, vector_float phi, operator_float_struct
 }
 
 
+/**
+ * SSE: eta = the clover term of one site (SSE layout) applied to phi: not implemented for double (empty).
+ *
+ * @param eta output: one site
+ * @param phi input: one site
+ * @param clover clover term of the site (SSE layout)
+ */
 void sse_site_clover_double( double *eta, const double *phi, const double *clover ) { 
 
 }
 
+/**
+ * SSE: eta = the clover term of one site (SSE layout) applied to phi.
+ *
+ * @param eta output: one site
+ * @param phi input: one site
+ * @param clover clover term of the site (SSE layout)
+ */
 void sse_site_clover_float( float *eta, const float *phi, float *clover ) {
   
   __m128 in_re;
@@ -1403,8 +2147,21 @@ void sse_site_clover_float( float *eta, const float *phi, float *clover ) {
 }
 
 
+/**
+ * Inverts the clover term of one site in the SSE layout (the two 6x6 blocks): not implemented for double
+ * (empty).
+ *
+ * @param clover_in clover term (SSE layout)
+ * @param clover_out output: inverse (SSE layout)
+ */
 void sse_site_clover_invert_double( double *clover_in, double *clover_out ) { }
 
+/**
+ * Inverts the clover term of one site in the SSE layout (the two 6x6 blocks).
+ *
+ * @param clover_in clover term (SSE layout)
+ * @param clover_out output: inverse (SSE layout)
+ */
 void sse_site_clover_invert_float( float *clover_in, float *clover_out ) {
   
   float M_tmp1[72], M_tmp2[72];
