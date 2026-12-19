@@ -1,3 +1,7 @@
+/**
+ * @file
+ * Declarations of the proxy of the operator data structures (operator_proxy_generic.c).
+ */
 #ifndef OPERATOR_PROXY_PRECISION_H
 #define OPERATOR_PROXY_PRECISION_H
 

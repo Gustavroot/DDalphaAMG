@@ -1,3 +1,11 @@
+/**
+ * @file
+ * Proxy of the interpolation and restriction operators (see interpolation_proxy_generic.h).
+ *
+ * The GPU versions are used with CUDA_OPT, except with HALF_PREC_STORAGE (they read l->is_PRECISION.op, not
+ * available there). With -DCUDA_INTERP_BENCHMARK the first call of each operation on each level also
+ * benchmarks the CPU against the GPU implementation (interp_bench_PRECISION).
+ */
 #include "main.h"
 #include "proxies/interpolation_proxy_PRECISION.h"
 
@@ -26,13 +34,26 @@ static int interp_bench_done_PRECISION[3][64];
 static vector_PRECISION interp_bench_out_PRECISION = NULL;
 static double interp_bench_t0_PRECISION, interp_bench_t_PRECISION[INTERP_BENCH_REPS];
 
+/**
+ * qsort comparison of two doubles (ascending).
+ */
 static int interp_bench_cmp_PRECISION( const void *a, const void *b ) {
   double x = *(const double*)a, y = *(const double*)b;
   return (x > y) - (x < y);
 }
 
-// median time (ms, master thread) of INTERP_BENCH_REPS calls of operation op on the CPU (cpu = 1)
-// or on the GPU (cpu = 0); called by all threads
+/**
+ * Median time in ms (master thread) of INTERP_BENCH_REPS calls of an interpolation operation on scratch
+ * output; called by all threads.
+ *
+ * @param op 0 restriction, 1 interpolation (phi += P phi_c), 2 interpolation (phi = P phi_c)
+ * @param cpu 1: CPU implementation (*_cpu, all threads); 0: GPU implementation (*_vectorwrapper, with the
+ *            host-device copies and the MPI gather/distribute)
+ * @param in input vector
+ * @param l level
+ * @param threading thread information
+ * @return median time in ms (valid on the master thread)
+ */
 static double interp_bench_time_PRECISION( int op, int cpu, vector_PRECISION in, level_struct *l,
                                            struct Thread *threading ) {
   vector_PRECISION out = interp_bench_out_PRECISION;
@@ -66,8 +87,21 @@ static double interp_bench_time_PRECISION( int op, int cpu, vector_PRECISION in,
   return tmed;
 }
 
-// op: 0 restriction (phi_c = P^dagger phi), 1 interpolation (phi += P phi_c), 2 interpolation (phi = P phi_c);
-// out: the output vector of the production call (only its contents for op = 1), in: its input
+/**
+ * Benchmark of restriction and interpolation (-DCUDA_INTERP_BENCHMARK), once per operation and level.
+ *
+ * The CPU and the GPU implementations are run INTERP_BENCH_REPS times on scratch output vectors, then the
+ * GPU parts alone are timed with CUDA events (cuda_interpolation_PRECISION_bench). Rank 0 prints one line
+ * per case with the medians in ms: "interp bench: op=... depth=... prec=... layout=... threads=...
+ * cpu_ms=... gpu_ms=... h2d_ms=... kernel_ms=... d2h_ms=...". The results of the run are not changed: the
+ * production call follows with the original vectors.
+ * @param op 0 restriction (phi_c = P^dagger phi), 1 interpolation (phi += P phi_c), 2 interpolation (phi = P
+ *           phi_c)
+ * @param out output vector of the production call (only its contents are used, for op = 1)
+ * @param in input vector of the production call
+ * @param l level
+ * @param threading thread information
+ */
 static void interp_bench_PRECISION( int op, vector_PRECISION out, vector_PRECISION in, level_struct *l,
                                     struct Thread *threading ) {
   if ( l->depth >= 64 || interp_bench_done_PRECISION[op][l->depth] ) return;

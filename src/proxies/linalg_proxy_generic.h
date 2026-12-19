@@ -1,3 +1,7 @@
+/**
+ * @file
+ * Declaration of the proxy of the global inner products of host vectors (linalg_proxy_generic.c).
+ */
 #ifndef LINALG_PROXY_PRECISION_H
 #define LINALG_PROXY_PRECISION_H
 

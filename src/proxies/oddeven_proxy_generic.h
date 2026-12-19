@@ -1,3 +1,7 @@
+/**
+ * @file
+ * Declarations of the proxy of the odd-even solver of the finest level (oddeven_proxy_generic.c).
+ */
 #ifndef ODDEVEN_PROXY_PRECISION_H
 #define ODDEVEN_PROXY_PRECISION_H
 

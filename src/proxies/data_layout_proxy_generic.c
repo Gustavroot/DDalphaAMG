@@ -1,3 +1,8 @@
+/**
+ * @file
+ * Proxy of the data layout: builds the neighbor, boundary and translation tables on the CPU and, with
+ * CUDA_OPT, their GPU copies.
+ */
 #include "data_layout_proxy_PRECISION.h"
 #include "data_layout_PRECISION.h"
 #include "gpu/cuda_data_layout_PRECISION.h"

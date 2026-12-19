@@ -1,3 +1,7 @@
+/**
+ * @file
+ * Declarations of the proxy of the mixed-precision outer FGMRES (linsolve_proxy.c).
+ */
 #ifndef LINSOLVE_PROXY_H
 #define LINSOLVE_PROXY_H
 #include "algorithm_structs.h"

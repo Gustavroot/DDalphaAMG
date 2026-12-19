@@ -1,3 +1,7 @@
+/**
+ * @file
+ * Declaration of the proxy of the setup of the Wilson-Dirac operator (dirac_proxy.c).
+ */
 #ifndef DIRAC_PROXY_H
 #define DIRAC_PROXY_H
 

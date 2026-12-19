@@ -1,3 +1,8 @@
+/**
+ * @file
+ * Declarations of the proxy of the FGMRES data structures and of the Richardson smoother
+ * (linsolve_proxy_generic.c).
+ */
 #ifndef LINSOLVE_PROXY_PRECISION_H
 #define LINSOLVE_PROXY_PRECISION_H
 
