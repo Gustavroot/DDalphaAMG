@@ -1,3 +1,13 @@
+/**
+ * @file
+ * Ghost-site exchange between neighboring ranks for vectors on the GPU.
+ *
+ * The boundary sites of a vector are packed into GPU buffers by a kernel, sent with MPI directly from the
+ * GPU memory (or through host buffers with -DGPU2GPU_COMMS_VIA_CPUS) and unpacked into the ghost sites (or
+ * added to the boundary sites, on the coarse levels) by a second kernel. The same send/wait split of the CPU
+ * code (ghost_sendrecv_PRECISION / ghost_wait_PRECISION) is kept, so that communication can overlap with
+ * computation.
+ */
 #include "alloc_control.h"
 #include "cuda_complex.h"
 #include "cuda_ghost_PRECISION.h"
@@ -9,6 +19,16 @@ extern "C" {
 }
 
 
+/**
+ * Gathers the entries of the boundary sites of a vector into a contiguous communication buffer.
+ *
+ * One thread per entry: thread idx copies entry idx % offset of the boundary site table[idx / offset].
+ * @param phi vector on the GPU, offset entries per site
+ * @param buffer output buffer, num_boundary_sites * offset entries
+ * @param table indices of the boundary sites in phi
+ * @param offset number of complex entries per site
+ * @param num_boundary_sites number of sites to gather
+ */
 __global__ void _boundary2buffer(cu_cmplx_PRECISION const *phi, cu_cmplx_PRECISION *buffer,
                                  int const *table, size_t offset, size_t num_boundary_sites) {
   const size_t idx = threadIdx.x + blockDim.x * blockIdx.x;
@@ -22,7 +42,19 @@ __global__ void _boundary2buffer(cu_cmplx_PRECISION const *phi, cu_cmplx_PRECISI
   buffer[idx] = phi[idx_data];
 }
 
-// add = 1: the buffer is added to the boundary sites (coarse levels, as ghost_wait_PRECISION)
+/**
+ * Scatters a received communication buffer onto the sites of a vector.
+ *
+ * Inverse of _boundary2buffer: entry idx of the buffer goes to entry idx % offset of site table[idx /
+ * offset].
+ * @param phi vector on the GPU, offset entries per site
+ * @param buffer received buffer, num_boundary_sites * offset entries
+ * @param table indices of the target sites in phi
+ * @param offset number of complex entries per site
+ * @param num_boundary_sites number of sites to scatter
+ * @param add 0: the buffer overwrites the sites (ghost sites of the fine level); 1: it is added to them
+ *            (boundary sites of the coarse levels, as ghost_wait_PRECISION does on the CPU)
+ */
 __global__ void _buffer2boundary(cu_cmplx_PRECISION *phi, cu_cmplx_PRECISION const *buffer,
                                  int const *table, size_t offset, size_t num_boundary_sites, int add) {
   const size_t idx = threadIdx.x + blockDim.x * blockIdx.x;
@@ -36,15 +68,26 @@ __global__ void _buffer2boundary(cu_cmplx_PRECISION *phi, cu_cmplx_PRECISION con
   phi[idx_data] = add ? cu_cadd_PRECISION(phi[idx_data], buffer[idx]) : buffer[idx];
 }
 
-// _boundary2buffer for up to four directions in one launch (cuda_ghost_pack_dirs_PRECISION): the entries
-// of direction d are the indices end[d-1]..end[d]-1 (end[-1] = 0), a direction without communication has
-// end[d] = end[d-1]
+/**
+ * Arguments of _boundary2buffer_dirs_PRECISION: the four directions packed in one launch
+ * (cuda_ghost_pack_dirs_PRECISION). The entries of direction d are the indices end[d-1]..end[d]-1
+ * (end[-1] = 0); a direction without communication has end[d] = end[d-1].
+ */
 struct ghost_pack_dirs_PRECISION {
-  int const *table[4];
-  cu_cmplx_PRECISION *buffer[4];
-  size_t end[4];
+  int const *table[4];           ///< boundary sites of each direction (NULL: no communication)
+  cu_cmplx_PRECISION *buffer[4]; ///< output buffer of each direction
+  size_t end[4];                 ///< cumulative number of entries up to and including each direction
 };
 
+/**
+ * _boundary2buffer for up to four directions in one launch (cuda_ghost_pack_dirs_PRECISION).
+ *
+ * The entries of direction d are the global indices a.end[d-1] .. a.end[d]-1 (a.end[-1] = 0); a direction
+ * without communication has a.end[d] = a.end[d-1].
+ * @param phi vector on the GPU
+ * @param a boundary tables, output buffers and cumulative entry counts of the four directions
+ * @param offset number of complex entries per site
+ */
 __global__ void _boundary2buffer_dirs_PRECISION(cu_cmplx_PRECISION const *phi, ghost_pack_dirs_PRECISION a,
                                                 size_t offset) {
   const size_t idx = threadIdx.x + blockDim.x * blockIdx.x;
@@ -57,6 +100,16 @@ __global__ void _boundary2buffer_dirs_PRECISION(cu_cmplx_PRECISION const *phi, g
   a.buffer[d][k] = phi[a.table[d][k / offset] * offset + k % offset];
 }
 
+/**
+ * Allocates the GPU communication buffers of a level.
+ *
+ * @param buffer_size if <= 0, buffers sized for the boundary of each direction (twice as large on the finest
+ *                    level for method < 5) and the start of each ghost region in c->comm_start is set;
+ *                    otherwise every buffer gets buffer_size entries (reallocation of a buffer that was too
+ *                    small)
+ * @param c communication structure of the GPU vectors
+ * @param l level
+ */
 void cuda_ghost_alloc_PRECISION(int buffer_size, cuda_comm_PRECISION_struct *c, level_struct *l) {
   int mu, nu, factor = 1;
 
@@ -110,6 +163,12 @@ void cuda_ghost_alloc_PRECISION(int buffer_size, cuda_comm_PRECISION_struct *c, 
   // no vbuf here
 }
 
+/**
+ * Frees the communication buffers allocated by cuda_ghost_alloc_PRECISION.
+ *
+ * @param c communication structure of the GPU vectors
+ * @param l level
+ */
 void cuda_ghost_free_PRECISION(cuda_comm_PRECISION_struct *c, level_struct *l) {
   int mu;
 
@@ -127,6 +186,14 @@ void cuda_ghost_free_PRECISION(cuda_comm_PRECISION_struct *c, level_struct *l) {
   // no vbuf here
 }
 
+/**
+ * Prepares a global exchange: for type _COARSE_GLOBAL marks the structure as communicating and checks that
+ * no direction is still in use.
+ *
+ * @param type communication type (_COARSE_GLOBAL, ...)
+ * @param c communication structure of the GPU vectors
+ * @param l level
+ */
 void cuda_ghost_sendrecv_init_PRECISION(const int type, cuda_comm_PRECISION_struct *c,
                                         level_struct *l) {
   int mu;
@@ -140,12 +207,27 @@ void cuda_ghost_sendrecv_init_PRECISION(const int type, cuda_comm_PRECISION_stru
   }
 }
 
-// offset: number of cu_cmplx_PRECISION per site in phi (c->offset for the usual buffers; e.g. 4 for
-// the half-precision prn/prp chunks of the fused hopping term). All positions in phi (c->comm_start)
-// are multiples of c->offset sites and are rescaled to the given offset.
-// mode 0: whole exchange; for dir = -1 the exchange can be split in two (several directions packed
-// with one synchronization): mode 1 only launches the packing kernel, mode 2 only posts the MPI calls
-// (the caller has synchronized the device after the packing kernels)
+/**
+ * Starts the ghost exchange of a vector in direction mu (common code of the sendrecv/pack functions).
+ *
+ * dir = -1: the sites touching the boundary in -mu direction are packed into a buffer and sent to the -mu
+ * neighbor, while the ghost sites in +mu direction are received. dir = 1: the ghost sites (stored
+ * contiguously) are sent and a buffer is received, which cuda_ghost_wait_offset_PRECISION writes onto (finest
+ * level) or adds to (coarse levels) the boundary sites. The buffers are reallocated if too small. Does not allow sending in both
+ * directions at the same time.
+ * @param phi vector on the GPU
+ * @param mu direction (0..3)
+ * @param dir 1 or -1, see above
+ * @param c communication structure of the GPU vectors
+ * @param amount _FULL_SYSTEM, _EVEN_SITES or _ODD_SITES
+ * @param l level
+ * @param offset number of cu_cmplx_PRECISION per site in phi (c->offset for the usual buffers; e.g. 4 for
+ *               the half-precision prn/prp chunks of the fused hopping term). All positions in phi
+ *               (c->comm_start) are multiples of c->offset sites and are rescaled to the given offset.
+ * @param mode 0: whole exchange; for dir = -1 the exchange can be split in two (several directions packed
+ *             with one synchronization): 1 only launches the packing kernel, 2 only posts the MPI calls (the
+ *             caller has synchronized the device after the packing kernels)
+ */
 static void ghost_sendrecv_mode_PRECISION(cuda_vector_PRECISION phi, const int mu, const int dir,
                                           cuda_comm_PRECISION_struct *c, const int amount,
                                           level_struct *l, const int offset, const int mode) {
@@ -283,20 +365,50 @@ static void ghost_sendrecv_mode_PRECISION(cuda_vector_PRECISION phi, const int m
   }
 }
 
+/**
+ * Starts the ghost exchange of direction mu for a vector with offset entries per site (see
+ * ghost_sendrecv_mode_PRECISION).
+ *
+ * @param phi vector on the GPU
+ * @param mu direction
+ * @param dir 1 or -1
+ * @param c communication structure
+ * @param amount _FULL_SYSTEM, _EVEN_SITES or _ODD_SITES
+ * @param l level
+ * @param offset number of complex entries per site in phi
+ */
 void cuda_ghost_sendrecv_offset_PRECISION(cuda_vector_PRECISION phi, const int mu, const int dir,
                                           cuda_comm_PRECISION_struct *c, const int amount,
                                           level_struct *l, const int offset) {
   ghost_sendrecv_mode_PRECISION(phi, mu, dir, c, amount, l, offset, 0);
 }
 
-// dir = -1 in two steps: cuda_ghost_pack_PRECISION for every direction, one synchronization of the
-// device, then cuda_ghost_sendrecv_packed_PRECISION for every direction
+/**
+ * First half of the exchange with dir = -1: launches only the packing kernel of direction mu.
+ *
+ * Use: cuda_ghost_pack_PRECISION (or cuda_ghost_pack_dirs_PRECISION) for every direction, one
+ * synchronization of the device, then cuda_ghost_sendrecv_packed_PRECISION for every direction.
+ * @param phi vector on the GPU
+ * @param mu direction
+ * @param c communication structure
+ * @param amount _FULL_SYSTEM, _EVEN_SITES or _ODD_SITES
+ * @param l level
+ */
 void cuda_ghost_pack_PRECISION(cuda_vector_PRECISION phi, const int mu, cuda_comm_PRECISION_struct *c,
                                const int amount, level_struct *l) {
   ghost_sendrecv_mode_PRECISION(phi, mu, -1, c, amount, l, c->offset, 1);
 }
 
-// as cuda_ghost_pack_PRECISION for mu = 0..3, with one kernel: same buffers and same entries (pure copies)
+/**
+ * As cuda_ghost_pack_PRECISION for mu = 0..3, with one kernel: same buffers and same entries (pure copies).
+ *
+ * If a buffer is too small it falls back to cuda_ghost_pack_PRECISION direction by direction (which
+ * reallocates it).
+ * @param phi vector on the GPU
+ * @param c communication structure
+ * @param amount _FULL_SYSTEM, _EVEN_SITES or _ODD_SITES
+ * @param l level
+ */
 void cuda_ghost_pack_dirs_PRECISION(cuda_vector_PRECISION phi, cuda_comm_PRECISION_struct *c, const int amount,
                                     level_struct *l) {
   ghost_pack_dirs_PRECISION a;
@@ -339,11 +451,35 @@ void cuda_ghost_pack_dirs_PRECISION(cuda_vector_PRECISION phi, cuda_comm_PRECISI
   cuda_safe_call(cudaGetLastError());
 }
 
+/**
+ * Second half of the exchange with dir = -1: posts the MPI calls of direction mu for a buffer packed by
+ * cuda_ghost_pack_PRECISION or cuda_ghost_pack_dirs_PRECISION (after a device synchronization).
+ *
+ * @param phi vector on the GPU
+ * @param mu direction
+ * @param c communication structure
+ * @param amount _FULL_SYSTEM, _EVEN_SITES or _ODD_SITES
+ * @param l level
+ */
 void cuda_ghost_sendrecv_packed_PRECISION(cuda_vector_PRECISION phi, const int mu, cuda_comm_PRECISION_struct *c,
                                           const int amount, level_struct *l) {
   ghost_sendrecv_mode_PRECISION(phi, mu, -1, c, amount, l, c->offset, 2);
 }
 
+/**
+ * Completes the ghost exchange of direction mu started by cuda_ghost_sendrecv_offset_PRECISION.
+ *
+ * Waits for the MPI requests; for dir = 1 the received buffer is then scattered onto the boundary sites
+ * (added on the coarse levels). No device synchronization: phi is only read by later work on the same
+ * stream, and the exchange synchronizes before handing GPU buffers to MPI.
+ * @param phi vector on the GPU
+ * @param mu direction
+ * @param dir 1 or -1, as in the send
+ * @param c communication structure
+ * @param amount _FULL_SYSTEM, _EVEN_SITES or _ODD_SITES
+ * @param l level
+ * @param offset number of complex entries per site in phi
+ */
 void cuda_ghost_wait_offset_PRECISION(cuda_vector_PRECISION phi, const int mu, const int dir,
                                       cuda_comm_PRECISION_struct *c, const int amount, level_struct *l,
                                       const int offset) {
@@ -447,16 +583,50 @@ void cuda_ghost_wait_offset_PRECISION(cuda_vector_PRECISION phi, const int mu, c
   }
 }
 
+/**
+ * Starts the ghost exchange of direction mu with c->offset entries per site
+ * (cuda_ghost_sendrecv_offset_PRECISION).
+ *
+ * @param phi vector on the GPU
+ * @param mu direction
+ * @param dir 1 or -1
+ * @param c communication structure
+ * @param amount _FULL_SYSTEM, _EVEN_SITES or _ODD_SITES
+ * @param l level
+ */
 void cuda_ghost_sendrecv_PRECISION(cuda_vector_PRECISION phi, const int mu, const int dir,
                                    cuda_comm_PRECISION_struct *c, const int amount, level_struct *l) {
   cuda_ghost_sendrecv_offset_PRECISION(phi, mu, dir, c, amount, l, c->offset);
 }
 
+/**
+ * Completes the exchange started by cuda_ghost_sendrecv_PRECISION (cuda_ghost_wait_offset_PRECISION with
+ * c->offset).
+ *
+ * @param phi vector on the GPU
+ * @param mu direction
+ * @param dir 1 or -1
+ * @param c communication structure
+ * @param amount _FULL_SYSTEM, _EVEN_SITES or _ODD_SITES
+ * @param l level
+ */
 void cuda_ghost_wait_PRECISION(cuda_vector_PRECISION phi, const int mu, const int dir,
                                cuda_comm_PRECISION_struct *c, const int amount, level_struct *l) {
   cuda_ghost_wait_offset_PRECISION(phi, mu, dir, c, amount, l, c->offset);
 }
 
+/**
+ * Starts the update of the ghost sites of a full GPU vector in direction mu (all sites,
+ * l->num_lattice_site_var entries per site), GPU counterpart of ghost_update_PRECISION.
+ *
+ * The boundary sites opposite to the receiving side are packed (12 entries per site) and sent, the ghost
+ * sites are received in place after l->vector_size (dir = -1) or l->inner_vector_size (dir = 1).
+ * @param phi vector on the GPU, with ghost sites
+ * @param mu direction
+ * @param dir 1 or -1
+ * @param c communication structure of the level
+ * @param l level
+ */
 extern "C" void cuda_ghost_update_PRECISION(cuda_vector_PRECISION phi, const int mu, const int dir,
                                             comm_PRECISION_struct *c, level_struct *l) {
   if (l->global_splitting[mu] > 1) {
@@ -523,6 +693,15 @@ extern "C" void cuda_ghost_update_PRECISION(cuda_vector_PRECISION phi, const int
   }
 }
 
+/**
+ * Completes the update started by cuda_ghost_update_PRECISION (waits for the MPI requests).
+ *
+ * @param phi vector on the GPU
+ * @param mu direction
+ * @param dir 1 or -1
+ * @param c communication structure of the level
+ * @param l level
+ */
 extern "C" void cuda_ghost_update_wait_PRECISION(cuda_vector_PRECISION phi, const int mu,
                                                  const int dir, comm_PRECISION_struct *c,
                                                  level_struct *l) {
