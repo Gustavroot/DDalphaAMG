@@ -28,6 +28,14 @@
 #define SSE_BLAS_VECTORIZED_H
 #ifdef SSE
 
+/**
+ * SSE: A_inverse = A^-1 via an LU decomposition (the LU decomposition is generated in A).
+ *
+ * @param N size of the matrix
+ * @param A_inverse output: the inverse of A
+ * @param A matrix (vectorized layout, column major)
+ * @param lda leading dimension of A
+ */
 static inline void sse_cgem_inverse( const int N, float *A_inverse, float *A, int lda ) {
   // generate LU decomp in A
   
@@ -103,6 +111,15 @@ static inline void sse_cgem_inverse( const int N, float *A_inverse, float *A, in
 }
 
 
+/**
+ * SSE: C = A B + C (complex, vectorized layout).
+ *
+ * @param N size of the matrix
+ * @param A matrix (vectorized layout, column major)
+ * @param lda leading dimension of A
+ * @param B block of vectors
+ * @param C output vector, updated
+ */
 static inline void sse_cgemv( const int N, const OPERATOR_TYPE_float *A, int lda, const float *B, float *C ) {
   int i, j;
   
@@ -143,6 +160,15 @@ static inline void sse_cgemv( const int N, const OPERATOR_TYPE_float *A, int lda
 }
 
 
+/**
+ * SSE: C = -A B + C (complex, vectorized layout).
+ *
+ * @param N size of the matrix
+ * @param A matrix (vectorized layout, column major)
+ * @param lda leading dimension of A
+ * @param B block of vectors
+ * @param C output vector, updated
+ */
 static inline void sse_cgenmv( const int N, const OPERATOR_TYPE_float *A,  int lda, const float *B, float *C ) {
   int i, j;
   

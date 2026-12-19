@@ -31,7 +31,14 @@
 #include <xmmintrin.h>
 #include <emmintrin.h>
 
-// res = a*b + c
+/**
+ * res = a*b + c
+ *
+ * @param a first operand
+ * @param b second operand
+ * @param c third operand
+ * @return a*b + c
+ */
 static inline __m128d sse_fmadd_pd( __m128d a, __m128d b, __m128d c ) {
   __m128d res;
   res = _mm_mul_pd( a, b );
@@ -39,7 +46,14 @@ static inline __m128d sse_fmadd_pd( __m128d a, __m128d b, __m128d c ) {
   return res;
 }
 
-// res = -a*b + c
+/**
+ * res = -a*b + c
+ *
+ * @param a first operand
+ * @param b second operand
+ * @param c third operand
+ * @return -a*b + c
+ */
 static inline __m128d sse_fnmadd_pd( __m128d a, __m128d b, __m128d c ) {
   __m128d res;
   res = _mm_mul_pd( a, b );
@@ -47,7 +61,14 @@ static inline __m128d sse_fnmadd_pd( __m128d a, __m128d b, __m128d c ) {
   return res;
 }
 
-// res = a*b - c
+/**
+ * res = a*b - c
+ *
+ * @param a first operand
+ * @param b second operand
+ * @param c third operand
+ * @return a*b - c
+ */
 static inline __m128d sse_fmsub_pd( __m128d a, __m128d b, __m128d c ) {
   __m128d res;
   res = _mm_mul_pd( a, b );
@@ -55,6 +76,12 @@ static inline __m128d sse_fmsub_pd( __m128d a, __m128d b, __m128d c ) {
   return res;
 }
 
+/**
+ * Sum of the two lanes.
+ *
+ * @param data register
+ * @return the sum
+ */
 static inline double sse_reduce_add_pd( __m128d data ) {
   double result;
   data = _mm_add_pd( data, _mm_unpackhi_pd( data, data ) );

@@ -31,7 +31,14 @@
 #include <xmmintrin.h>
 #include <emmintrin.h>
 
-// res = a*b + c
+/**
+ * res = a*b + c
+ *
+ * @param a first operand
+ * @param b second operand
+ * @param c third operand
+ * @return a*b + c
+ */
 static inline __m128 sse_fmadd( __m128 a, __m128 b, __m128 c ) {
   __m128 res;
   res = _mm_mul_ps( a, b );
@@ -39,7 +46,14 @@ static inline __m128 sse_fmadd( __m128 a, __m128 b, __m128 c ) {
   return res;
 }
 
-// res = -a*b + c
+/**
+ * res = -a*b + c
+ *
+ * @param a first operand
+ * @param b second operand
+ * @param c third operand
+ * @return -a*b + c
+ */
 static inline __m128 sse_fnmadd( __m128 a, __m128 b, __m128 c ) {
   __m128 res;
   res = _mm_mul_ps( a, b );
@@ -47,7 +61,14 @@ static inline __m128 sse_fnmadd( __m128 a, __m128 b, __m128 c ) {
   return res;
 }
 
-// res = a*b - c
+/**
+ * res = a*b - c
+ *
+ * @param a first operand
+ * @param b second operand
+ * @param c third operand
+ * @return a*b - c
+ */
 static inline __m128 sse_fmsub( __m128 a, __m128 b, __m128 c ) {
   __m128 res;
   res = _mm_mul_ps( a, b );
@@ -55,7 +76,14 @@ static inline __m128 sse_fmsub( __m128 a, __m128 b, __m128 c ) {
   return res;
 }
 
-// res = -a*b - c
+/**
+ * res = -a*b - c
+ *
+ * @param a first operand
+ * @param b second operand
+ * @param c third operand
+ * @return -a*b - c
+ */
 static inline __m128 sse_fnmsub( __m128 a, __m128 b, __m128 c ) {
   __m128 res; __m128 minus_a;
   minus_a = _mm_setzero_ps();
@@ -65,6 +93,11 @@ static inline __m128 sse_fnmsub( __m128 a, __m128 b, __m128 c ) {
   return res;
 }
 
+/**
+ * Transposes the 4x4 matrix held in four registers.
+ *
+ * @param data four registers, transposed in place
+ */
 static inline void transpose_4_registers( __m128 *data)
 {
    __m128 tmp[4];
@@ -81,6 +114,12 @@ static inline void transpose_4_registers( __m128 *data)
 }
 
 
+/**
+ * Sum of the four lanes.
+ *
+ * @param data register
+ * @return the sum
+ */
 static inline float sse_reduce_add_ps( __m128 data ) {
   float result;
   

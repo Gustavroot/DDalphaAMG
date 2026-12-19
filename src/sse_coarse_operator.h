@@ -35,15 +35,58 @@ static inline void sse_set_coarse_neighbor_coupling_float( complex_float *spin_0
 static inline void sse_coarse_spinwise_site_self_couplings_float( complex_float *eta1, complex_float *eta2,
     complex_float *phi, config_float clover, int elements, level_struct *l );
 
-// not implemented for double precision
+/**
+ * Double-precision version: not implemented (empty), only the float version is vectorized.
+ *
+ * @param spin_0_1 operator applied to the spin 0, 1 part of the interpolation vectors
+ * @param spin_2_3 operator applied to the spin 2, 3 part of the interpolation vectors
+ * @param V interpolation vectors
+ * @param l level
+ * @param site index of the site
+ * @param n_rhs number of interpolation vectors
+ * @param tmp accumulated contributions
+ */
 static inline void sse_set_coarse_self_coupling_double( complex_double *spin_0_1, complex_double *spin_2_3,
     complex_double *V, level_struct *l, int site, const int n_rhs, complex_double *tmp ) {}
+/**
+ * Double-precision version: not implemented (empty), only the float version is vectorized.
+ *
+ * @param spin_0_1 operator applied to the spin 0, 1 part of the interpolation vectors
+ * @param spin_2_3 operator applied to the spin 2, 3 part of the interpolation vectors
+ * @param V interpolation vectors
+ * @param mu direction (0..3)
+ * @param l level
+ * @param site index of the site
+ * @param n_rhs number of interpolation vectors
+ * @param tmp accumulated contributions
+ */
 static inline void sse_set_coarse_neighbor_coupling_double( complex_double *spin_0_1, complex_double *spin_2_3,
     complex_double *V, const int mu, level_struct *l, int site, const int n_rhs, complex_double *tmp ) {}
+/**
+ * Double-precision version: not implemented (empty), only the float version is vectorized.
+ *
+ * @param eta1 output: spin 0, 1 part
+ * @param eta2 output: spin 2, 3 part
+ * @param phi input vectors
+ * @param clover clover term of the site
+ * @param elements number of vectors (multiple of the SIMD length)
+ * @param l level
+ */
 static inline void sse_coarse_spinwise_site_self_couplings_double( complex_double *eta1, complex_double *eta2,
     complex_double *phi, config_double clover, int elements, level_struct *l ) {}
 
 
+/**
+ * SSE: self-coupling contributions of n_rhs interpolation vectors at one site, accumulated in tmp.
+ *
+ * @param spin_0_1 operator applied to the spin 0, 1 part of the interpolation vectors
+ * @param spin_2_3 operator applied to the spin 2, 3 part of the interpolation vectors
+ * @param V interpolation vectors
+ * @param l level
+ * @param site index of the site
+ * @param n_rhs number of interpolation vectors
+ * @param tmp accumulated contributions
+ */
 static inline void sse_set_coarse_self_coupling_float( complex_float *spin_0_1, complex_float *spin_2_3,
     complex_float *V, level_struct *l, int site, const int n_rhs, complex_float *tmp ) {
 
@@ -144,6 +187,19 @@ static inline void sse_set_coarse_self_coupling_float( complex_float *spin_0_1, 
 }
 
 
+/**
+ * SSE: neighbor-coupling contributions in direction mu of n_rhs interpolation vectors at one site,
+ * accumulated in tmp.
+ *
+ * @param spin_0_1 operator applied to the spin 0, 1 part of the interpolation vectors
+ * @param spin_2_3 operator applied to the spin 2, 3 part of the interpolation vectors
+ * @param V interpolation vectors
+ * @param mu direction (0..3)
+ * @param l level
+ * @param site index of the site
+ * @param n_rhs number of interpolation vectors
+ * @param tmp accumulated contributions
+ */
 static inline void sse_set_coarse_neighbor_coupling_float( complex_float *spin_0_1, complex_float *spin_2_3,
     complex_float *V, const int mu, level_struct *l, int site, const int n_rhs, complex_float *tmp ) {
 
@@ -245,6 +301,16 @@ static inline void sse_set_coarse_neighbor_coupling_float( complex_float *spin_0
 }
 
 
+/**
+ * SSE: spinwise application of the coarse self coupling of one site to several vectors.
+ *
+ * @param eta1 output: spin 0, 1 part
+ * @param eta2 output: spin 2, 3 part
+ * @param phi input vectors
+ * @param clover clover term of the site
+ * @param elements number of vectors (multiple of the SIMD length)
+ * @param l level
+ */
 static inline void sse_coarse_spinwise_site_self_couplings_float( complex_float *eta1, complex_float *eta2,
     complex_float *phi, config_float clover, int elements, level_struct *l ) {
 

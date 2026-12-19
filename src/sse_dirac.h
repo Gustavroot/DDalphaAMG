@@ -82,8 +82,22 @@ void sse_site_clover_invert_double( double *clover_in, double *clover_out );
 void sse_site_clover_invert_float( float *clover_in, float *clover_out );
 
 
+/**
+ * Double-precision version: not implemented (empty), only the float version is vectorized.
+ *
+ * @param eta output vectors
+ * @param D 3x3 link (the same for all the vectors)
+ * @param phi input vectors
+ */
 static inline void sse_mvm_double_simd_length( const complex_double *eta, const complex_double *D, const complex_double *phi ) {}
 
+/**
+ * SSE: eta = D phi for SIMD-length vectors (the same link for all).
+ *
+ * @param eta output vectors
+ * @param D 3x3 link (the same for all the vectors)
+ * @param phi input vectors
+ */
 static inline void sse_mvm_float_simd_length(
     const complex_float *eta, const complex_float *D, const complex_float *phi ) {
 #ifdef SSE
@@ -122,9 +136,25 @@ static inline void sse_mvm_float_simd_length(
 }
 
 
+/**
+ * Double-precision version: not implemented (empty), only the float version is vectorized.
+ *
+ * @param eta output vectors
+ * @param D 3x3 link (the same for all the vectors)
+ * @param phi input vectors
+ * @param elements number of vectors (multiple of the SIMD length)
+ */
 static inline void sse_mvm_double( const complex_double *eta, const complex_double *D,
                                    const complex_double *phi, int elements ) {}
-// spinors are vectorized, gauge is same for all (use for multiple rhs)
+/**
+ * SSE: eta = D phi for several vectors (spinors vectorized, the same link for all, use for multiple
+ * right-hand sides).
+ *
+ * @param eta output vectors
+ * @param D 3x3 link (the same for all the vectors)
+ * @param phi input vectors
+ * @param elements number of vectors (multiple of the SIMD length)
+ */
 static inline void sse_mvm_float( const complex_float *eta, const complex_float *D,
                                   const complex_float *phi, int elements ) {
 #ifdef SSE
@@ -163,9 +193,24 @@ static inline void sse_mvm_float( const complex_float *eta, const complex_float 
 }
 
 
+/**
+ * Double-precision version: not implemented (empty), only the float version is vectorized.
+ *
+ * @param eta output vectors
+ * @param D 3x3 link (the same for all the vectors)
+ * @param phi input vectors
+ * @param elements number of vectors (multiple of the SIMD length)
+ */
 static inline void sse_mvmh_double( const complex_double *eta, const complex_double *D,
                                     const complex_double *phi, int elements ) {}
-// spinors are vectorized, gauge is same for all (use for multiple rhs)
+/**
+ * SSE: eta = D^dagger phi for several vectors (spinors vectorized, the same link for all).
+ *
+ * @param eta output vectors
+ * @param D 3x3 link (the same for all the vectors)
+ * @param phi input vectors
+ * @param elements number of vectors (multiple of the SIMD length)
+ */
 static inline void sse_mvmh_float( const complex_float *eta, const complex_float *D,
                                    const complex_float *phi, int elements ) {
 #ifdef SSE
@@ -205,8 +250,28 @@ static inline void sse_mvmh_float( const complex_float *eta, const complex_float
 }
 
 
+/**
+ * Double-precision version: not implemented (empty), only the float version is vectorized.
+ *
+ * @param out_spin0and1 output: contribution of the spin 0, 1 components
+ * @param out_spin2and3 output: contribution of the spin 2, 3 components
+ * @param in input vectors (one site)
+ * @param elements number of vectors (multiple of the SIMD length)
+ * @param mu direction (0..3)
+ * @param sign sign of the term (+1 or -1)
+ */
 static inline void sse_twospin_double( complex_double *out_spin0and1, complex_double *out_spin2and3, const complex_double *in, int elements, int mu, double sign ) {}
-// mu is according to the enum for T,Z,Y,X defined in clifford.h
+/**
+ * SSE: spinwise out -= (1 - sign gamma_mu) in for several vectors (mu is according to the enum for T, Z,
+ * Y, X defined in clifford.h).
+ *
+ * @param out_spin0and1 output: contribution of the spin 0, 1 components
+ * @param out_spin2and3 output: contribution of the spin 2, 3 components
+ * @param in input vectors (one site)
+ * @param elements number of vectors (multiple of the SIMD length)
+ * @param mu direction (0..3)
+ * @param sign sign of the term (+1 or -1)
+ */
 static inline void sse_twospin_float( complex_float *out_spin0and1, complex_float *out_spin2and3, const complex_float *in, int elements, int mu, double sign ) {
 
 #ifdef SSE
@@ -259,8 +324,24 @@ static inline void sse_twospin_float( complex_float *out_spin0and1, complex_floa
 }
 
 
+/**
+ * Double-precision version: not implemented (empty), only the float version is vectorized.
+ *
+ * @param out_spin0and1 output: contribution of the spin 0, 1 components
+ * @param out_spin2and3 output: contribution of the spin 2, 3 components
+ * @param in input vectors (one site)
+ * @param mu direction (0..3)
+ */
 static inline void sse_twospin2_p_double_simd_length( complex_double *out_spin0and1, complex_double *out_spin2and3, const complex_double *in, int mu ) {}
-// mu is according to the enum for T,Z,Y,X defined in clifford.h
+/**
+ * SSE: spinwise out = (1 - gamma_mu) in for SIMD-length vectors (mu is according to the enum for T, Z, Y, X
+ * defined in clifford.h).
+ *
+ * @param out_spin0and1 output: contribution of the spin 0, 1 components
+ * @param out_spin2and3 output: contribution of the spin 2, 3 components
+ * @param in input vectors (one site)
+ * @param mu direction (0..3)
+ */
 static inline void sse_twospin2_p_float_simd_length( complex_float *out_spin0and1, complex_float *out_spin2and3, const complex_float *in, int mu ) {
 #ifdef SSE
   __m128 scale_re;
@@ -305,8 +386,26 @@ static inline void sse_twospin2_p_float_simd_length( complex_float *out_spin0and
 }
 
 
+/**
+ * Double-precision version: not implemented (empty), only the float version is vectorized.
+ *
+ * @param out_spin0and1 output: contribution of the spin 0, 1 components
+ * @param out_spin2and3 output: contribution of the spin 2, 3 components
+ * @param in input vectors (one site)
+ * @param elements number of vectors (multiple of the SIMD length)
+ * @param mu direction (0..3)
+ */
 static inline void sse_twospin2_p_double( complex_double *out_spin0and1, complex_double *out_spin2and3, const complex_double *in, int elements, int mu ) {}
-// mu is according to the enum for T,Z,Y,X defined in clifford.h
+/**
+ * SSE: spinwise out = (1 - gamma_mu) in for several vectors (mu is according to the enum for T, Z, Y, X
+ * defined in clifford.h).
+ *
+ * @param out_spin0and1 output: contribution of the spin 0, 1 components
+ * @param out_spin2and3 output: contribution of the spin 2, 3 components
+ * @param in input vectors (one site)
+ * @param elements number of vectors (multiple of the SIMD length)
+ * @param mu direction (0..3)
+ */
 static inline void sse_twospin2_p_float( complex_float *out_spin0and1, complex_float *out_spin2and3, const complex_float *in, int elements, int mu ) {
 
 #ifdef SSE
@@ -353,8 +452,27 @@ static inline void sse_twospin2_p_float( complex_float *out_spin0and1, complex_f
 }
 
 
+/**
+ * Double-precision version: not implemented (empty), only the float version is vectorized.
+ *
+ * @param eta output vectors
+ * @param phi input vectors
+ * @param clover clover term of the site
+ * @param shift diagonal shift (used if csw = 0)
+ * @param elements number of vectors (multiple of the SIMD length)
+ */
 static inline void sse_spin0and1_site_clover_double( const complex_double *eta, const complex_double *phi, const config_double clover, double shift, int elements ) {}
 
+/**
+ * SSE: eta = the spin 0, 1 diagonal block of the clover term of one site applied to several vectors (offsets
+ * 2*index+0/1 are the real and imaginary parts).
+ *
+ * @param eta output vectors
+ * @param phi input vectors
+ * @param clover clover term of the site
+ * @param shift diagonal shift (used if csw = 0)
+ * @param elements number of vectors (multiple of the SIMD length)
+ */
 static inline void sse_spin0and1_site_clover_float( const complex_float *eta, const complex_float *phi, const config_float clover, double shift, int elements ) {
 #ifdef SSE
   // offset computations 2*index+0/1 are for real and imaginary parts
@@ -450,8 +568,26 @@ static inline void sse_spin0and1_site_clover_float( const complex_float *eta, co
 }
 
 
+/**
+ * Double-precision version: not implemented (empty), only the float version is vectorized.
+ *
+ * @param eta output vectors
+ * @param phi input vectors
+ * @param clover clover term of the site
+ * @param shift diagonal shift (used if csw = 0)
+ * @param elements number of vectors (multiple of the SIMD length)
+ */
 static inline void sse_spin2and3_site_clover_double( const complex_double *eta, const complex_double *phi, const config_double clover, double shift, int elements ) {}
 
+/**
+ * SSE: eta = the spin 2, 3 diagonal block of the clover term of one site applied to several vectors.
+ *
+ * @param eta output vectors
+ * @param phi input vectors
+ * @param clover clover term of the site
+ * @param shift diagonal shift (used if csw = 0)
+ * @param elements number of vectors (multiple of the SIMD length)
+ */
 static inline void sse_spin2and3_site_clover_float( const complex_float *eta, const complex_float *phi, const config_float clover, double shift, int elements ) {
 #ifdef SSE
   // offset computations 2*index+0/1 are for real and imaginary parts

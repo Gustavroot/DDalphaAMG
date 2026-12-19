@@ -64,6 +64,14 @@
       int site );  
   
   
+  /**
+   * eta -= D phi with a coarse link in the vectorized layout (hopping term).
+   *
+   * @param eta output: one coarse site, updated
+   * @param phi input: one coarse site
+   * @param D coarse link (vectorized layout)
+   * @param l level
+   */
   static inline void coarse_hopp_PRECISION_vectorized( vector_PRECISION eta, vector_PRECISION phi,
       OPERATOR_TYPE_PRECISION *D, level_struct *l ) {
 #ifdef VECTORIZE_COARSE_OPERATOR_PRECISION
@@ -71,6 +79,14 @@
     cgenmv(l->num_lattice_site_var, D, lda, (float *)phi, (float *)eta);
 #endif
   }
+  /**
+   * eta += D phi with a coarse link in the vectorized layout.
+   *
+   * @param eta output: one coarse site, updated
+   * @param phi input: one coarse site
+   * @param D coarse link (vectorized layout)
+   * @param l level
+   */
   static inline void coarse_n_hopp_PRECISION_vectorized( vector_PRECISION eta, vector_PRECISION phi,
       OPERATOR_TYPE_PRECISION *D, level_struct *l ) {
 #ifdef VECTORIZE_COARSE_OPERATOR_PRECISION
@@ -79,6 +95,16 @@
 #endif
   }
 
+  /**
+   * eta = the self couplings (vectorized layout) applied to phi, sites start..end-1.
+   *
+   * @param eta output vector
+   * @param phi input vector
+   * @param clover self couplings (vectorized layout)
+   * @param start first index
+   * @param end index after the last
+   * @param l level
+   */
   static inline void coarse_self_couplings_PRECISION_vectorized( vector_PRECISION eta, vector_PRECISION phi, 
                                                                  OPERATOR_TYPE_PRECISION *clover, int start, int end, level_struct *l ) {
 #ifdef VECTORIZE_COARSE_OPERATOR_PRECISION
@@ -94,6 +120,17 @@
   }
   
 
+  /**
+   * Spinwise hopping term with a coarse link for several vectors (spin 0, 1 columns to eta1, spin 2, 3
+   * columns to eta2).
+   *
+   * @param eta1 output: spin 0, 1 part, updated
+   * @param eta2 output: spin 2, 3 part, updated
+   * @param phi input vectors
+   * @param D coarse link
+   * @param elements number of vectors (multiple of the SIMD length)
+   * @param l level
+   */
   static inline void coarse_spinwise_hopp_PRECISION_vectorized( complex_PRECISION *eta1, complex_PRECISION *eta2,
       complex_PRECISION *phi, config_PRECISION D, int elements, level_struct *l ) {
 
@@ -141,6 +178,16 @@
   }  
   
   
+  /**
+   * Spinwise hopping term with the opposite sign, for several vectors.
+   *
+   * @param eta1 output: spin 0, 1 part, updated
+   * @param eta2 output: spin 2, 3 part, updated
+   * @param phi input vectors
+   * @param D coarse link
+   * @param elements number of vectors (multiple of the SIMD length)
+   * @param l level
+   */
   static inline void coarse_spinwise_n_hopp_PRECISION_vectorized( complex_PRECISION *eta1, complex_PRECISION *eta2,
       complex_PRECISION *phi, config_PRECISION D, int elements, level_struct *l ) {
 
@@ -189,6 +236,17 @@
   }
   
 
+  /**
+   * Spinwise daggered hopping term (from the negative direction) with the opposite sign, for several
+   * vectors.
+   *
+   * @param eta1 output: spin 0, 1 part, updated
+   * @param eta2 output: spin 2, 3 part, updated
+   * @param phi input vectors
+   * @param D coarse link
+   * @param elements number of vectors (multiple of the SIMD length)
+   * @param l level
+   */
   static inline void coarse_spinwise_n_daggered_hopp_PRECISION_vectorized( complex_PRECISION *eta1, complex_PRECISION *eta2,
       complex_PRECISION *phi, config_PRECISION D, int elements, level_struct *l ) {
 

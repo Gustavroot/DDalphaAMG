@@ -42,16 +42,63 @@ static inline void sse_aggregate_block_dot_block_float( float *S, float *U, floa
 static inline void sse_aggregate_block_minus_block_times_dot_float( float *B, float *U, float *S,
     int num_vec, int leading_dimension, level_struct *l, struct Thread *threading );
 
+/**
+ * Double-precision version: not implemented (empty), only the float version is vectorized.
+ *
+ * @param V vectors
+ * @param num_vec number of vectors
+ * @param l level
+ * @param threading thread information
+ */
 static inline void sse_aggregate_gram_schmidt_double( complex_double *V, const int num_vec,
     level_struct *l, struct Thread *threading ) {}
+/**
+ * Double-precision version: not implemented (empty), only the float version is vectorized.
+ *
+ * @param V block of vectors
+ * @param num_vec number of vectors
+ * @param leading_dimension leading dimension of the blocks
+ * @param l level
+ * @param threading thread information
+ */
 static inline void sse_aggregate_gram_schmidt_block_double( double *V,
     int num_vec, int leading_dimension, level_struct *l, struct Thread *threading ) {}
+/**
+ * Double-precision version: not implemented (empty), only the float version is vectorized.
+ *
+ * @param S matrix of the inner products (16 x num_vec)
+ * @param U orthonormal block of 16 vectors
+ * @param B block of vectors
+ * @param num_vec number of vectors
+ * @param leading_dimension leading dimension of the blocks
+ * @param l level
+ * @param threading thread information
+ */
 static inline void sse_aggregate_block_dot_block_double( double *S, double *U, double *B,
     int num_vec, int leading_dimension, level_struct *l, struct Thread *threading ) {}
+/**
+ * Double-precision version: not implemented (empty), only the float version is vectorized.
+ *
+ * @param B block of vectors
+ * @param U orthonormal block of 16 vectors
+ * @param S matrix of the inner products (16 x num_vec)
+ * @param num_vec number of vectors
+ * @param leading_dimension leading dimension of the blocks
+ * @param l level
+ * @param threading thread information
+ */
 static inline void sse_aggregate_block_minus_block_times_dot_double( double *B, double *U, double *S,
     int num_vec, int leading_dimension, level_struct *l, struct Thread *threading ) {}
 
 
+/**
+ * SSE: Gram-Schmidt orthonormalization of num_vec vectors on each aggregate.
+ *
+ * @param V vectors, orthonormalized in place
+ * @param num_vec number of vectors
+ * @param l level
+ * @param threading thread information
+ */
 static inline void sse_aggregate_gram_schmidt_float( complex_float *V, const int num_vec, level_struct *l, struct Thread *threading ) {
 
   PROF_float_START( _GRAM_SCHMIDT_ON_AGGREGATES, threading );
@@ -232,6 +279,15 @@ static inline void sse_aggregate_gram_schmidt_float( complex_float *V, const int
   PROF_float_STOP( _GRAM_SCHMIDT_ON_AGGREGATES, 1, threading );
 }
 
+/**
+ * SSE: Gram-Schmidt on a block of num_vec vectors on each aggregate, used by the block Gram-Schmidt.
+ *
+ * @param V block of vectors, orthonormalized in place
+ * @param num_vec number of vectors
+ * @param leading_dimension leading dimension of the blocks
+ * @param l level
+ * @param threading thread information
+ */
 static inline void sse_aggregate_gram_schmidt_block_float( float *V,
     int num_vec, int leading_dimension, level_struct *l, struct Thread *threading ) {
 
@@ -371,6 +427,17 @@ static inline void sse_aggregate_gram_schmidt_block_float( float *V,
   END_NO_HYPERTHREADS(threading)
 }
 
+/**
+ * SSE: S = U^dagger B on each aggregate (U has 16 columns, B has num_vec <= 16 columns).
+ *
+ * @param S output: the inner products
+ * @param U orthonormal block of 16 vectors
+ * @param B block of vectors
+ * @param num_vec number of vectors
+ * @param leading_dimension leading dimension of the blocks
+ * @param l level
+ * @param threading thread information
+ */
 static inline void sse_aggregate_block_dot_block_float( float *S, float *U, float *B,
     int num_vec, int leading_dimension, level_struct *l, struct Thread *threading ) {
 
@@ -430,6 +497,17 @@ static inline void sse_aggregate_block_dot_block_float( float *S, float *U, floa
   END_NO_HYPERTHREADS(threading)
 }
 
+/**
+ * SSE: B -= U S on each aggregate (U has 16 columns, B has num_vec <= 16 columns).
+ *
+ * @param B block of vectors, updated
+ * @param U orthonormal block of 16 vectors
+ * @param S matrix of the inner products (16 x num_vec)
+ * @param num_vec number of vectors
+ * @param leading_dimension leading dimension of the blocks
+ * @param l level
+ * @param threading thread information
+ */
 static inline void sse_aggregate_block_minus_block_times_dot_float( float *B, float *U, float *S,
     int num_vec, int leading_dimension, level_struct *l, struct Thread *threading ) {
 

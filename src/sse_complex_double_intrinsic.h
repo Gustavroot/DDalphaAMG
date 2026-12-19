@@ -30,7 +30,16 @@
 #ifdef SSE
 #include "sse_double_intrinsic.h"
 
-// c = a*b
+/**
+ * c = a*b
+ *
+ * @param a_real real parts of a
+ * @param a_imag imaginary parts of a
+ * @param b_real real parts of b
+ * @param b_imag imaginary parts of b
+ * @param c_real real parts of c (output)
+ * @param c_imag imaginary parts of c (output)
+ */
 static inline void cmul_pd(
         __m128d a_real, __m128d a_imag,
         __m128d b_real, __m128d b_imag,
@@ -42,7 +51,16 @@ static inline void cmul_pd(
     *c_imag = sse_fmadd_pd(a_real, b_imag, *c_imag);
 }
 
-// c = conj(a)*b
+/**
+ * c = conj(a)*b
+ *
+ * @param a_real real parts of a
+ * @param a_imag imaginary parts of a
+ * @param b_real real parts of b
+ * @param b_imag imaginary parts of b
+ * @param c_real real parts of c (output)
+ * @param c_imag imaginary parts of c (output)
+ */
 static inline void cmul_conj_pd(
         __m128d a_real, __m128d a_imag,
         __m128d b_real, __m128d b_imag,
@@ -54,7 +72,16 @@ static inline void cmul_conj_pd(
     *c_imag = sse_fmsub_pd(a_real, b_imag, *c_imag);
 }
 
-// c = a*b + c
+/**
+ * c = a*b + c
+ *
+ * @param a_real real parts of a
+ * @param a_imag imaginary parts of a
+ * @param b_real real parts of b
+ * @param b_imag imaginary parts of b
+ * @param c_real real parts of c (output)
+ * @param c_imag imaginary parts of c (output)
+ */
 static inline void cfmadd_pd(
         __m128d a_real, __m128d a_imag,
         __m128d b_real, __m128d b_imag,
@@ -67,7 +94,16 @@ static inline void cfmadd_pd(
 }
 
 
-// c = conj(a)*b + c
+/**
+ * c = conj(a)*b + c
+ *
+ * @param a_real real parts of a
+ * @param a_imag imaginary parts of a
+ * @param b_real real parts of b
+ * @param b_imag imaginary parts of b
+ * @param c_real real parts of c (output)
+ * @param c_imag imaginary parts of c (output)
+ */
 static inline void cfmadd_conj_pd(
         __m128d a_real, __m128d a_imag,
         __m128d b_real, __m128d b_imag,
@@ -80,12 +116,26 @@ static inline void cfmadd_conj_pd(
 }
 
 
+/**
+ * Loads two interleaved complex doubles into separate real and imaginary registers.
+ *
+ * @param data interleaved complex numbers
+ * @param result_re output: real parts
+ * @param result_im output: imaginary parts
+ */
 static inline void sse_complex_deinterleaved_load_pd( double *data, __m128d *result_re, __m128d *result_im  ) {  
   *result_re = _mm_setr_pd( data[0], data[2] );
   *result_im = _mm_setr_pd( data[1], data[3] );
 }
 
 
+/**
+ * Stores separate real and imaginary registers as two interleaved complex doubles.
+ *
+ * @param data_re real parts
+ * @param data_im imaginary parts
+ * @param result output: interleaved complex numbers
+ */
 static inline void sse_complex_interleaved_store_pd( __m128d data_re, __m128d data_im, double *result  ) { 
   _mm_storeu_pd( result,                   _mm_unpacklo_pd( data_re, data_im ) );
   _mm_storeu_pd( result+SIMD_LENGTH_double, _mm_unpackhi_pd( data_re, data_im ) );

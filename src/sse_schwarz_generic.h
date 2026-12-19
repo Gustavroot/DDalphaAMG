@@ -30,6 +30,13 @@
 #include "global_defs.h"
 
 #ifdef OPTIMIZED_NEIGHBOR_COUPLING_PRECISION
+/**
+ * Copies a 3x3 link into the vectorized layouts: out1 column major, out2 row major.
+ *
+ * @param out1 output: link, column major
+ * @param out2 output: link, row major
+ * @param in input vectors (one site)
+ */
 static inline void set_PRECISION_D_vectorized( PRECISION *out1, PRECISION *out2, complex_PRECISION *in ) {
   // out1: column major, out2: row major
   for ( int i=0; i<3; i++ ) { // column

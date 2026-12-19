@@ -30,7 +30,16 @@
 #ifdef SSE
 #include "sse_float_intrinsic.h"
 
-// c = a*b
+/**
+ * c = a*b
+ *
+ * @param a_real real parts of a
+ * @param a_imag imaginary parts of a
+ * @param b_real real parts of b
+ * @param b_imag imaginary parts of b
+ * @param c_real real parts of c (output)
+ * @param c_imag imaginary parts of c (output)
+ */
 static inline void cmul(
         __m128 a_real, __m128 a_imag,
         __m128 b_real, __m128 b_imag,
@@ -42,7 +51,16 @@ static inline void cmul(
     *c_imag = sse_fmadd(a_real, b_imag, *c_imag);
 }
 
-// c = -a*b
+/**
+ * c = -a*b
+ *
+ * @param a_real real parts of a
+ * @param a_imag imaginary parts of a
+ * @param b_real real parts of b
+ * @param b_imag imaginary parts of b
+ * @param c_real real parts of c (output)
+ * @param c_imag imaginary parts of c (output)
+ */
 static inline void cnmul(
         __m128 a_real, __m128 a_imag,
         __m128 b_real, __m128 b_imag,
@@ -54,7 +72,16 @@ static inline void cnmul(
     *c_imag = sse_fnmsub(a_real, b_imag, *c_imag);
 }
 
-// c = conj(a)*b
+/**
+ * c = conj(a)*b
+ *
+ * @param a_real real parts of a
+ * @param a_imag imaginary parts of a
+ * @param b_real real parts of b
+ * @param b_imag imaginary parts of b
+ * @param c_real real parts of c (output)
+ * @param c_imag imaginary parts of c (output)
+ */
 static inline void cmul_conj(
         __m128 a_real, __m128 a_imag,
         __m128 b_real, __m128 b_imag,
@@ -66,7 +93,16 @@ static inline void cmul_conj(
     *c_imag = sse_fmsub(a_real, b_imag, *c_imag);
 }
 
-// c = -conj(a)*b
+/**
+ * c = -conj(a)*b
+ *
+ * @param a_real real parts of a
+ * @param a_imag imaginary parts of a
+ * @param b_real real parts of b
+ * @param b_imag imaginary parts of b
+ * @param c_real real parts of c (output)
+ * @param c_imag imaginary parts of c (output)
+ */
 static inline void cnmul_conj(
         __m128 a_real, __m128 a_imag,
         __m128 b_real, __m128 b_imag,
@@ -78,7 +114,16 @@ static inline void cnmul_conj(
     *c_imag = sse_fnmadd(a_real, b_imag, *c_imag);
 }
 
-// c = a*b + c
+/**
+ * c = a*b + c
+ *
+ * @param a_real real parts of a
+ * @param a_imag imaginary parts of a
+ * @param b_real real parts of b
+ * @param b_imag imaginary parts of b
+ * @param c_real real parts of c (output)
+ * @param c_imag imaginary parts of c (output)
+ */
 static inline void cfmadd(
         __m128 a_real, __m128 a_imag,
         __m128 b_real, __m128 b_imag,
@@ -90,7 +135,17 @@ static inline void cfmadd(
   *c_imag = sse_fmadd( a_real, b_imag, *c_imag );
 }
 
-// c = -a*b + c
+/**
+ * c = -a*b + c on the lanes selected by mask.
+ *
+ * @param a_real real parts of a
+ * @param a_imag imaginary parts of a
+ * @param b_real real parts of b
+ * @param b_imag imaginary parts of b
+ * @param c_real real parts of c (output)
+ * @param c_imag imaginary parts of c (output)
+ * @param mask mask of the lanes to update
+ */
 static inline void masked_cfnmadd(
         __m128 a_real, __m128 a_imag,
         __m128 b_real, __m128 b_imag,
@@ -109,7 +164,16 @@ static inline void masked_cfnmadd(
     *c_imag = sse_fmadd(minus_a_real, b_imag, *c_imag);
 }
 
-// c = -a*b + c
+/**
+ * c = -a*b + c
+ *
+ * @param a_real real parts of a
+ * @param a_imag imaginary parts of a
+ * @param b_real real parts of b
+ * @param b_imag imaginary parts of b
+ * @param c_real real parts of c (output)
+ * @param c_imag imaginary parts of c (output)
+ */
 static inline void cfnmadd(
         __m128 a_real, __m128 a_imag,
         __m128 b_real, __m128 b_imag,
@@ -126,7 +190,16 @@ static inline void cfnmadd(
     *c_imag = sse_fmadd(minus_a_real, b_imag, *c_imag);
 }
 
-// c = conj(a)*b + c
+/**
+ * c = conj(a)*b + c
+ *
+ * @param a_real real parts of a
+ * @param a_imag imaginary parts of a
+ * @param b_real real parts of b
+ * @param b_imag imaginary parts of b
+ * @param c_real real parts of c (output)
+ * @param c_imag imaginary parts of c (output)
+ */
 static inline void cfmadd_conj(
         __m128 a_real, __m128 a_imag,
         __m128 b_real, __m128 b_imag,
@@ -138,7 +211,16 @@ static inline void cfmadd_conj(
     *c_imag = sse_fmsub(a_real, b_imag, *c_imag);
 }
 
-// c = -conj(a)*b + c
+/**
+ * c = -conj(a)*b + c
+ *
+ * @param a_real real parts of a
+ * @param a_imag imaginary parts of a
+ * @param b_real real parts of b
+ * @param b_imag imaginary parts of b
+ * @param c_real real parts of c (output)
+ * @param c_imag imaginary parts of c (output)
+ */
 static inline void cfnmadd_conj(
         __m128 a_real, __m128 a_imag,
         __m128 b_real, __m128 b_imag,
@@ -155,12 +237,26 @@ static inline void cfnmadd_conj(
     *c_imag = sse_fmsub(minus_a_real, b_imag, *c_imag);
 }
 
+/**
+ * Loads four interleaved complex floats into separate real and imaginary registers.
+ *
+ * @param data interleaved complex numbers
+ * @param result_re output: real parts
+ * @param result_im output: imaginary parts
+ */
 static inline void sse_complex_deinterleaved_load( float *data, __m128 *result_re, __m128 *result_im  ) {  
   *result_re = _mm_setr_ps( data[0], data[2], data[4], data[6] );
   *result_im = _mm_setr_ps( data[1], data[3], data[5], data[7] );
 }
 
 
+/**
+ * Stores separate real and imaginary registers as four interleaved complex floats.
+ *
+ * @param data_re real parts
+ * @param data_im imaginary parts
+ * @param result output: interleaved complex numbers
+ */
 static inline void sse_complex_interleaved_store( __m128 data_re, __m128 data_im, float *result  ) { 
   _mm_storeu_ps( result,                   _mm_unpacklo_ps( data_re, data_im ) );
   _mm_storeu_ps( result+SIMD_LENGTH_float, _mm_unpackhi_ps( data_re, data_im ) );
