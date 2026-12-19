@@ -10,6 +10,11 @@
 #include "threading.h"
 #include "global_struct.h"
 
+/**
+ * printf on rank 0, master thread only (if g.print >= 0).
+ *
+ * @param format printf format
+ */
 static inline void printf0(char const *format, ...)
 {
     START_MASTER(no_threading)
@@ -28,6 +33,11 @@ static inline void printf0(char const *format, ...)
     END_MASTER(no_threading)
 }
 
+/**
+ * Prints a warning (in red) on rank 0.
+ *
+ * @param format printf format
+ */
 static inline void warning0(char const *format, ...)
 {
     if (g.my_rank == 0 && g.print >= 0)
@@ -46,6 +56,11 @@ static inline void warning0(char const *format, ...)
     }
 }
 
+/**
+ * Prints an error message (in red) on rank 0 and aborts all processes.
+ *
+ * @param format printf format
+ */
 static inline void error0(char const *format, ...)
 {
     if (g.my_rank == 0)
@@ -66,6 +81,11 @@ static inline void error0(char const *format, ...)
     }
 }
 
+/**
+ * printf on rank 0 from any thread (if g.print >= 0).
+ *
+ * @param format printf format
+ */
 static inline void printf00(char const *format, ...)
 {
     if (g.my_rank == 0 && g.print >= 0)

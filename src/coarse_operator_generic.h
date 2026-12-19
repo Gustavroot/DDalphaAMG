@@ -69,7 +69,14 @@
   
   void coarse_operator_PRECISION_test_routine( level_struct *l, struct Thread *threading );
   
-  // eta += D*phi, D stored columnwise
+  /**
+   * eta += D phi, D an n x n matrix stored columnwise.
+   *
+   * @param eta output vector, updated
+   * @param D matrix
+   * @param phi input vector
+   * @param n size of the matrix
+   */
   static inline void mv_PRECISION( const vector_PRECISION eta, const complex_PRECISION *D,
                                    const vector_PRECISION phi, const register int n ) {
     register int i, j, k=0;
@@ -79,7 +86,14 @@
         eta[j] += D[k]*phi[i];
   }
 
-  // eta -= D*phi, D stored columnwise
+  /**
+   * eta -= D phi, D stored columnwise.
+   *
+   * @param eta output vector, updated
+   * @param D matrix
+   * @param phi input vector
+   * @param n size of the matrix
+   */
   static inline void nmv_PRECISION( const vector_PRECISION eta, const complex_PRECISION *D,
                                     const vector_PRECISION phi, const register int n ) {
     register int i, j, k=0;
@@ -89,7 +103,14 @@
         eta[j] -= D[k]*phi[i];
   }
 
-  // eta += D^Dagger*phi, D stored columnwise
+  /**
+   * eta += D^dagger phi, D stored columnwise.
+   *
+   * @param eta output vector, updated
+   * @param D matrix
+   * @param phi input vector
+   * @param n size of the matrix
+   */
   static inline void mvh_PRECISION( const vector_PRECISION eta, const complex_PRECISION *D,
                                     const vector_PRECISION phi, const register int n ) {
     register int i, j, k=0;    
@@ -99,7 +120,14 @@
         eta[i] += conj_PRECISION(D[k])*phi[j];
   }
 
-  // eta -= D^Dagger*phi, D stored columnwise
+  /**
+   * eta -= D^dagger phi, D stored columnwise.
+   *
+   * @param eta output vector, updated
+   * @param D matrix
+   * @param phi input vector
+   * @param n size of the matrix
+   */
   static inline void nmvh_PRECISION( const vector_PRECISION eta, const complex_PRECISION *D,
                                      const vector_PRECISION phi, const register int n ) {
     register int i, j, k=0; 
@@ -109,7 +137,14 @@
         eta[i] -= conj_PRECISION(D[k])*phi[j];
   }
 
-  // eta = D*phi, D hermitian and stored columnwise packed
+  /**
+   * eta = D phi, D hermitian and stored columnwise packed (upper triangle).
+   *
+   * @param eta output vector
+   * @param D matrix
+   * @param phi input vector
+   * @param n size of the matrix
+   */
   static inline void mvp_PRECISION( const vector_PRECISION eta, const complex_PRECISION *D,
                                     const vector_PRECISION phi, const register int n ) {
     register int i, j, k;
@@ -126,6 +161,15 @@
     }
   }
   
+  /**
+   * eta -= U_mu(x) phi(x+mu) with the coarse link D (storage order A, C, B, D; the minus sign of D = self
+   * coupling - hopping term is added here).
+   *
+   * @param eta output: one coarse site, updated
+   * @param phi input: one coarse site
+   * @param D coarse link
+   * @param l level
+   */
   static inline void coarse_hopp_PRECISION( vector_PRECISION eta, vector_PRECISION phi,
                                             config_PRECISION D, level_struct *l ) {
   
@@ -154,6 +198,15 @@
   }
 
 
+  /**
+   * eta -= U_-mu(x+mu) phi with the coarse link D of the positive direction: [ A^* -C^* ; -B^* D^* ] applied
+   * (hopping from the negative direction).
+   *
+   * @param eta output: one coarse site, updated
+   * @param phi input: one coarse site
+   * @param D coarse link
+   * @param l level
+   */
   static inline void coarse_daggered_hopp_PRECISION( vector_PRECISION eta, vector_PRECISION phi,
                                                      config_PRECISION D, level_struct *l ) {
     
@@ -181,6 +234,14 @@
     nmvh_PRECISION( eta, D, phi, num_eig_vect );
   }
   
+  /**
+   * eta += U_mu(x) phi(x+mu) with the coarse link D (opposite sign of coarse_hopp_PRECISION).
+   *
+   * @param eta output: one coarse site, updated
+   * @param phi input: one coarse site
+   * @param D coarse link
+   * @param l level
+   */
   static inline void coarse_n_hopp_PRECISION( vector_PRECISION eta, vector_PRECISION phi,
                                               config_PRECISION D, level_struct *l ) {
   
@@ -208,6 +269,15 @@
     mv_PRECISION( eta, D, phi, num_eig_vect );
   }
 
+  /**
+   * eta += U_-mu(x+mu) phi with the coarse link D of the positive direction (opposite sign of
+   * coarse_daggered_hopp_PRECISION).
+   *
+   * @param eta output: one coarse site, updated
+   * @param phi input: one coarse site
+   * @param D coarse link
+   * @param l level
+   */
   static inline void coarse_n_daggered_hopp_PRECISION( vector_PRECISION eta, vector_PRECISION phi,
                                                        config_PRECISION D, level_struct *l ) {
     
@@ -235,6 +305,16 @@
     mvh_PRECISION( eta, D, phi, num_eig_vect );
   }
 
+  /**
+   * Spinwise coarse_hopp_PRECISION: the spin 0, 1 columns go to eta1, the spin 2, 3 columns to eta2 (setup
+   * of the next coarse operator).
+   *
+   * @param eta1 output: spin 0, 1 part, updated
+   * @param eta2 output: spin 2, 3 part, updated
+   * @param phi input: one coarse site
+   * @param D coarse link
+   * @param l level
+   */
   static inline void coarse_spinwise_hopp_PRECISION( vector_PRECISION eta1, vector_PRECISION eta2, 
                                                      vector_PRECISION phi, config_PRECISION D, level_struct *l ) {
     
@@ -262,6 +342,15 @@
   }
 
 
+  /**
+   * Spinwise coarse_daggered_hopp_PRECISION (spin 0, 1 columns to eta1, spin 2, 3 columns to eta2).
+   *
+   * @param eta1 output: spin 0, 1 part, updated
+   * @param eta2 output: spin 2, 3 part, updated
+   * @param phi input: one coarse site
+   * @param D coarse link
+   * @param l level
+   */
   static inline void coarse_spinwise_daggered_hopp_PRECISION( vector_PRECISION eta1, vector_PRECISION eta2,
                                                               vector_PRECISION phi, config_PRECISION D, level_struct *l ) {
     
@@ -290,6 +379,15 @@
     mvh_PRECISION( eta2, D, phi, num_eig_vect );
   }
 
+  /**
+   * Spinwise coarse_n_hopp_PRECISION (spin 0, 1 columns to eta1, spin 2, 3 columns to eta2).
+   *
+   * @param eta1 output: spin 0, 1 part, updated
+   * @param eta2 output: spin 2, 3 part, updated
+   * @param phi input: one coarse site
+   * @param D coarse link
+   * @param l level
+   */
   static inline void coarse_spinwise_n_hopp_PRECISION( vector_PRECISION eta1, vector_PRECISION eta2,
                                                        vector_PRECISION phi, config_PRECISION D, level_struct *l ) {
     
@@ -317,6 +415,15 @@
   }
 
 
+  /**
+   * Spinwise coarse_n_daggered_hopp_PRECISION (spin 0, 1 columns to eta1, spin 2, 3 columns to eta2).
+   *
+   * @param eta1 output: spin 0, 1 part, updated
+   * @param eta2 output: spin 2, 3 part, updated
+   * @param phi input: one coarse site
+   * @param D coarse link
+   * @param l level
+   */
   static inline void coarse_spinwise_n_daggered_hopp_PRECISION( vector_PRECISION eta1, vector_PRECISION eta2,
                                                                 vector_PRECISION phi, config_PRECISION D, level_struct *l ) {
     

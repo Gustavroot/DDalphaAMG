@@ -63,7 +63,15 @@
 //#pragma message(PRINT_MACRO(simd_cgenmv))
 //#pragma message(PRINT_MACRO(simd_cgem_inverse))
 
-// C=A*B+C
+/**
+ * C = A B + C (complex, vectorized layout).
+ *
+ * @param N size of the matrix
+ * @param A matrix (vectorized layout, column major)
+ * @param lda leading dimension of A
+ * @param B input vector (de-interleaved re/im)
+ * @param C output vector, updated
+ */
 static inline void cgemv(const int N, const OPERATOR_TYPE_float *A, int lda, const float *B, float *C)
 {
 #ifdef __MIC__
@@ -84,7 +92,15 @@ static inline void cgemv(const int N, const OPERATOR_TYPE_float *A, int lda, con
 #endif
 }
 
-// C=-A*B+C
+/**
+ * C = -A B + C (complex, vectorized layout).
+ *
+ * @param N size of the matrix
+ * @param A matrix (vectorized layout, column major)
+ * @param lda leading dimension of A
+ * @param B input vector (de-interleaved re/im)
+ * @param C output vector, updated
+ */
 static inline void cgenmv(const int N, const OPERATOR_TYPE_float *A, int lda, const float *B, float *C)
 {
 #ifdef __MIC__
@@ -106,6 +122,14 @@ static inline void cgenmv(const int N, const OPERATOR_TYPE_float *A, int lda, co
 }
 
 
+/**
+ * A_inverse = A^-1 (complex, vectorized layout).
+ *
+ * @param N size of the matrix
+ * @param A_inverse output: the inverse of A
+ * @param A matrix (vectorized layout, column major)
+ * @param lda leading dimension of A
+ */
 static inline void cgem_inverse(const int N, OPERATOR_TYPE_float *A_inverse, OPERATOR_TYPE_float *A, int lda)
 {
 #ifdef __MIC__

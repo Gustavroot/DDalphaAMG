@@ -65,6 +65,22 @@ struct Thread;
   
   void schwarz_PRECISION_mvm_testfun( schwarz_PRECISION_struct *s, level_struct *l, struct Thread *threading );
   
+  /**
+   * Index of the neighbor of site (t, z, y, x) in direction dir*mu in the Schwarz layout (periodic wrapping
+   * if the direction is not split among processes).
+   *
+   * @param t time coordinate
+   * @param z z coordinate
+   * @param y y coordinate
+   * @param x x coordinate
+   * @param mu direction (0..3)
+   * @param dir direction of the communication (1 or -1)
+   * @param dt dimension table
+   * @param it index table
+   * @param s Schwarz structure
+   * @param l level
+   * @return the index of the neighbor site
+   */
   static inline int connect_link_PRECISION( int t, int z, int y, int x, int mu, int dir, int *dt, int *it, 
                                             schwarz_PRECISION_struct *s, level_struct *l ) {
     

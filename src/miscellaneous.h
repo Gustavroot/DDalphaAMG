@@ -18,6 +18,14 @@
 
   void set_cuda_device( int device_id );
 
+  /**
+   * Checks the return code of a CUDA call (with -DCUDA_ERROR_CHECK): prints file, line and error string and
+   * aborts on failure.
+   *
+   * @param err return code of the CUDA call
+   * @param file source file of the call
+   * @param line source line of the call
+   */
   static inline void __cuda_safe_call( cudaError_t err, const char *file, const int line ){
 #ifdef CUDA_ERROR_CHECK
     if(cudaSuccess != err){
@@ -29,6 +37,14 @@
     //return;
 }
 
+  /**
+   * Checks the last CUDA error (with -DCUDA_ERROR_CHECK), optionally after a device synchronization, and
+   * aborts on failure.
+   *
+   * @param check_type _SOFT_CHECK or _HARD_CHECK (with a device synchronization)
+   * @param file source file of the call
+   * @param line source line of the call
+   */
   static inline void __cuda_check_error( const int check_type, const char *file, const int line ){
 #ifdef CUDA_ERROR_CHECK
     cudaError_t err = cudaGetLastError();

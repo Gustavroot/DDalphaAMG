@@ -34,6 +34,16 @@
   #include "block_jacobi_PRECISION.h"
 
 
+  /**
+   * output = the operator of the solver p (p->eval_operator) applied to input (time of the finest level
+   * counted in g.matmul_time).
+   *
+   * @param output output vector
+   * @param input input vector
+   * @param p solver structure
+   * @param l level
+   * @param threading thread information
+   */
   static inline void apply_operator_PRECISION( vector_PRECISION output, vector_PRECISION input, gmres_PRECISION_struct *p, level_struct *l, struct Thread *threading ) {
 
 //#ifdef BLOCK_JACOBI
@@ -96,6 +106,15 @@
 
   }
 
+  /**
+   * output = the adjoint of the operator of the level applied to input.
+   *
+   * @param output output vector
+   * @param input input vector
+   * @param p solver structure
+   * @param l level
+   * @param threading thread information
+   */
   static inline void apply_operator_dagger_PRECISION( vector_PRECISION output, vector_PRECISION input, gmres_PRECISION_struct *p, level_struct *l, struct Thread *threading ) {
     if ( l->depth > 0 ) apply_coarse_operator_dagger_PRECISION( output, input, &(l->s_PRECISION.op), l, threading );
     else d_plus_clover_dagger_PRECISION( output, input, p->op, l, threading );

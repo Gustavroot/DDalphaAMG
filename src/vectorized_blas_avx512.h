@@ -27,6 +27,15 @@
 
 // static inline void avx512_cgem_inverse(const int N, float *A_inverse, float *A, int lda);
 
+/**
+ * AVX512: C = A B + C (complex, vectorized layout).
+ *
+ * @param N size of the matrix
+ * @param A matrix (vectorized layout, column major)
+ * @param lda leading dimension of A
+ * @param B input vector (de-interleaved re/im)
+ * @param C output vector, updated
+ */
 static inline void avx512_cgemv(const int N, const float *A, int lda, const float *B, float *C)
 {
     __m512i idxe = _mm512_setr_epi32(0, 2, 4, 6, 8, 10, 12, 14, 16, 18, 20, 22, 24, 26, 28, 30); // addr of bytes
@@ -96,6 +105,15 @@ static inline void avx512_cgemv(const int N, const float *A, int lda, const floa
 
 
 
+/**
+ * AVX512: C = -A B + C (complex, vectorized layout).
+ *
+ * @param N size of the matrix
+ * @param A matrix (vectorized layout, column major)
+ * @param lda leading dimension of A
+ * @param B input vector (de-interleaved re/im)
+ * @param C output vector, updated
+ */
 static inline void avx512_cgenmv(const int N, const float *A, int lda, const float *B, float *C)
 {
     __m512i idxe = _mm512_setr_epi32(0, 2, 4, 6, 8, 10, 12, 14, 16, 18, 20, 22, 24, 26, 28, 30); // addr of bytes

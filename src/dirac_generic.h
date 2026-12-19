@@ -50,6 +50,11 @@
   void shift_update_PRECISION( operator_PRECISION_struct *op, complex_PRECISION shift, level_struct *l, struct Thread *threading );
   void g5D_shift_update_PRECISION( operator_PRECISION_struct *op, complex_PRECISION shift, level_struct *l, struct Thread *threading );
   
+  /**
+   * Sets the 12 entries of one site to zero.
+   *
+   * @param phi one site
+   */
   static inline void zero12_PRECISION( const vector_PRECISION phi ) {
     phi[ 0] = _COMPLEX_PRECISION_ZERO;
     phi[ 1] = _COMPLEX_PRECISION_ZERO;
@@ -65,7 +70,13 @@
     phi[11] = _COMPLEX_PRECISION_ZERO;
   }
 
-  // eta = D*phi
+  /**
+   * eta = D phi with a 3x3 link D (row major).
+   *
+   * @param eta output (3 entries)
+   * @param D 3x3 link
+   * @param phi input (3 entries)
+   */
   static inline void mvm_PRECISION( const vector_PRECISION eta, const complex_PRECISION *D, const vector_PRECISION phi ) {
     eta[0]  = D[0]*phi[0];
     eta[0] += D[1]*phi[1];
@@ -78,7 +89,13 @@
     eta[2] += D[8]*phi[2];
   }
   
-  // eta = D**H*phi
+  /**
+   * eta = D^dagger phi with a 3x3 link D.
+   *
+   * @param eta output (3 entries)
+   * @param D 3x3 link
+   * @param phi input (3 entries)
+   */
   static inline void mvmh_PRECISION( const vector_PRECISION eta, const complex_PRECISION *D, const vector_PRECISION phi ) {
     eta[0]  = conj_PRECISION(D[0])*phi[0];
     eta[1]  = conj_PRECISION(D[1])*phi[0];
@@ -91,7 +108,13 @@
     eta[2] += conj_PRECISION(D[8])*phi[2];
   }
   
-  // eta = -D*phi
+  /**
+   * eta = -D phi with a 3x3 link D.
+   *
+   * @param eta output (3 entries)
+   * @param D 3x3 link
+   * @param phi input (3 entries)
+   */
   static inline void nmvm_PRECISION( const vector_PRECISION eta, const complex_PRECISION *D, const vector_PRECISION phi ) {
     eta[0]  = - D[0]*phi[0];
     eta[0] -=   D[1]*phi[1];
@@ -104,7 +127,13 @@
     eta[2] -=   D[8]*phi[2];
   }
 
-  // eta = -D**H*phi
+  /**
+   * eta = -D^dagger phi with a 3x3 link D.
+   *
+   * @param eta output (3 entries)
+   * @param D 3x3 link
+   * @param phi input (3 entries)
+   */
   static inline void nmvmh_PRECISION( const vector_PRECISION eta, const complex_PRECISION *D, const vector_PRECISION phi ) {
     eta[0]  = - conj_PRECISION(D[0])*phi[0];
     eta[1]  = - conj_PRECISION(D[1])*phi[0];
@@ -117,7 +146,12 @@
     eta[2] -=   conj_PRECISION(D[8])*phi[2];
   }
 
-  // 1 - gamma_T
+  /**
+   * prp_pt = the half spinor (1 - gamma_T) l_pt (spin components 0, 1).
+   *
+   * @param prp_pt output: half spinor (6 entries)
+   * @param l_pt input: one site (12 entries)
+   */
   static inline void prp_T_PRECISION( const vector_PRECISION prp_pt, const vector_PRECISION l_pt ) {
     prp_pt[0] = l_pt[0] -GAMMA_T_SPIN0_VAL*l_pt[3*GAMMA_T_SPIN0_CO];
     prp_pt[1] = l_pt[1] -GAMMA_T_SPIN0_VAL*l_pt[3*GAMMA_T_SPIN0_CO+1];
@@ -127,7 +161,12 @@
     prp_pt[5] = l_pt[5] -GAMMA_T_SPIN1_VAL*l_pt[3*GAMMA_T_SPIN1_CO+2];
   }
 
-  // 1 + gamma_T
+  /**
+   * prn_pt = the half spinor (1 + gamma_T) l_pt (spin components 0, 1).
+   *
+   * @param prn_pt output: half spinor (6 entries)
+   * @param l_pt input: one site (12 entries)
+   */
   static inline void prn_T_PRECISION( const vector_PRECISION prn_pt, const vector_PRECISION l_pt ) {
     prn_pt[0] = l_pt[0] +GAMMA_T_SPIN0_VAL*l_pt[3*GAMMA_T_SPIN0_CO];
     prn_pt[1] = l_pt[1] +GAMMA_T_SPIN0_VAL*l_pt[3*GAMMA_T_SPIN0_CO+1];
@@ -137,7 +176,13 @@
     prn_pt[5] = l_pt[5] +GAMMA_T_SPIN1_VAL*l_pt[3*GAMMA_T_SPIN1_CO+2];
   }
 
-  // - (1 - gamma_T)
+  /**
+   * l_pt -= (1 - gamma_T) applied to the half spinor prp_su3_pt (after the multiplication with the link),
+   * projected back to a full spinor.
+   *
+   * @param prp_su3_pt half spinor (6 entries)
+   * @param l_pt one site (12 entries), updated
+   */
   static inline void pbp_su3_T_PRECISION( const vector_PRECISION prp_su3_pt, const vector_PRECISION l_pt ) {
     l_pt[ 0] -= prp_su3_pt[0];
     l_pt[ 1] -= prp_su3_pt[1];
@@ -153,7 +198,13 @@
     l_pt[11] += GAMMA_T_SPIN3_VAL*prp_su3_pt[3*GAMMA_T_SPIN3_CO+2];
   }
 
-  // -(1 + gamma_T)
+  /**
+   * l_pt -= (1 + gamma_T) applied to the half spinor prn_su3_pt (after the multiplication with the link),
+   * projected back to a full spinor.
+   *
+   * @param prn_su3_pt half spinor (6 entries)
+   * @param l_pt one site (12 entries), updated
+   */
   static inline void pbn_su3_T_PRECISION( const vector_PRECISION prn_su3_pt, const vector_PRECISION l_pt ) {
     l_pt[ 0] -= prn_su3_pt[0];
     l_pt[ 1] -= prn_su3_pt[1];
@@ -169,6 +220,12 @@
     l_pt[11] -= GAMMA_T_SPIN3_VAL*prn_su3_pt[3*GAMMA_T_SPIN3_CO+2];
   }
 
+  /**
+   * prp_pt = the half spinor (1 - gamma_Z) l_pt (spin components 0, 1).
+   *
+   * @param prp_pt output: half spinor (6 entries)
+   * @param l_pt input: one site (12 entries)
+   */
   static inline void prp_Z_PRECISION( const vector_PRECISION prp_pt, const vector_PRECISION l_pt ) {
 
     prp_pt[0] = l_pt[0] -GAMMA_Z_SPIN0_VAL*l_pt[3*GAMMA_Z_SPIN0_CO];
@@ -179,6 +236,12 @@
     prp_pt[5] = l_pt[5] -GAMMA_Z_SPIN1_VAL*l_pt[3*GAMMA_Z_SPIN1_CO+2];
   }
 
+  /**
+   * prn_pt = the half spinor (1 + gamma_Z) l_pt (spin components 0, 1).
+   *
+   * @param prn_pt output: half spinor (6 entries)
+   * @param l_pt input: one site (12 entries)
+   */
   static inline void prn_Z_PRECISION( const vector_PRECISION prn_pt, const vector_PRECISION l_pt ) {
     prn_pt[0] = l_pt[0] +GAMMA_Z_SPIN0_VAL*l_pt[3*GAMMA_Z_SPIN0_CO];
     prn_pt[1] = l_pt[1] +GAMMA_Z_SPIN0_VAL*l_pt[3*GAMMA_Z_SPIN0_CO+1];
@@ -188,6 +251,13 @@
     prn_pt[5] = l_pt[5] +GAMMA_Z_SPIN1_VAL*l_pt[3*GAMMA_Z_SPIN1_CO+2];
   }
 
+  /**
+   * l_pt -= (1 - gamma_Z) applied to the half spinor prp_su3_pt (after the multiplication with the link),
+   * projected back to a full spinor.
+   *
+   * @param prp_su3_pt half spinor (6 entries)
+   * @param l_pt one site (12 entries), updated
+   */
   static inline void pbp_su3_Z_PRECISION( const vector_PRECISION prp_su3_pt, const vector_PRECISION l_pt ) {
     l_pt[ 0] -= prp_su3_pt[0];
     l_pt[ 1] -= prp_su3_pt[1];
@@ -203,6 +273,13 @@
     l_pt[11] += GAMMA_Z_SPIN3_VAL*prp_su3_pt[3*GAMMA_Z_SPIN3_CO+2];
   }
 
+  /**
+   * l_pt -= (1 + gamma_Z) applied to the half spinor prn_su3_pt (after the multiplication with the link),
+   * projected back to a full spinor.
+   *
+   * @param prn_su3_pt half spinor (6 entries)
+   * @param l_pt one site (12 entries), updated
+   */
   static inline void pbn_su3_Z_PRECISION( const vector_PRECISION prn_su3_pt, const vector_PRECISION l_pt ) {
     l_pt[ 0] -= prn_su3_pt[0];
     l_pt[ 1] -= prn_su3_pt[1];
@@ -218,6 +295,12 @@
     l_pt[11] -= GAMMA_Z_SPIN3_VAL*prn_su3_pt[3*GAMMA_Z_SPIN3_CO+2];
   }
 
+  /**
+   * prp_pt = the half spinor (1 - gamma_Y) l_pt (spin components 0, 1).
+   *
+   * @param prp_pt output: half spinor (6 entries)
+   * @param l_pt input: one site (12 entries)
+   */
   static inline void prp_Y_PRECISION( const vector_PRECISION prp_pt, const vector_PRECISION l_pt ) {
     prp_pt[0] = l_pt[0] -GAMMA_Y_SPIN0_VAL*l_pt[3*GAMMA_Y_SPIN0_CO];
     prp_pt[1] = l_pt[1] -GAMMA_Y_SPIN0_VAL*l_pt[3*GAMMA_Y_SPIN0_CO+1];
@@ -227,6 +310,12 @@
     prp_pt[5] = l_pt[5] -GAMMA_Y_SPIN1_VAL*l_pt[3*GAMMA_Y_SPIN1_CO+2];
   }
 
+  /**
+   * prn_pt = the half spinor (1 + gamma_Y) l_pt (spin components 0, 1).
+   *
+   * @param prn_pt output: half spinor (6 entries)
+   * @param l_pt input: one site (12 entries)
+   */
   static inline void prn_Y_PRECISION( const vector_PRECISION prn_pt, const vector_PRECISION l_pt ) {
     prn_pt[0] = l_pt[0] +GAMMA_Y_SPIN0_VAL*l_pt[3*GAMMA_Y_SPIN0_CO];
     prn_pt[1] = l_pt[1] +GAMMA_Y_SPIN0_VAL*l_pt[3*GAMMA_Y_SPIN0_CO+1];
@@ -236,6 +325,13 @@
     prn_pt[5] = l_pt[5] +GAMMA_Y_SPIN1_VAL*l_pt[3*GAMMA_Y_SPIN1_CO+2];
   }
 
+  /**
+   * l_pt -= (1 - gamma_Y) applied to the half spinor prp_su3_pt (after the multiplication with the link),
+   * projected back to a full spinor.
+   *
+   * @param prp_su3_pt half spinor (6 entries)
+   * @param l_pt one site (12 entries), updated
+   */
   static inline void pbp_su3_Y_PRECISION( const vector_PRECISION prp_su3_pt, const vector_PRECISION l_pt ) {
     l_pt[ 0] -= prp_su3_pt[0];
     l_pt[ 1] -= prp_su3_pt[1];
@@ -251,6 +347,13 @@
     l_pt[11] += GAMMA_Y_SPIN3_VAL*prp_su3_pt[3*GAMMA_Y_SPIN3_CO+2];
   }
 
+  /**
+   * l_pt -= (1 + gamma_Y) applied to the half spinor prn_su3_pt (after the multiplication with the link),
+   * projected back to a full spinor.
+   *
+   * @param prn_su3_pt half spinor (6 entries)
+   * @param l_pt one site (12 entries), updated
+   */
   static inline void pbn_su3_Y_PRECISION( const vector_PRECISION prn_su3_pt, const vector_PRECISION l_pt ) {
     l_pt[ 0] -= prn_su3_pt[0];
     l_pt[ 1] -= prn_su3_pt[1];
@@ -266,6 +369,12 @@
     l_pt[11] -= GAMMA_Y_SPIN3_VAL*prn_su3_pt[3*GAMMA_Y_SPIN3_CO+2];
   }
 
+  /**
+   * prp_pt = the half spinor (1 - gamma_X) l_pt (spin components 0, 1).
+   *
+   * @param prp_pt output: half spinor (6 entries)
+   * @param l_pt input: one site (12 entries)
+   */
   static inline void prp_X_PRECISION( const vector_PRECISION prp_pt, const vector_PRECISION l_pt ) {
     prp_pt[0] = l_pt[0] -GAMMA_X_SPIN0_VAL*l_pt[3*GAMMA_X_SPIN0_CO];
     prp_pt[1] = l_pt[1] -GAMMA_X_SPIN0_VAL*l_pt[3*GAMMA_X_SPIN0_CO+1];
@@ -275,6 +384,12 @@
     prp_pt[5] = l_pt[5] -GAMMA_X_SPIN1_VAL*l_pt[3*GAMMA_X_SPIN1_CO+2];
   }
 
+  /**
+   * prn_pt = the half spinor (1 + gamma_X) l_pt (spin components 0, 1).
+   *
+   * @param prn_pt output: half spinor (6 entries)
+   * @param l_pt input: one site (12 entries)
+   */
   static inline void prn_X_PRECISION( const vector_PRECISION prn_pt, const vector_PRECISION l_pt ) {
     prn_pt[0] = l_pt[0] +GAMMA_X_SPIN0_VAL*l_pt[3*GAMMA_X_SPIN0_CO];
     prn_pt[1] = l_pt[1] +GAMMA_X_SPIN0_VAL*l_pt[3*GAMMA_X_SPIN0_CO+1];
@@ -284,6 +399,13 @@
     prn_pt[5] = l_pt[5] +GAMMA_X_SPIN1_VAL*l_pt[3*GAMMA_X_SPIN1_CO+2];
   }
 
+  /**
+   * l_pt -= (1 - gamma_X) applied to the half spinor prp_su3_pt (after the multiplication with the link),
+   * projected back to a full spinor.
+   *
+   * @param prp_su3_pt half spinor (6 entries)
+   * @param l_pt one site (12 entries), updated
+   */
   static inline void pbp_su3_X_PRECISION( const vector_PRECISION prp_su3_pt, const vector_PRECISION l_pt ) {
     l_pt[ 0] -= prp_su3_pt[0];
     l_pt[ 1] -= prp_su3_pt[1];
@@ -299,6 +421,13 @@
     l_pt[11] += GAMMA_X_SPIN3_VAL*prp_su3_pt[3*GAMMA_X_SPIN3_CO+2];
   }
 
+  /**
+   * l_pt -= (1 + gamma_X) applied to the half spinor prn_su3_pt (after the multiplication with the link),
+   * projected back to a full spinor.
+   *
+   * @param prn_su3_pt half spinor (6 entries)
+   * @param l_pt one site (12 entries), updated
+   */
   static inline void pbn_su3_X_PRECISION( const vector_PRECISION prn_su3_pt, const vector_PRECISION l_pt ) {
     l_pt[ 0] -= prn_su3_pt[0];
     l_pt[ 1] -= prn_su3_pt[1];
@@ -314,6 +443,14 @@
     l_pt[11] -= GAMMA_X_SPIN3_VAL*prn_su3_pt[3*GAMMA_X_SPIN3_CO+2];
   }
 
+  /**
+   * Spinwise out -= (1 - gamma_T) in, split in the spin 0, 1 and spin 2, 3 parts (setup of the coarse
+   * operator).
+   *
+   * @param out_spin0and1 output: contribution of the spin 0, 1 components of in, updated
+   * @param out_spin2and3 output: contribution of the spin 2, 3 components of in, updated
+   * @param in input: one site (12 entries)
+   */
   static inline void twospin_p_T_PRECISION( const vector_PRECISION out_spin0and1, const vector_PRECISION out_spin2and3, const vector_PRECISION in ) {
     out_spin0and1[ 0] -= in[ 0];
     out_spin0and1[ 1] -= in[ 1];
@@ -341,6 +478,14 @@
     out_spin2and3[11] -= in[11];
   }
 
+  /**
+   * Spinwise out = (1 - gamma_T) applied to in, split in the spin 0, 1 and spin 2, 3 parts (setup of the
+   * coarse operator).
+   *
+   * @param out_spin0and1 output: contribution of the spin 0, 1 components of in
+   * @param out_spin2and3 output: contribution of the spin 2, 3 components of in
+   * @param in input: one site (12 entries)
+   */
   static inline void twospin2_p_T_PRECISION( const vector_PRECISION out_spin0and1, const vector_PRECISION out_spin2and3, const vector_PRECISION in ) {
     out_spin0and1[ 0] = in[ 0];
     out_spin0and1[ 1] = in[ 1];
@@ -368,6 +513,14 @@
     out_spin2and3[11] = in[11];
   }
 
+  /**
+   * Spinwise out -= (1 + gamma_T) in, split in the spin 0, 1 and spin 2, 3 parts (setup of the coarse
+   * operator).
+   *
+   * @param out_spin0and1 output: contribution of the spin 0, 1 components of in, updated
+   * @param out_spin2and3 output: contribution of the spin 2, 3 components of in, updated
+   * @param in input: one site (12 entries)
+   */
   static inline void twospin_n_T_PRECISION( const vector_PRECISION out_spin0and1, const vector_PRECISION out_spin2and3, const vector_PRECISION in ) {
     out_spin0and1[ 0] -= in[ 0];
     out_spin0and1[ 1] -= in[ 1];
@@ -395,6 +548,14 @@
     out_spin2and3[11] -= in[11];
   }
 
+  /**
+   * Spinwise out -= (1 - gamma_Z) in, split in the spin 0, 1 and spin 2, 3 parts (setup of the coarse
+   * operator).
+   *
+   * @param out_spin0and1 output: contribution of the spin 0, 1 components of in, updated
+   * @param out_spin2and3 output: contribution of the spin 2, 3 components of in, updated
+   * @param in input: one site (12 entries)
+   */
   static inline void twospin_p_Z_PRECISION( const vector_PRECISION out_spin0and1, const vector_PRECISION out_spin2and3, const vector_PRECISION in ) {
     out_spin0and1[ 0] -= in[ 0];
     out_spin0and1[ 1] -= in[ 1];
@@ -422,6 +583,14 @@
     out_spin2and3[11] -= in[11];
   }
 
+  /**
+   * Spinwise out = (1 - gamma_Z) applied to in, split in the spin 0, 1 and spin 2, 3 parts (setup of the
+   * coarse operator).
+   *
+   * @param out_spin0and1 output: contribution of the spin 0, 1 components of in
+   * @param out_spin2and3 output: contribution of the spin 2, 3 components of in
+   * @param in input: one site (12 entries)
+   */
   static inline void twospin2_p_Z_PRECISION( const vector_PRECISION out_spin0and1, const vector_PRECISION out_spin2and3, const vector_PRECISION in ) {
     out_spin0and1[ 0] = in[ 0];
     out_spin0and1[ 1] = in[ 1];
@@ -449,6 +618,14 @@
     out_spin2and3[11] = in[11];
   }
 
+  /**
+   * Spinwise out -= (1 + gamma_Z) in, split in the spin 0, 1 and spin 2, 3 parts (setup of the coarse
+   * operator).
+   *
+   * @param out_spin0and1 output: contribution of the spin 0, 1 components of in, updated
+   * @param out_spin2and3 output: contribution of the spin 2, 3 components of in, updated
+   * @param in input: one site (12 entries)
+   */
   static inline void twospin_n_Z_PRECISION( const vector_PRECISION out_spin0and1, const vector_PRECISION out_spin2and3, const vector_PRECISION in ) {
     out_spin0and1[ 0] -= in[ 0];
     out_spin0and1[ 1] -= in[ 1];
@@ -476,6 +653,14 @@
     out_spin2and3[11] -= in[11];
   }
 
+  /**
+   * Spinwise out -= (1 - gamma_Y) in, split in the spin 0, 1 and spin 2, 3 parts (setup of the coarse
+   * operator).
+   *
+   * @param out_spin0and1 output: contribution of the spin 0, 1 components of in, updated
+   * @param out_spin2and3 output: contribution of the spin 2, 3 components of in, updated
+   * @param in input: one site (12 entries)
+   */
   static inline void twospin_p_Y_PRECISION( const vector_PRECISION out_spin0and1, const vector_PRECISION out_spin2and3, const vector_PRECISION in ) {
     out_spin0and1[ 0] -= in[ 0];
     out_spin0and1[ 1] -= in[ 1];
@@ -503,6 +688,14 @@
     out_spin2and3[11] -= in[11];
   }
 
+  /**
+   * Spinwise out = (1 - gamma_Y) applied to in, split in the spin 0, 1 and spin 2, 3 parts (setup of the
+   * coarse operator).
+   *
+   * @param out_spin0and1 output: contribution of the spin 0, 1 components of in
+   * @param out_spin2and3 output: contribution of the spin 2, 3 components of in
+   * @param in input: one site (12 entries)
+   */
   static inline void twospin2_p_Y_PRECISION( const vector_PRECISION out_spin0and1, const vector_PRECISION out_spin2and3, const vector_PRECISION in ) {
     out_spin0and1[ 0] = in[ 0];
     out_spin0and1[ 1] = in[ 1];
@@ -530,6 +723,14 @@
     out_spin2and3[11] = in[11];
   }
 
+  /**
+   * Spinwise out -= (1 + gamma_Y) in, split in the spin 0, 1 and spin 2, 3 parts (setup of the coarse
+   * operator).
+   *
+   * @param out_spin0and1 output: contribution of the spin 0, 1 components of in, updated
+   * @param out_spin2and3 output: contribution of the spin 2, 3 components of in, updated
+   * @param in input: one site (12 entries)
+   */
   static inline void twospin_n_Y_PRECISION( const vector_PRECISION out_spin0and1, const vector_PRECISION out_spin2and3, const vector_PRECISION in ) {
     out_spin0and1[ 0] -= in[ 0];
     out_spin0and1[ 1] -= in[ 1];
@@ -557,6 +758,14 @@
     out_spin2and3[11] -= in[11];
   }
 
+  /**
+   * Spinwise out -= (1 - gamma_X) in, split in the spin 0, 1 and spin 2, 3 parts (setup of the coarse
+   * operator).
+   *
+   * @param out_spin0and1 output: contribution of the spin 0, 1 components of in, updated
+   * @param out_spin2and3 output: contribution of the spin 2, 3 components of in, updated
+   * @param in input: one site (12 entries)
+   */
   static inline void twospin_p_X_PRECISION( const vector_PRECISION out_spin0and1, const vector_PRECISION out_spin2and3, const vector_PRECISION in ) {
     out_spin0and1[ 0] -= in[ 0];
     out_spin0and1[ 1] -= in[ 1];
@@ -584,6 +793,14 @@
     out_spin2and3[11] -= in[11];
   }
 
+  /**
+   * Spinwise out = (1 - gamma_X) applied to in, split in the spin 0, 1 and spin 2, 3 parts (setup of the
+   * coarse operator).
+   *
+   * @param out_spin0and1 output: contribution of the spin 0, 1 components of in
+   * @param out_spin2and3 output: contribution of the spin 2, 3 components of in
+   * @param in input: one site (12 entries)
+   */
   static inline void twospin2_p_X_PRECISION( const vector_PRECISION out_spin0and1, const vector_PRECISION out_spin2and3, const vector_PRECISION in ) {
     out_spin0and1[ 0] = in[ 0];
     out_spin0and1[ 1] = in[ 1];
@@ -611,6 +828,14 @@
     out_spin2and3[11] = in[11];
   }
 
+  /**
+   * Spinwise out -= (1 + gamma_X) in, split in the spin 0, 1 and spin 2, 3 parts (setup of the coarse
+   * operator).
+   *
+   * @param out_spin0and1 output: contribution of the spin 0, 1 components of in, updated
+   * @param out_spin2and3 output: contribution of the spin 2, 3 components of in, updated
+   * @param in input: one site (12 entries)
+   */
   static inline void twospin_n_X_PRECISION( const vector_PRECISION out_spin0and1, const vector_PRECISION out_spin2and3, const vector_PRECISION in ) {
     out_spin0and1[ 0] -= in[ 0];
     out_spin0and1[ 1] -= in[ 1];
@@ -638,6 +863,14 @@
     out_spin2and3[11] -= in[11];
   }
 
+  /**
+   * eta = the spin 0, 1 diagonal block of the clover term of one site applied to phi (spin 2, 3 of eta set
+   * to zero).
+   *
+   * @param eta output: one site
+   * @param phi input: one site
+   * @param clover clover term of the site
+   */
   static inline void spin0and1_site_clover_PRECISION( const vector_PRECISION eta, const vector_PRECISION phi, const config_PRECISION clover ) {
     // diagonal
     eta[ 0] = clover[ 0]*phi[ 0];
@@ -685,6 +918,14 @@
     eta[5] += conj_PRECISION(clover[26])*phi[4];
   }
 
+  /**
+   * eta = the spin 2, 3 diagonal block of the clover term of one site applied to phi (spin 0, 1 of eta set
+   * to zero).
+   *
+   * @param eta output: one site
+   * @param phi input: one site
+   * @param clover clover term of the site
+   */
   static inline void spin2and3_site_clover_PRECISION( const vector_PRECISION eta, const vector_PRECISION phi, const config_PRECISION clover ) {
     // diagonal
     eta[ 0] = _COMPLEX_PRECISION_ZERO;
@@ -732,6 +973,14 @@
     eta[11] += conj_PRECISION(clover[41])*phi[10];
   }
   
+  /**
+   * eta = the clover term of one site applied to phi (42 entries: diagonal, then the upper triangles of the
+   * two 6x6 blocks).
+   *
+   * @param eta output: one site
+   * @param phi input: one site
+   * @param clover clover term of the site
+   */
   static inline void site_clover_PRECISION( const vector_PRECISION eta, const vector_PRECISION phi, const config_PRECISION clover ) {
     // diagonal
     eta[ 0] = clover[ 0]*phi[ 0];

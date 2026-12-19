@@ -15,6 +15,15 @@
   extern void apply_coarse_operator_PRECISION_CUDA( cuda_vector_PRECISION eta_gpu, cuda_vector_PRECISION phi_gpu,
                                                     operator_PRECISION_struct *op, level_struct *l, struct Thread *threading );
 
+  /**
+   * Device: eta[i] += row i of a hermitian matrix stored packed (upper triangle) times phi.
+   *
+   * @param eta output vector, updated
+   * @param clover matrix
+   * @param phi input vector
+   * @param length size of the matrix
+   * @param i row computed by this thread
+   */
   __device__ static __forceinline__ void mvp_PRECISION_CUDA( cuda_vector_PRECISION eta, cuda_config_PRECISION clover, cuda_vector_PRECISION phi, int length, int i )
   {
     int j, m, mag_nr;
@@ -33,6 +42,15 @@
     }
   }
 
+  /**
+   * Device: eta[i] -= row i of the adjoint of a matrix stored columnwise times phi.
+   *
+   * @param eta output vector, updated
+   * @param clover matrix
+   * @param phi input vector
+   * @param length size of the matrix
+   * @param i row computed by this thread
+   */
   __device__ static __forceinline__ void nmvh_PRECISION_CUDA( cuda_vector_PRECISION eta, cuda_config_PRECISION clover, cuda_vector_PRECISION phi, int length, int i )
   {
     int j,k;
@@ -44,6 +62,15 @@
     }
   }
 
+  /**
+   * Device: eta[i] += row i of a matrix stored columnwise times phi.
+   *
+   * @param eta output vector, updated
+   * @param clover matrix
+   * @param phi input vector
+   * @param length size of the matrix
+   * @param i row computed by this thread
+   */
   __device__ static __forceinline__ void mv_PRECISION_CUDA( cuda_vector_PRECISION eta, cuda_config_PRECISION clover, cuda_vector_PRECISION phi, int length, int i )
   {
     int j,k;

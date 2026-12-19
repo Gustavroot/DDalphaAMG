@@ -49,6 +49,16 @@
   void vector_io_single_file( double *psi, double *lambda, char *filename, const int mode, int n, char *vector_type, level_struct *l );
   void d_dump( config_double D, level_struct *l );
   
+  /**
+   * Rank of the process that holds the global site (t, z, y, x).
+   *
+   * @param t global time coordinate
+   * @param z global z coordinate
+   * @param y global y coordinate
+   * @param x global x coordinate
+   * @param ll local lattice size
+   * @return the rank
+   */
   static inline int process_index( int t, int z, int y, int x, int ll[4] ) {
     
     if ( g.num_processes > 1 ) {
