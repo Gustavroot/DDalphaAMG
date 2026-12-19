@@ -11,7 +11,6 @@
 /**
  * Starts an NVTX range with the given label.
  *
- * @param label label of the range
  * @return handle of the range
  */
 RangeHandleType startProfilingRange(char const * label) {
@@ -20,8 +19,6 @@ RangeHandleType startProfilingRange(char const * label) {
 
 /**
  * Ends an NVTX range.
- *
- * @param handle handle of the range
  */
 void endProfilingRange(RangeHandleType handle) {
     nvtxRangeEnd(handle);

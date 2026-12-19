@@ -1188,7 +1188,6 @@ int fgmres_PRECISION( gmres_PRECISION_struct *p, level_struct *l, struct Thread 
  * @param ps solver structure
  * @param l level
  * @param threading thread information
- * @return number of iterations
  */
 void bicgstab_PRECISION( gmres_PRECISION_struct *ps, level_struct *l, struct Thread *threading ) {
 
@@ -1283,7 +1282,6 @@ void bicgstab_PRECISION( gmres_PRECISION_struct *ps, level_struct *l, struct Thr
  * @param ps solver structure
  * @param l level
  * @param threading thread information
- * @return number of iterations
  */
 void cgn_PRECISION( gmres_PRECISION_struct *ps, level_struct *l, struct Thread *threading ) {
   

@@ -415,12 +415,6 @@ void cuda_d_plus_clover_PRECISION(
 /**
  * eta = D phi for host vectors in the lexicographic layout (finest level only): copy to the GPU, reordering
  * into the componentwise layout, cuda_d_plus_clover_PRECISION, reordering back and copy to the host.
- *
- * @param eta output vector
- * @param phi input vector
- * @param op operator
- * @param l level
- * @param threading thread information
  */
 extern "C" void cuda_d_plus_clover_PRECISION_vectorwrapper(vector_PRECISION eta, complex_PRECISION const *phi, operator_PRECISION_struct *op,
                                          level_struct *l, struct Thread *threading){

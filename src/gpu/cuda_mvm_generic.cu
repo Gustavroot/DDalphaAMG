@@ -7,10 +7,6 @@
 
 /**
  * y = M x for a 3x3 matrix stored row by row.
- *
- * @param y output (3 entries)
- * @param M 3x3 matrix
- * @param x input (3 entries)
  */
 __device__ void cuda_mvm_PRECISION(cu_cmplx_PRECISION *y, cu_cmplx_PRECISION const *M,
                                    cu_cmplx_PRECISION const *x) {
@@ -27,10 +23,6 @@ __device__ void cuda_mvm_PRECISION(cu_cmplx_PRECISION *y, cu_cmplx_PRECISION con
 
 /**
  * y = M^dagger x for a 3x3 matrix stored row by row.
- *
- * @param y output (3 entries)
- * @param M 3x3 matrix
- * @param x input (3 entries)
  */
 __device__ void cuda_mvmh_PRECISION(cu_cmplx_PRECISION *y, cu_cmplx_PRECISION const *M,
                                     cu_cmplx_PRECISION const *x) {
@@ -47,10 +39,6 @@ __device__ void cuda_mvmh_PRECISION(cu_cmplx_PRECISION *y, cu_cmplx_PRECISION co
 
 /**
  * y = M x, matrix and output in the componentwise layout.
- *
- * @param y output (3 entries)
- * @param M 3x3 matrix
- * @param x input (3 entries)
  */
 __device__ void cuda_mvm_componentwise_PRECISION(ComponentAccess<cu_cmplx_PRECISION> y,
                                                  ComponentAccess<cu_cmplx_PRECISION const> M,
@@ -68,10 +56,6 @@ __device__ void cuda_mvm_componentwise_PRECISION(ComponentAccess<cu_cmplx_PRECIS
 
 /**
  * y = M^dagger x, matrix and input in the componentwise layout.
- *
- * @param y output (3 entries)
- * @param M 3x3 matrix
- * @param x input (3 entries)
  */
 __device__ void cuda_mvmh_componentwise_PRECISION(cu_cmplx_PRECISION *y,
                                                   ComponentAccess<cu_cmplx_PRECISION const> M,

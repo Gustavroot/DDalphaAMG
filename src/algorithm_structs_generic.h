@@ -359,7 +359,7 @@ typedef struct
     /** Size of the system on the GPU. */
     int gpu_syst_size;
 
-    /** <streams> are objects that live on the CPU, and help the CPU to control the GPU kernels ordering. */
+    /** Streams are objects that live on the CPU, and help the CPU to control the GPU kernels ordering. */
     cudaStream_t *streams;
 
     /** Host work vector (pinned memory). */

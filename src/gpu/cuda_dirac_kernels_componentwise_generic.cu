@@ -560,11 +560,6 @@ __global__ void cuda_hopping_gather_componentwise_half_PRECISION(cu_cmplx_PRECIS
 /**
  * Clover term, D_ee and D_oo^-1 with float/double (scale 1) or half-precision clover data. This kernel:
  * clover term eta = A phi with float/double data.
- *
- * @param eta output spinor field (GPU)
- * @param phi input spinor field (GPU)
- * @param clover clover data (componentwise layout)
- * @param num_sites number of sites (threads beyond it return)
  */
 __global__ void cuda_site_clover_componentwise_PRECISION(cuda_vector_PRECISION eta, cu_cmplx_PRECISION const* phi,
     cu_cmplx_PRECISION const* clover, size_t num_sites) {
