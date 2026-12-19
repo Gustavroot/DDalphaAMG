@@ -1725,9 +1725,8 @@ _cuda_block_hopping_term_PRECISION_minus_6threads_opt(		cu_cmplx_PRECISION *eta,
 
 
 /**
- * Update after the block solve, 12 threads per site: latest_iter = correction (buffer s->oe_buf[2]), phi +=
- * correction, r -= D times the correction (buffer s->oe_buf[3]), on all the sites of each block (kernel_id
- * selects the variant of the update).
+ * Update after the block solve, 12 threads per site: latest_iter = correction (buffer s->oe_buf[2]),
+ * phi += correction, r = new block residual (buffer s->oe_buf[3]), on all the sites of each block.
  *
  * @param phi solution (GPU), updated
  * @param r residual (GPU), updated
@@ -1735,7 +1734,7 @@ _cuda_block_hopping_term_PRECISION_minus_6threads_opt(		cu_cmplx_PRECISION *eta,
  * @param s Schwarz structure
  * @param thread_id thread id
  * @param csw clover coefficient
- * @param kernel_id variant of the update
+ * @param kernel_id kernel identifier (not used for the update itself)
  * @param nr_threads_per_DD_block number of threads per domain-decomposition block
  * @param DD_blocks_to_compute indices of the domain-decomposition blocks to compute
  * @param num_latt_site_var number of variables per lattice site
@@ -2804,7 +2803,7 @@ cuda_block_site_clover_PRECISION(					cu_cmplx_PRECISION* out, cu_cmplx_PRECISIO
 
 
 /**
- * out = A in with a diagonal clover term (csw = 0: the self coupling is 4+m0 times the identity) on the
+ * out = A in for a diagonal self coupling (12 entries per site, s->op.clover_gpustorg), entry by entry, on the
  * sites of the blocks.
  *
  * @param out output vector (GPU)
