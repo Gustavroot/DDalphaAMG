@@ -28,8 +28,8 @@
 
 
 /**
- * Runs the test routines of the operators of the method (Schwarz operator, block operators, odd-even, ...)
- * when g.test is set.
+ * Runs the test routines of the operators of the method (Schwarz operator, block operators, odd-even,
+ * ...); called after the operator setup in builds with -DDEBUG.
  *
  * @param l level
  * @param threading thread information
