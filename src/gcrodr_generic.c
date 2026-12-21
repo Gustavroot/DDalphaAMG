@@ -1060,6 +1060,12 @@ int fgmresx_PRECISION( gmres_PRECISION_struct *p, level_struct *l, struct Thread
   SYNC_CORES(threading)
 
   vector_PRECISION_real_scale( p->V[0], p->r, 1/p->gamma[0], start, end, l ); // v_0 = r / gamma_0
+#ifdef HALF_COARSE_OPERATORS
+  if ( cpu_half_basis_wanted_PRECISION( p, l ) ) {        // half copy of v_0
+    cpu_half_basis_alloc_PRECISION( p, threading );
+    cpu_half_basis_store_PRECISION( p, 0, p->V[0], start, end );
+  }
+#endif
 
 #if defined(SINGLE_ALLREDUCE_ARNOLDI) && defined(PIPELINED_ARNOLDI)
   if ( l->level == 0 && l->depth > 0 ) {
