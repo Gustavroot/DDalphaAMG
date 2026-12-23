@@ -4069,12 +4069,14 @@ extern "C" void cuda_apply_schur_complement_PRECISION_vectorwrapper(vector_PRECI
   cudaStream_t stream = CU_STREAM_PER_THREAD;
   cudaStream_t* const streams = &stream;
 
-  // labels for certain vectors, and assignments for in/out in a CUDA sense
+  // labels for certain vectors, and assignments for in/out in a CUDA sense; the host vectors in
+  // the lexicographic layout are staged in the componentwise buffer that is free at that moment:
+  // the input in out_componentwise_gpu before the operator, the output in in_componentwise_gpu after it
   cuda_vector_PRECISION in_gpu, in_componentwise_gpu, out_gpu, out_componentwise_gpu;
-  in_gpu = op->x_gpu;
   in_componentwise_gpu = op->x_componentwise_gpu;
-  out_gpu = op->w_gpu;
   out_componentwise_gpu = op->w_componentwise_gpu;
+  in_gpu = out_componentwise_gpu;
+  out_gpu = in_componentwise_gpu;
 
   // copy from CPU to GPU the input vector
   cuda_vector_PRECISION_copy(in_gpu, in, 0, l->num_inner_lattice_sites*l->num_lattice_site_var, l, _H2D,
@@ -4218,9 +4220,7 @@ extern "C" void cuda_oddeven_setup_PRECISION_init( operator_double_struct *in, l
   op->prnY_gpu = NULL;
   op->prnZ_gpu = NULL;
 
-  op->x_gpu = NULL;
   op->x_componentwise_gpu = NULL;
-  op->w_gpu = NULL;
   op->w_componentwise_gpu = NULL;
 
   op->clover_componentwise_gpu = NULL;
@@ -4254,8 +4254,6 @@ extern "C" void cuda_oddeven_setup_PRECISION_alloc( operator_double_struct *in, 
   CUDA_MALLOC(op->prnY_gpu, cu_cmplx_PRECISION, pbs);
   CUDA_MALLOC(op->prnX_gpu, cu_cmplx_PRECISION, pbs);
 
-  CUDA_MALLOC( op->w_gpu, cu_cmplx_PRECISION, l->inner_vector_size );
-  CUDA_MALLOC( op->x_gpu, cu_cmplx_PRECISION, l->inner_vector_size );
   CUDA_MALLOC( op->w_componentwise_gpu, cu_cmplx_PRECISION, l->inner_vector_size );
   CUDA_MALLOC( op->x_componentwise_gpu, cu_cmplx_PRECISION, l->inner_vector_size );
 
@@ -4391,8 +4389,6 @@ extern "C" void cuda_oddeven_setup_PRECISION_free( level_struct *l ) {
     CUDA_FREE( op->cuda_c.boundary_table_gpu[2 * mu + 1], int, length[1] );
   }
 
-  CUDA_FREE( op->w_gpu, cu_cmplx_PRECISION, l->inner_vector_size );
-  CUDA_FREE( op->x_gpu, cu_cmplx_PRECISION, l->inner_vector_size );
   CUDA_FREE( op->w_componentwise_gpu, cu_cmplx_PRECISION, l->inner_vector_size );
   CUDA_FREE( op->x_componentwise_gpu, cu_cmplx_PRECISION, l->inner_vector_size );
 

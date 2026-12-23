@@ -24,6 +24,143 @@
 #include "proxies/linsolve_proxy_PRECISION.h"
 #include "proxies/operator_proxy_PRECISION.h"
 
+#ifdef HALF_TEST_VECTORS
+#if !defined(__FLT16_MAX__)
+#error "-DHALF_TEST_VECTORS needs a compiler with the _Float16 type"
+#endif
+// -----------------------------------------------------------------------------------------------------------
+// Test vectors in half precision outside the setup (-DHALF_TEST_VECTORS). After the setup the test vectors
+// are needed only by a later setup (iterative setup, re-setup), not by the solver, which uses the
+// interpolation operator is_PRECISION.op. Between setups they are therefore stored in half precision:
+// v = scale * h, h in [-1,1] (_Float16), one scale per chunk of TV_HALF_CHUNK complex entries, so that
+// the relative error is ~5e-4 with respect to the largest entry of the chunk. The same holds for the
+// interpolation vectors when they are allocated (layout without INTERPOLATION_SETUP_LAYOUT_OPTIMIZED).
+// The setup functions convert them back to single/double precision before using them.
+// -----------------------------------------------------------------------------------------------------------
+#define TV_HALF_CHUNK 2048                        // complex entries per scale
+#define TV_HALF_BLOCK 256                         // real entries converted at a time (local buffer)
+#define TV_HALF_FIRST ( (size_t)1 << 16 )         // real entries of the first, sequential round
+
+static size_t tv_half_scales( size_t entries ) { return ( entries + TV_HALF_CHUNK - 1 ) / TV_HALF_CHUNK; }
+
+// real entries [a, b) of x (PRECISION) -> h (_Float16, same index), one scale per 2*TV_HALF_CHUNK reals.
+// Each block is read completely before it is written, so h may overlap x as long as the bytes written
+// belong to entries already read (see vectors_to_half_PRECISION)
+static void tv_half_convert_PRECISION( const PRECISION *x, _Float16 *h, const float *scale, size_t a, size_t b ) {
+  float buf[TV_HALF_BLOCK];
+  for ( size_t i=a; i<b; i+=TV_HALF_BLOCK ) {
+    const size_t m = ( b-i < TV_HALF_BLOCK ) ? b-i : TV_HALF_BLOCK;
+    for ( size_t k=0; k<m; k++ ) buf[k] = (float)x[i+k];
+    for ( size_t k=0; k<m; k++ ) h[i+k] = (_Float16)( buf[k] / scale[(i+k)/(2*TV_HALF_CHUNK)] );
+  }
+}
+
+// vectors v[0..n-1] (contiguous, length len each, v[0] allocated with MALLOC_HUGEPAGES) -> half precision,
+// in place: the half entries are written into the same buffer, which is then shrunk, so that the memory
+// in use never exceeds the float/double vectors. The half entry i takes the bytes [2i, 2i+2), i.e. part
+// of real entry 2i/sizeof(PRECISION) <= i/2. After a sequential first round on [0, F), the rounds convert
+// [lo, 2 lo) in parallel: they write only entries < lo, all read in the previous rounds, and read only
+// entries >= lo, which no thread of the round writes.
+static void vectors_to_half_PRECISION( complex_PRECISION **v, int n, size_t len, void **half, float **scale,
+                                       struct Thread *threading ) {
+  const size_t E = 2*(size_t)n*len, ns = tv_half_scales( (size_t)n*len );
+  START_LOCKED_MASTER(threading)
+  MALLOC( *scale, float, ns );
+  END_LOCKED_MASTER(threading)
+  const PRECISION *x = (const PRECISION*) v[0];
+  _Float16 *h = (_Float16*) v[0];
+  // scales: largest |entry| of every chunk
+  if ( threading->thread == 0 ) {
+    const size_t c0 = ns*threading->core/threading->n_core, c1 = ns*(threading->core+1)/threading->n_core;
+    for ( size_t c=c0; c<c1; c++ ) {
+      const size_t j0 = c*2*TV_HALF_CHUNK, j1 = ( j0+2*TV_HALF_CHUNK < E ) ? j0+2*TV_HALF_CHUNK : E;
+      float m = 0;
+      for ( size_t j=j0; j<j1; j++ ) { float a = fabsf( (float)x[j] ); if ( a > m ) m = a; }
+      (*scale)[c] = ( m > 0 ) ? m : 1;
+    }
+  }
+  SYNC_CORES(threading)
+  // first round, sequential
+  START_MASTER(threading)
+  tv_half_convert_PRECISION( x, h, *scale, 0, ( E < TV_HALF_FIRST ) ? E : TV_HALF_FIRST );
+  END_MASTER(threading)
+  SYNC_CORES(threading)
+  // doubling rounds, in parallel
+  for ( size_t lo=TV_HALF_FIRST; lo<E; lo*=2 ) {
+    const size_t hi = ( 2*lo < E ) ? 2*lo : E, w = hi-lo;
+    if ( threading->thread == 0 )
+      tv_half_convert_PRECISION( x, h, *scale, lo + w*threading->core/threading->n_core,
+                                 lo + w*(threading->core+1)/threading->n_core );
+    SYNC_CORES(threading)
+  }
+  START_LOCKED_MASTER(threading)
+  void *p = realloc( v[0], E*sizeof(_Float16) );       // shrink to the half entries
+  *half = ( p != NULL ) ? p : (void*) v[0];
+  g.cur_storage -= ( E*( sizeof(PRECISION) - sizeof(_Float16) ) )/(1024.0*1024.0);
+  for ( int k=0; k<n; k++ ) v[k] = NULL;
+  END_LOCKED_MASTER(threading)
+}
+
+// half copy -> vectors v[0..n-1] (allocated again with MALLOC_HUGEPAGES, aligned), the half copy is freed
+static void vectors_to_float_PRECISION( complex_PRECISION **v, int n, size_t len, void **half, float **scale,
+                                        struct Thread *threading ) {
+  const size_t E = 2*(size_t)n*len, ns = tv_half_scales( (size_t)n*len );
+  START_LOCKED_MASTER(threading)
+  v[0] = NULL;
+  MALLOC_HUGEPAGES( v[0], complex_PRECISION, (size_t)n*len, 128 );
+  for ( int k=1; k<n; k++ ) v[k] = v[0] + k*len;
+  END_LOCKED_MASTER(threading)
+  if ( threading->thread == 0 ) {
+    PRECISION *x = (PRECISION*) v[0];
+    const _Float16 *h = (const _Float16*)(*half);
+    const size_t j0 = E*threading->core/threading->n_core, j1 = E*(threading->core+1)/threading->n_core;
+    for ( size_t j=j0; j<j1; j++ ) x[j] = (PRECISION)( (*scale)[j/(2*TV_HALF_CHUNK)]*(float)h[j] );
+  }
+  START_LOCKED_MASTER(threading)
+  FREE( *half, unsigned int, (size_t)n*len );
+  FREE( *scale, float, ns );
+  END_LOCKED_MASTER(threading)
+}
+
+// after a setup: test vectors (and interpolation vectors, if allocated) of level l to half precision
+void test_vectors_PRECISION_to_half( level_struct *l, struct Thread *threading ) {
+  interpolation_PRECISION_struct *is = &(l->is_PRECISION);
+  if ( is->test_vector != NULL && is->test_vector[0] != NULL )
+    vectors_to_half_PRECISION( is->test_vector, l->num_eig_vect, (size_t)l->inner_vector_size,
+                               &(is->tv_half), &(is->tv_half_scale), threading );
+  if ( is->interpolation != NULL && is->interpolation[0] != NULL )
+    vectors_to_half_PRECISION( is->interpolation, l->num_eig_vect, (size_t)l->vector_size,
+                               &(is->ip_half), &(is->ip_half_scale), threading );
+}
+
+// before a setup: back to single/double precision (nothing to do if they are not in half precision)
+void test_vectors_PRECISION_to_float( level_struct *l, struct Thread *threading ) {
+  interpolation_PRECISION_struct *is = &(l->is_PRECISION);
+  if ( is->tv_half != NULL )
+    vectors_to_float_PRECISION( is->test_vector, l->num_eig_vect, (size_t)l->inner_vector_size,
+                                &(is->tv_half), &(is->tv_half_scale), threading );
+  if ( is->ip_half != NULL )
+    vectors_to_float_PRECISION( is->interpolation, l->num_eig_vect, (size_t)l->vector_size,
+                                &(is->ip_half), &(is->ip_half_scale), threading );
+}
+
+// with the interpolation freed: frees the half copies (one thread)
+void test_vectors_PRECISION_half_free( level_struct *l ) {
+  interpolation_PRECISION_struct *is = &(l->is_PRECISION);
+  const int n = l->num_eig_vect;
+  if ( is->tv_half != NULL ) {
+    const size_t len = l->inner_vector_size;
+    FREE( is->tv_half, unsigned int, (size_t)n*len );
+    FREE( is->tv_half_scale, float, tv_half_scales( (size_t)n*len ) );
+  }
+  if ( is->ip_half != NULL ) {
+    const size_t len = l->vector_size;
+    FREE( is->ip_half, unsigned int, (size_t)n*len );
+    FREE( is->ip_half_scale, float, tv_half_scales( (size_t)n*len ) );
+  }
+}
+#endif
+
 void inv_iter_2lvl_extension_setup_PRECISION( int setup_iter, level_struct *l, struct Thread *threading );
 void inv_iter_inv_fcycle_PRECISION( int setup_iter, level_struct *l, struct Thread *threading );
 void testvector_analysis_PRECISION( vector_PRECISION *test_vectors, level_struct *l, struct Thread *threading );
@@ -284,7 +421,11 @@ void interpolation_PRECISION_define( vector_double *V, level_struct *l, struct T
 
 
 void re_setup_PRECISION( level_struct *l, struct Thread *threading ) {
-  
+#ifdef HALF_TEST_VECTORS
+  if ( l->level > 0 )
+    test_vectors_PRECISION_to_float( l, threading );
+#endif
+
   if ( l->level > 0 ) {
     if ( !l->idle ) {
 #ifdef INTERPOLATION_SETUP_LAYOUT_OPTIMIZED_PRECISION

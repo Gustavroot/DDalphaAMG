@@ -144,6 +144,9 @@ void cpu_fgmres_PRECISION_struct_init( gmres_PRECISION_struct *p ) {
   p->Z = NULL;
   p->V = NULL;
   p->H = NULL;
+  p->basis = NULL;
+  p->basis_vl = 0;
+  p->basis_k = 0;
   p->x = NULL;
   p->b = NULL;
   p->r = NULL;
@@ -230,6 +233,26 @@ void cpu_fgmres_PRECISION_struct_init( gmres_PRECISION_struct *p ) {
 }
 
 
+// Allocates w, V, Z and r of an FGMRES struct whose Krylov basis was deferred by
+// cpu_fgmres_PRECISION_struct_alloc (one contiguous block, in this order).
+static void fgmres_PRECISION_basis_alloc( gmres_PRECISION_struct *p ) {
+
+  int i, m = p->restart_length, k = p->basis_k;
+  long int vl = p->basis_vl, total = 0;
+
+  MALLOC( p->basis, complex_PRECISION, (m+3+k)*vl );
+  p->w = p->basis + total; total += vl;
+  for ( i=0; i<m+1; i++ ) {
+    p->V[i] = p->basis + total; total += vl;
+  }
+  for ( i=0; i<k; i++ ) {
+    p->Z[i] = p->basis + total; total += vl;
+  }
+  p->r = p->basis + total; total += vl;
+  ASSERT( total == (m+3+k)*vl );
+}
+
+
 void cpu_fgmres_PRECISION_struct_alloc( int m, int n, int vl, PRECISION tol, const int type, const int prec_kind,
                                     void (*precond)(), void (*eval_op)(), gmres_PRECISION_struct *p, level_struct *l ) {
 
@@ -299,6 +322,18 @@ void cpu_fgmres_PRECISION_struct_alloc( int m, int n, int vl, PRECISION tol, con
   }
   
   total += 4*(m+1); // y, gamma, c, s
+
+  // The outer FGMRES of the solve runs on the GPU when cuda_outer_fgmres_applicable holds, with its own
+  // Krylov basis, and only reads p->b and writes p->x on the host. w, V, Z and r are then never used:
+  // they are allocated by fgmres_PRECISION on its first call instead (CPU fallback, test vector analysis).
+  int defer_basis = 0;
+#ifdef CUDA_OPT
+  defer_basis = ( type == _GLOBAL_FGMRES && l->depth == 0 && g.method > 0 );
+#endif
+  p->basis = NULL;
+  p->basis_vl = vl;
+  p->basis_k = k;
+  if ( defer_basis ) total -= (m+3+k)*(long int)vl;
   
   p->H[0] = NULL; // allocate connected memory
   MALLOC( p->H[0], complex_PRECISION, total );
@@ -320,6 +355,16 @@ void cpu_fgmres_PRECISION_struct_alloc( int m, int n, int vl, PRECISION tol, con
   p->c = p->H[0] + total; total += m+1;
   // s
   p->s = p->H[0] + total; total += m+1;
+  if ( defer_basis ) {
+    p->w = NULL;
+    p->r = NULL;
+    for ( i=0; i<m+1; i++ ) p->V[i] = NULL;
+    for ( i=0; i<k; i++ ) p->Z[i] = NULL;
+    // x
+    p->x = p->H[0] + total; total += vl;
+    // b
+    p->b = p->H[0] + total; total += vl;
+  } else {
   // w
   p->w = p->H[0] + total; total += vl;
   // V
@@ -337,6 +382,7 @@ void cpu_fgmres_PRECISION_struct_alloc( int m, int n, int vl, PRECISION tol, con
   p->r = p->H[0] + total; total += vl;
   // b
   p->b = p->H[0] + total; total += vl;
+  }
   
   ASSERT( p->total_storage == total );
   }
@@ -599,6 +645,9 @@ void cpu_fgmres_PRECISION_struct_free( gmres_PRECISION_struct *p, level_struct *
   }
 
   if(p->restart_length > 0) {
+  if ( p->basis != NULL ) {
+    FREE( p->basis, complex_PRECISION, (p->restart_length+3+p->basis_k)*p->basis_vl );
+  }
   FREE( p->H[0], complex_PRECISION, p->total_storage );
   FREE( p->H, complex_PRECISION*, p->restart_length );
   FREE( p->V, complex_PRECISION*, p->restart_length+1 );
@@ -749,6 +798,7 @@ int fgmres_PRECISION( gmres_PRECISION_struct *p, level_struct *l, struct Thread 
   double norm_r0=1, gamma_jp1=1, t0=0, t1=0;
   START_LOCKED_MASTER(threading)
 
+  if ( p->restart_length > 0 && p->V[0] == NULL ) fgmres_PRECISION_basis_alloc( p );
   if ( l->depth==0 && ( p->timing || p->print ) ) prof_init( l );
 
   if ( l->level==0 && g.num_levels > 1 && g.interpolation ) p->tol = g.coarse_tol;

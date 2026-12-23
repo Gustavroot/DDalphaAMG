@@ -22,13 +22,13 @@ extern "C" void cuda_define_nt_bt_tt_PRECISION(operator_PRECISION_struct *op, in
 
     cuda_safe_call(cudaMemcpy(opx->neighbor_table_gpu, opx->neighbor_table,
                               4*N[T]*N[Z]*N[Y]*N[X] * sizeof(int), cudaMemcpyHostToDevice));
-  } else {
+  } else if ( op->neighbor_table_gpu != NULL ) {  // only operators with a GPU copy (g.op_double)
     cuda_safe_call(cudaMemcpy(op->neighbor_table_gpu, op->neighbor_table,
                               4 * l->num_inner_lattice_sites * sizeof(int), cudaMemcpyHostToDevice));
   }
 
   // this case does not happen when odd-even
-  if ( bt!=NULL ) {
+  if ( bt!=NULL && op->cuda_c.boundary_table_gpu[0] != NULL ) {
     for (size_t i = 0; i < 8; i++) {
       ASSERT(op->c.num_boundary_sites[i] == op->cuda_c.num_boundary_sites[i]);
       cuda_safe_call(cudaMemcpy(op->cuda_c.boundary_table_gpu[i], bt[i],

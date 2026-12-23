@@ -2,7 +2,9 @@
 //
 // Same algorithm as fgmres_double for the outer solver (right preconditioning with the float
 // V-cycle, classical Gram-Schmidt, restarts, stop on the estimated relative residual), with the
-// fine vectors kept on the GPU: V, Z, x, b, w in double, lexicographic ordering of g.op_double.
+// fine vectors kept on the GPU: V, x, b, w in double, lexicographic ordering of g.op_double.
+// Z is kept in float: Z_j is the output of the float V-cycle converted to double, so its float copy
+// holds exactly the same values with half of the memory.
 // The V-cycle takes its right-hand side from the GPU (eta_gpu of the depth-0 interpolation struct,
 // written here, see eta_preloaded_host in cuda_restrict_PRECISION_vectorwrapper) and the depth-0
 // smoother leaves its result there (phi_gpu, see keep_phi_on_gpu in
@@ -45,7 +47,8 @@ typedef std::complex<double> cd_outer;
 
 // GPU vectors of the outer solver, allocated at the first solve (and again if the sizes change)
 static struct {
-  cuda_vector_double *V, *Z;   // m+1 and m columns
+  cuda_vector_double *V;       // m+1 columns
+  cuda_vector_float *Z;        // m columns, float (see the top of the file)
   cuda_vector_double x, b, w;
   int *tt;                     // lexicographic site -> Schwarz site (l->s_float.op.translation_table)
   int vl, m;
@@ -63,14 +66,34 @@ __global__ void outer_trans_float_kernel( cu_cmplx_float *out, const cu_cmplx_do
   out[(size_t)tt[site]*nsv + c] = make_cuFloatComplex( (float)v.x, (float)v.y );
 }
 
-// float, Schwarz ordering -> double, lexicographic ordering (trans_back_float on the GPU)
-__global__ void outer_trans_back_float_kernel( cu_cmplx_double *out, const cu_cmplx_float *in, const int *tt,
-                                               size_t n_sites, int nsv ) {
+// float, Schwarz ordering -> lexicographic ordering (trans_back_float on the GPU), written both in
+// float (Z_j, kept for the update of x) and in double (input of D Z_j)
+__global__ void outer_trans_back_float_kernel( cu_cmplx_float *out_f, cu_cmplx_double *out_d, const cu_cmplx_float *in,
+                                               const int *tt, size_t n_sites, int nsv ) {
   size_t i = (size_t)blockIdx.x*blockDim.x + threadIdx.x;
   if ( i >= n_sites*nsv ) return;
   size_t site = i / nsv, c = i % nsv;
   cu_cmplx_float v = in[(size_t)tt[site]*nsv + c];
-  out[i] = make_cuDoubleComplex( (double)v.x, (double)v.y );
+  out_f[i] = v;
+  out_d[i] = make_cuDoubleComplex( (double)v.x, (double)v.y );
+}
+
+// x = x + sum_i alpha[i] Z[i], i < n <= CUDA_MULTI_SAXPY_MAX, with Z in float and the arithmetic in
+// double (same operations as cuda_vector_double_multi_saxpy)
+typedef struct {
+  const cu_cmplx_float *z[CUDA_MULTI_SAXPY_MAX];
+  cu_cmplx_double alpha[CUDA_MULTI_SAXPY_MAX];
+} outer_zsaxpy_args;
+
+__global__ void outer_multi_saxpy_float_kernel( cu_cmplx_double *x, outer_zsaxpy_args args, int n, size_t length ) {
+  for ( size_t k = threadIdx.x + (size_t)blockDim.x*blockIdx.x; k < length; k += (size_t)blockDim.x*gridDim.x ) {
+    cu_cmplx_double acc = x[k];
+    for ( int i=0; i<n; i++ ) {
+      cu_cmplx_float zf = args.z[i][k];
+      acc = cu_cadd_double( acc, cu_cmul_double( args.alpha[i], make_cuDoubleComplex( (double)zf.x, (double)zf.y ) ) );
+    }
+    x[k] = acc;
+  }
 }
 
 
@@ -102,13 +125,13 @@ static void outer_buffers( gmres_double_struct *p, level_struct *l ) {
       cuda_safe_call( cudaFree( og.x ) ); cuda_safe_call( cudaFree( og.b ) ); cuda_safe_call( cudaFree( og.w ) );
     }
     og.V = (cuda_vector_double*) malloc( (m+1)*sizeof(cuda_vector_double) );
-    og.Z = (cuda_vector_double*) malloc( m*sizeof(cuda_vector_double) );
+    og.Z = (cuda_vector_float*) malloc( m*sizeof(cuda_vector_float) );
     if ( og.V == NULL || og.Z == NULL ) {
       fprintf( stderr, "cuda_outer_fgmres_double: host allocation failed\n" );
       MPI_Abort( MPI_COMM_WORLD, 1 );
     }
     for ( int i=0; i<=m; i++ ) cuda_safe_call( cudaMalloc( (void**)&(og.V[i]), (size_t)vl*sizeof(cu_cmplx_double) ) );
-    for ( int i=0; i<m; i++ )  cuda_safe_call( cudaMalloc( (void**)&(og.Z[i]), (size_t)vl*sizeof(cu_cmplx_double) ) );
+    for ( int i=0; i<m; i++ )  cuda_safe_call( cudaMalloc( (void**)&(og.Z[i]), (size_t)vl*sizeof(cu_cmplx_float) ) );
     cuda_safe_call( cudaMalloc( (void**)&og.x, (size_t)vl*sizeof(cu_cmplx_double) ) );
     cuda_safe_call( cudaMalloc( (void**)&og.b, (size_t)vl*sizeof(cu_cmplx_double) ) );
     cuda_safe_call( cudaMalloc( (void**)&og.w, (size_t)vl*sizeof(cu_cmplx_double) ) );
@@ -131,6 +154,23 @@ static void outer_apply_D( cuda_vector_double out, cuda_vector_double in, operat
   cuda_safe_call( cudaDeviceSynchronize() );
   cuda_d_plus_clover_double( op->w_componentwise_gpu, op->x_componentwise_gpu, op, l, threading );
   reorderArrayByChunks<<< grid, diracDefaultBlockSize >>>( out, op->w_componentwise_gpu, nsv, n );
+  cuda_safe_call( cudaDeviceSynchronize() );
+}
+
+// x += sum_i alpha[i] Z[i], i < n, Z in float, in groups of CUDA_MULTI_SAXPY_MAX vectors
+static void outer_multi_saxpy_float( cuda_vector_double x, cuda_vector_float *Z, const cd_outer *alpha, int n ) {
+  const int threads = 256;
+  const int blocks = (int)( ( (size_t)og.vl + threads - 1 ) / threads < 1024 ? ( (size_t)og.vl + threads - 1 ) / threads : 1024 );
+  for ( int i0=0; i0<n; i0+=CUDA_MULTI_SAXPY_MAX ) {
+    int k = ( n-i0 < CUDA_MULTI_SAXPY_MAX ) ? n-i0 : CUDA_MULTI_SAXPY_MAX;
+    outer_zsaxpy_args args;
+    for ( int i=0; i<k; i++ ) {
+      args.z[i] = Z[i0+i];
+      args.alpha[i] = make_cuDoubleComplex( alpha[i0+i].real(), alpha[i0+i].imag() );
+    }
+    outer_multi_saxpy_float_kernel<<< blocks, threads >>>( x, args, k, (size_t)og.vl );
+  }
+  cuda_safe_call( cudaGetLastError() );
   cuda_safe_call( cudaDeviceSynchronize() );
 }
 
@@ -236,11 +276,13 @@ extern "C" int cuda_outer_fgmres_double( gmres_double_struct *p, level_struct *l
       }
       is->keep_phi_on_gpu = 0; is->phi_result_host = NULL; is->defer_phi_copy = 0;
       is->eta_preloaded_host = NULL; is->eta_host_stale = NULL;
-      outer_trans_back_float_kernel<<< minGridSizeForN( og.vl, 256 ), 256 >>>( og.Z[j], is->phi_gpu, og.tt, n_sites, nsv );
+      // Z_j in float, and its double copy in og.w (free until the next restart) as the input of D
+      outer_trans_back_float_kernel<<< minGridSizeForN( og.vl, 256 ), 256 >>>( og.Z[j], og.w, is->phi_gpu, og.tt,
+                                                                               n_sites, nsv );
       cuda_safe_call( cudaDeviceSynchronize() );
 
       cuda_vector_double w = og.V[j+1];
-      outer_apply_D( w, og.Z[j], p->op, l, threading );                                       // w = D Z_j
+      outer_apply_D( w, og.w, p->op, l, threading );                                          // w = D Z_j
 
       // h_i = <v_i, w>, i = 0..j (reduced over the processes); w = w - sum_i h_i v_i
       cuda_global_inner_product_double( og.V, w, hd.data(), j+1, 0, og.vl, p, l, threading );
@@ -296,7 +338,7 @@ extern "C" int cuda_outer_fgmres_double( gmres_double_struct *p, level_struct *l
     }
     if ( res == _NO_RES && ol == 0 )
       cuda_vector_double_define( og.x, make_cuDoubleComplex( 0, 0 ), 0, og.vl, l, _CUDA_SYNC, 0, streams );
-    outer_multi_saxpy( og.x, og.Z, y.data(), j+1, l, streams );
+    outer_multi_saxpy_float( og.x, og.Z, y.data(), j+1 );
     END_LOCKED_MASTER(threading)
     SYNC_MASTER_TO_ALL(threading)
   }
