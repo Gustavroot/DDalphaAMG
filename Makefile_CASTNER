@@ -49,6 +49,8 @@ endif
 #COMMON_COMPILE_FLAGS += -DGCR_SMOOTHER
 # Richardson as a smoother
 #COMMON_COMPILE_FLAGS += -DRICHARDSON_SMOOTHER
+# with CUDA: only the finest level on the GPU, the coarse levels (method 4) stay on the CPU
+#COMMON_COMPILE_FLAGS += -DCUDA_FINEST_ONLY
 
 # include twisted mass term at the coarsest level
 COMMON_COMPILE_FLAGS += -DTM_COARSEST
@@ -137,7 +139,12 @@ endif
 OPT_VERSION_FLAGS_CUDA = -O3 -Xcompiler "-ffast-math"
 DEBUG_VERSION_FLAGS_CUDA = 
 
-NVCC_LINK_FLAGS = $(NVCC_ARCHITECTURE_FLAGS) -lmpi -lgomp -lm -L$(CRAY_MPICH_ROOTDIR)/gtl/lib -lmpi_gtl_cuda -cudadevrt none
+NVCC_LINK_FLAGS = $(NVCC_ARCHITECTURE_FLAGS) -lmpi -lgomp -lm -ldl -L$(CRAY_MPICH_ROOTDIR)/gtl/lib -lmpi_gtl_cuda -cudadevrt none
+# cuBLAS: GMRES of the coarse-level (depth-1) smoother on the GPU
+CUBLAS_INC_DIR ?= /opt/nvidia/hpc_sdk/Linux_aarch64/25.9/math_libs/13.0/targets/sbsa-linux/include
+CUBLAS_LIB_DIR ?= /opt/nvidia/hpc_sdk/Linux_aarch64/25.9/math_libs/13.0/targets/sbsa-linux/lib
+COMPILE_FLAGS_CUDA += -I$(CUBLAS_INC_DIR)
+NVCC_LINK_FLAGS += -L$(CUBLAS_LIB_DIR) -lcublas -Xlinker -rpath -Xlinker $(CUBLAS_LIB_DIR)
 ifdef MPI_LIB
 	NVCC_LINK_FLAGS += -L$(MPI_LIB)
 endif

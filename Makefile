@@ -49,6 +49,8 @@ endif
 #COMMON_COMPILE_FLAGS += -DGCR_SMOOTHER
 # Richardson as a smoother
 #COMMON_COMPILE_FLAGS += -DRICHARDSON_SMOOTHER
+# with CUDA: only the finest level on the GPU, the coarse levels (method 4) stay on the CPU
+#COMMON_COMPILE_FLAGS += -DCUDA_FINEST_ONLY
 
 # include twisted mass term at the coarsest level
 COMMON_COMPILE_FLAGS += -DTM_COARSEST
@@ -137,7 +139,8 @@ endif
 OPT_VERSION_FLAGS_CUDA = -O3 -Xcompiler "-ffast-math"
 DEBUG_VERSION_FLAGS_CUDA = 
 
-NVCC_LINK_FLAGS = $(NVCC_ARCHITECTURE_FLAGS) -lmpi -lgomp -lm
+# cuBLAS: GMRES of the odd-even smoother of the coarse levels on the GPU (gpu/cuda_coarse_oddeven_generic.cu)
+NVCC_LINK_FLAGS = $(NVCC_ARCHITECTURE_FLAGS) -lmpi -lgomp -lm -lcublas
 ifdef MPI_LIB
 	NVCC_LINK_FLAGS += -L$(MPI_LIB)
 endif
