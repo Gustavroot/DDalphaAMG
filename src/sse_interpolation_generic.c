@@ -66,11 +66,18 @@ void interpolation_PRECISION_dummy_free( level_struct *l ) {
 void cpu_interpolation_PRECISION_free( level_struct *l ) {
   
   int n = l->num_eig_vect;
+#ifdef HALF_TEST_VECTORS
+  test_vectors_PRECISION_half_free( l );
+  if ( l->is_PRECISION.test_vector[0] != NULL )
+#endif
   
   FREE_HUGEPAGES( l->is_PRECISION.test_vector[0], complex_PRECISION, n*l->inner_vector_size );
   FREE( l->is_PRECISION.eigenvalues, complex_PRECISION, n );
   FREE( l->is_PRECISION.test_vector, complex_PRECISION*, n );
 #ifndef INTERPOLATION_SETUP_LAYOUT_OPTIMIZED_PRECISION  
+#ifdef HALF_TEST_VECTORS
+  if ( l->is_PRECISION.interpolation[0] != NULL )
+#endif
   FREE_HUGEPAGES( l->is_PRECISION.interpolation[0], complex_PRECISION, n*l->vector_size );
   FREE( l->is_PRECISION.interpolation, complex_PRECISION*, n );
 #endif

@@ -113,7 +113,8 @@ void cpu_operator_PRECISION_alloc( operator_PRECISION_struct *op, const int type
   MALLOC( op->backward_neighbor_table, int, (l->depth==0?4:5)*l->num_inner_lattice_sites );
   MALLOC( op->translation_table, int, l->num_inner_lattice_sites );
 #ifdef SSE
-  if ( l->depth == 0 ) {
+  // only the block odd-even solves of the Schwarz operator read it (schwarz_PRECISION_oddeven_setup)
+  if ( type == _SCHWARZ && l->depth == 0 ) {
     MALLOC( op->oe_clover_vectorized, PRECISION, 144*l->num_inner_lattice_sites );    
   }
 #endif
@@ -173,7 +174,7 @@ void cpu_operator_PRECISION_free( operator_PRECISION_struct *op, const int type,
   FREE( op->backward_neighbor_table, int, (l->depth==0?4:5)*l->num_inner_lattice_sites );
   FREE( op->translation_table, int, l->num_inner_lattice_sites );
 #ifdef SSE
-  if ( l->depth == 0 ) {
+  if ( type == _SCHWARZ && l->depth == 0 ) {
     FREE( op->oe_clover_vectorized, PRECISION, 144*l->num_inner_lattice_sites );    
   }
 #endif

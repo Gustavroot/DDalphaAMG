@@ -47,15 +47,11 @@ typedef struct
 
     // Local vectors to apply the operator w = w + Dx on the GPU.
     cuda_vector_PRECISION
-        /** x in D x = w for the iterative solution. */
-        x_gpu,
         /** x in D x = w for the iterative solution.
          * 
          *  Vector is used for a copy of x in componentwise ordering.
          */
         x_componentwise_gpu,
-        /** w in D x = w for the iterative solution. */
-        w_gpu,
         /** w in D x = w for the iterative solution.
          * 
          *  Vector is used for a copy of w in componentwise ordering.
@@ -270,6 +266,10 @@ typedef struct
     PRECISION tol;
     int num_restart, restart_length, timing, print, kind,
         initial_guess_zero, layout, v_start, v_end, total_storage;
+    // w, V, Z and r of the outer FGMRES when allocated on first CPU use (see fgmres_PRECISION_basis_alloc)
+    vector_PRECISION basis;
+    long int basis_vl;
+    int basis_k;
     void (*preconditioner)();
     void (*eval_operator)(vector_PRECISION eta, vector_PRECISION phi, operator_PRECISION_struct *op,
                           struct level_struct *l, struct Thread *threading);
@@ -374,6 +374,13 @@ typedef struct
     // its result only in phi_gpu; phi_host_stale is then the host vector that is not up to date
     int defer_phi_copy;
     vector_PRECISION phi_host_stale;
+#endif
+#ifdef HALF_TEST_VECTORS
+    // -DHALF_TEST_VECTORS: between setups the test vectors (and the interpolation vectors, when they are
+    // allocated) are kept only in half precision (_Float16, value = scale * stored value, one scale per
+    // chunk of TV_HALF_CHUNK complex entries); test_vector[0] (interpolation[0]) is NULL meanwhile
+    void *tv_half, *ip_half;
+    float *tv_half_scale, *ip_half_scale;
 #endif
 } interpolation_PRECISION_struct;
 

@@ -15,9 +15,7 @@ void cuda_operator_PRECISION_init(operator_PRECISION_struct *op) {
     op->Ds_componentwise_gpu[mu] = NULL;
   }
   cuda_half_ops_PRECISION_init(op);
-  op->x_gpu = NULL;
   op->x_componentwise_gpu = NULL;
-  op->w_gpu = NULL;
   op->w_componentwise_gpu = NULL;
   op->pbuf_gpu = NULL;
   op->prpT_gpu = NULL;
@@ -58,26 +56,31 @@ void cuda_operator_PRECISION_init(operator_PRECISION_struct *op) {
   op->cuda_c.comm = 1;
 }
 
+// Only the fine-level operator g.op_double has a GPU copy: cuda_dirac_setup fills that one only, and it is
+// the one applied on the GPU (outer FGMRES, d_plus_clover_double). The other fine-level operators (e.g.
+// the single-precision operator of the Schwarz struct) were allocated on the GPU but never filled nor
+// used: 2.1 GB per GPU on 64x32^3 with 2 GPUs.
+static int cuda_operator_PRECISION_on_gpu(operator_PRECISION_struct *op, level_struct *l) {
+  return l->depth == 0 && (void*)op == (void*)&(g.op_double);
+}
+
 void cuda_operator_PRECISION_alloc(operator_PRECISION_struct *op, const int type, level_struct *l) {
-  if (l->depth != 0) {
+  if ( !cuda_operator_PRECISION_on_gpu(op, l) ) {
     return;
   }
   unsigned int css = clover_site_size(l->num_lattice_site_var, l->depth);
   size_t pbs = projection_buffer_size(l->num_lattice_site_var, l->num_lattice_sites);
-  CUDA_MALLOC(op->clover_gpu, cu_cmplx_PRECISION, css * l->num_inner_lattice_sites);
+  // clover term and links only in the componentwise layout used by the kernels; the lexicographic
+  // layout of the host is staged in a temporary buffer in cuda_dirac_setup
   CUDA_MALLOC(op->clover_componentwise_gpu, cu_cmplx_PRECISION, css * l->num_inner_lattice_sites);
-  CUDA_MALLOC(op->x_gpu, cu_cmplx_PRECISION, l->inner_vector_size);
   CUDA_MALLOC(op->x_componentwise_gpu, cu_cmplx_PRECISION, l->inner_vector_size);
-  CUDA_MALLOC(op->w_gpu, cu_cmplx_PRECISION, l->inner_vector_size);
   CUDA_MALLOC(op->w_componentwise_gpu, cu_cmplx_PRECISION, l->inner_vector_size);
 
-  CUDA_MALLOC(op->D_gpu, cu_cmplx_PRECISION, 4 * 9 * l->num_inner_lattice_sites);
   for ( int mu=0; mu<4; mu++ ) {
     CUDA_MALLOC(op->Ds_componentwise_gpu[mu], cu_cmplx_PRECISION, 9 * l->num_inner_lattice_sites);
   };
   CUDA_MALLOC(op->neighbor_table_gpu, int, 4 * l->num_inner_lattice_sites);
 
-  CUDA_MALLOC(op->pbuf_gpu, cu_cmplx_PRECISION, pbs);
   CUDA_MALLOC(op->prpT_gpu, cu_cmplx_PRECISION, pbs);
   CUDA_MALLOC(op->prpZ_gpu, cu_cmplx_PRECISION, pbs);
   CUDA_MALLOC(op->prpY_gpu, cu_cmplx_PRECISION, pbs);
@@ -110,23 +113,18 @@ void cuda_operator_PRECISION_alloc(operator_PRECISION_struct *op, const int type
 }
 
 void cuda_operator_PRECISION_free(operator_PRECISION_struct *op, const int type, level_struct *l) {
-  if (l->depth != 0) {
+  if ( !cuda_operator_PRECISION_on_gpu(op, l) ) {
     return;
   }
   unsigned int css = clover_site_size(l->num_lattice_site_var, l->depth);
   size_t pbs = projection_buffer_size(l->num_lattice_site_var, l->num_lattice_sites);
-  CUDA_FREE(op->clover_gpu, cu_cmplx_PRECISION, css * l->num_inner_lattice_sites);
   CUDA_FREE(op->clover_componentwise_gpu, cu_cmplx_PRECISION, css * l->num_inner_lattice_sites);
-  CUDA_FREE(op->D_gpu, cu_cmplx_PRECISION, 4 * 9 * l->num_inner_lattice_sites);
   for ( int mu=0; mu<4; mu++ ) {
     CUDA_FREE(op->Ds_componentwise_gpu[mu], cu_cmplx_PRECISION, 9 * l->num_inner_lattice_sites);
   };
   cuda_half_ops_PRECISION_free(op, l);
-  CUDA_FREE(op->x_gpu, cu_cmplx_PRECISION, l->inner_vector_size);
   CUDA_FREE(op->x_componentwise_gpu, cu_cmplx_PRECISION, l->inner_vector_size);
-  CUDA_FREE(op->w_gpu, cu_cmplx_PRECISION, l->inner_vector_size);
   CUDA_FREE(op->w_componentwise_gpu, cu_cmplx_PRECISION, l->inner_vector_size);
-  CUDA_FREE(op->pbuf_gpu, cu_cmplx_PRECISION, pbs);
 
   CUDA_FREE(op->neighbor_table_gpu, int, 4 * l->num_inner_lattice_sites);
   CUDA_FREE(op->prpT_gpu, cu_cmplx_PRECISION, pbs);

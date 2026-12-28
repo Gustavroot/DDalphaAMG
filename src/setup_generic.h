@@ -30,6 +30,11 @@
   void iterative_PRECISION_setup( int setup_iter, level_struct *l, struct Thread *threading );
   void re_setup_PRECISION( level_struct *l, struct Thread *threading );
   void inv_iter_inv_fcycle_PRECISION( int setup_iter, level_struct *l, struct Thread *threading );
-  
+#ifdef HALF_TEST_VECTORS
+  void test_vectors_PRECISION_to_half( level_struct *l, struct Thread *threading );
+  void test_vectors_PRECISION_to_float( level_struct *l, struct Thread *threading );
+  void test_vectors_PRECISION_half_free( level_struct *l );
+#endif
+
 #endif
 

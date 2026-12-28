@@ -29,7 +29,11 @@ void interpolation_PRECISION_struct_init( interpolation_PRECISION_struct *is ) {
   is->op = NULL;
   is->test_vector = NULL;
   is->interpolation = NULL;
-  is->eigenvalues = NULL;
+#ifdef HALF_TEST_VECTORS
+  is->tv_half = NULL; is->ip_half = NULL;
+  is->tv_half_scale = NULL; is->ip_half_scale = NULL;
+#endif
+is->eigenvalues = NULL;
   is->tmp = NULL;
   is->bootstrap_vector = NULL;
   is->bootstrap_eigenvalues = NULL;
