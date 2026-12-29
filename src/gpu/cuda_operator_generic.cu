@@ -32,6 +32,13 @@ void cuda_operator_PRECISION_init(operator_PRECISION_struct *op) {
   op->D_vectorized_gpu = NULL;
   op->D_transformed_vectorized_gpu = NULL;
   op->clover_vectorized_gpu = NULL;
+  op->coarse_half_D_gpu = NULL;
+  op->coarse_half_Dt_gpu = NULL;
+  op->coarse_half_clover_gpu = NULL;
+  op->coarse_half_D_scale_gpu = NULL;
+  op->coarse_half_Dt_scale_gpu = NULL;
+  op->coarse_half_clover_scale_gpu = NULL;
+  op->coarse_half_valid = 0;
   op->neighbor_fw_gpu = NULL;
   op->neighbor_bw_gpu = NULL;
   op->coarse_in_gpu = NULL;
@@ -42,6 +49,8 @@ void cuda_operator_PRECISION_init(operator_PRECISION_struct *op) {
   op->gmres_r_gpu = NULL;
   op->gmres_h_gpu = NULL;
   op->gmres_V_cols = 0;
+  op->gmres_Vh_gpu = NULL;
+  op->gmres_part_gpu = NULL;
 
   // Communication stuff
   for ( int i=0; i<8; i++ ) {

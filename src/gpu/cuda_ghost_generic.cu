@@ -36,6 +36,27 @@ __global__ void _buffer2boundary(cu_cmplx_PRECISION *phi, cu_cmplx_PRECISION con
   phi[idx_data] = add ? cu_cadd_PRECISION(phi[idx_data], buffer[idx]) : buffer[idx];
 }
 
+// _boundary2buffer for up to four directions in one launch (cuda_ghost_pack_dirs_PRECISION): the entries
+// of direction d are the indices end[d-1]..end[d]-1 (end[-1] = 0), a direction without communication has
+// end[d] = end[d-1]
+struct ghost_pack_dirs_PRECISION {
+  int const *table[4];
+  cu_cmplx_PRECISION *buffer[4];
+  size_t end[4];
+};
+
+__global__ void _boundary2buffer_dirs_PRECISION(cu_cmplx_PRECISION const *phi, ghost_pack_dirs_PRECISION a,
+                                                size_t offset) {
+  const size_t idx = threadIdx.x + blockDim.x * blockIdx.x;
+  if (idx >= a.end[3]) {
+    return;
+  }
+  int d = 0;
+  while (idx >= a.end[d]) d++;
+  const size_t k = idx - (d > 0 ? a.end[d - 1] : 0);
+  a.buffer[d][k] = phi[a.table[d][k / offset] * offset + k % offset];
+}
+
 void cuda_ghost_alloc_PRECISION(int buffer_size, cuda_comm_PRECISION_struct *c, level_struct *l) {
   int mu, nu, factor = 1;
 
@@ -122,9 +143,12 @@ void cuda_ghost_sendrecv_init_PRECISION(const int type, cuda_comm_PRECISION_stru
 // offset: number of cu_cmplx_PRECISION per site in phi (c->offset for the usual buffers; e.g. 4 for
 // the half-precision prn/prp chunks of the fused hopping term). All positions in phi (c->comm_start)
 // are multiples of c->offset sites and are rescaled to the given offset.
-void cuda_ghost_sendrecv_offset_PRECISION(cuda_vector_PRECISION phi, const int mu, const int dir,
+// mode 0: whole exchange; for dir = -1 the exchange can be split in two (several directions packed
+// with one synchronization): mode 1 only launches the packing kernel, mode 2 only posts the MPI calls
+// (the caller has synchronized the device after the packing kernels)
+static void ghost_sendrecv_mode_PRECISION(cuda_vector_PRECISION phi, const int mu, const int dir,
                                           cuda_comm_PRECISION_struct *c, const int amount,
-                                          level_struct *l, const int offset) {
+                                          level_struct *l, const int offset, const int mode) {
   // does not allow sending in both directions at the same time
   if (l->global_splitting[mu] > 1) {
     int *table = NULL, mu_dir = 2 * mu - MIN(dir, 0), length[2] = {0, 0},
@@ -153,8 +177,10 @@ void cuda_ghost_sendrecv_offset_PRECISION(cuda_vector_PRECISION phi, const int m
       table_start = c->num_even_boundary_sites[mu_dir];
     }
 
-    ASSERT(c->in_use[mu_dir] == 0);
-    c->in_use[mu_dir] = 1;
+    if (mode != 1) {
+      ASSERT(c->in_use[mu_dir] == 0);
+      c->in_use[mu_dir] = 1;
+    }
 
     if (MAX(length[0], length[1]) > c->max_length[mu]) {
       printf("CAUTION: my_rank: %d, not enough comm buffer\n", g.my_rank);
@@ -211,12 +237,19 @@ void cuda_ghost_sendrecv_offset_PRECISION(cuda_vector_PRECISION phi, const int m
       table = c->boundary_table_gpu[2 * mu + 1] + table_start;
       constexpr size_t blockSize = 128;
       const size_t gridSize = minGridSizeForN(num_boundary_sites * offset, blockSize);
+      if (mode != 2) {
 #ifdef GPU2GPU_COMMS_VIA_CPUS
-      _boundary2buffer<<<gridSize, blockSize>>>(phi, c->buffer_gpu[mu_dir], table, offset, num_boundary_sites);
+        _boundary2buffer<<<gridSize, blockSize>>>(phi, c->buffer_gpu[mu_dir], table, offset, num_boundary_sites);
 #else
-      _boundary2buffer<<<gridSize, blockSize>>>(phi, buffer, table, offset, num_boundary_sites);
+        _boundary2buffer<<<gridSize, blockSize>>>(phi, buffer, table, offset, num_boundary_sites);
 #endif
-      cuda_safe_call(cudaDeviceSynchronize());
+      }
+      if (mode == 0)
+        cuda_safe_call(cudaDeviceSynchronize());
+      if (mode == 1) {
+        cuda_safe_call(cudaGetLastError());
+        return;
+      }
 
       phi_pt = phi + comm_start;
 
@@ -248,6 +281,67 @@ void cuda_ghost_sendrecv_offset_PRECISION(cuda_vector_PRECISION phi, const int m
     } else
       ASSERT(dir == 1 || dir == -1);
   }
+}
+
+void cuda_ghost_sendrecv_offset_PRECISION(cuda_vector_PRECISION phi, const int mu, const int dir,
+                                          cuda_comm_PRECISION_struct *c, const int amount,
+                                          level_struct *l, const int offset) {
+  ghost_sendrecv_mode_PRECISION(phi, mu, dir, c, amount, l, offset, 0);
+}
+
+// dir = -1 in two steps: cuda_ghost_pack_PRECISION for every direction, one synchronization of the
+// device, then cuda_ghost_sendrecv_packed_PRECISION for every direction
+void cuda_ghost_pack_PRECISION(cuda_vector_PRECISION phi, const int mu, cuda_comm_PRECISION_struct *c,
+                               const int amount, level_struct *l) {
+  ghost_sendrecv_mode_PRECISION(phi, mu, -1, c, amount, l, c->offset, 1);
+}
+
+// as cuda_ghost_pack_PRECISION for mu = 0..3, with one kernel: same buffers and same entries (pure copies)
+void cuda_ghost_pack_dirs_PRECISION(cuda_vector_PRECISION phi, cuda_comm_PRECISION_struct *c, const int amount,
+                                    level_struct *l) {
+  ghost_pack_dirs_PRECISION a;
+  const int offset = c->offset;
+  size_t total = 0;
+
+  for (int mu = 0; mu < 4; mu++) {
+    a.table[mu] = NULL;
+    a.buffer[mu] = NULL;
+    if (l->global_splitting[mu] > 1) {
+      int mu_dir = 2 * mu + 1, length[2] = {0, 0}, table_start = 0;
+      if (amount == _FULL_SYSTEM) {
+        length[0] = c->num_boundary_sites[2 * mu] * offset;
+        length[1] = c->num_boundary_sites[2 * mu + 1] * offset;
+      } else if (amount == _EVEN_SITES) {
+        length[0] = c->num_even_boundary_sites[2 * mu] * offset;
+        length[1] = c->num_even_boundary_sites[2 * mu + 1] * offset;
+      } else if (amount == _ODD_SITES) {
+        length[0] = c->num_odd_boundary_sites[2 * mu] * offset;
+        length[1] = c->num_odd_boundary_sites[2 * mu + 1] * offset;
+        table_start = c->num_even_boundary_sites[mu_dir];
+      }
+      if (MAX(length[0], length[1]) > c->max_length[mu]) {
+        // the buffers have to be reallocated: one direction at a time (nothing launched yet)
+        for (int nu = 0; nu < 4; nu++) cuda_ghost_pack_PRECISION(phi, nu, c, amount, l);
+        return;
+      }
+      a.table[mu] = c->boundary_table_gpu[2 * mu + 1] + table_start;
+      a.buffer[mu] = c->buffer_gpu[mu_dir];
+      total += (size_t)length[1];
+    }
+    a.end[mu] = total;
+  }
+
+  if (total > 0) {
+    constexpr size_t blockSize = 128;
+    const size_t gridSize = minGridSizeForN(total, blockSize);
+    _boundary2buffer_dirs_PRECISION<<<gridSize, blockSize>>>(phi, a, offset);
+  }
+  cuda_safe_call(cudaGetLastError());
+}
+
+void cuda_ghost_sendrecv_packed_PRECISION(cuda_vector_PRECISION phi, const int mu, cuda_comm_PRECISION_struct *c,
+                                          const int amount, level_struct *l) {
+  ghost_sendrecv_mode_PRECISION(phi, mu, -1, c, amount, l, c->offset, 2);
 }
 
 void cuda_ghost_wait_offset_PRECISION(cuda_vector_PRECISION phi, const int mu, const int dir,
@@ -327,7 +421,9 @@ void cuda_ghost_wait_offset_PRECISION(cuda_vector_PRECISION phi, const int mu, c
 #else
       _buffer2boundary<<<gridSize, blockSize>>>(phi, buffer, table, offset, num_boundary_sites, l->depth > 0);
 #endif
-      cuda_safe_call(cudaDeviceSynchronize());
+      // no synchronization: phi is only read by later work on the same stream (kernels, copies), and
+      // the ghost exchange synchronizes before handing GPU buffers to MPI
+      cuda_safe_call(cudaGetLastError());
     } else if (dir == -1) {
       if (length[1] > 0) {
         PROF_PRECISION_START(_OP_IDLE);

@@ -72,12 +72,22 @@ typedef struct
     // of the first 5*num_inner_lattice_sites entries of neighbor_table and backward_neighbor_table,
     // and two vectors (with ghost sites) for the copies of the input and output of the host vectors
     OPERATOR_TYPE_PRECISION *D_vectorized_gpu, *D_transformed_vectorized_gpu, *clover_vectorized_gpu;
+    // half-precision copies of the three (__half, void* because this header is also compiled as C)
+    // with one scale per n x n matrix (-DCUDA_HALF_COARSE_OPERATORS, coarse odd-even smoother in the
+    // solve phase), and 1 if they match the current float couplings
+    void *coarse_half_D_gpu, *coarse_half_Dt_gpu, *coarse_half_clover_gpu;
+    float *coarse_half_D_scale_gpu, *coarse_half_Dt_scale_gpu, *coarse_half_clover_scale_gpu;
+    int coarse_half_valid;
     int *neighbor_fw_gpu, *neighbor_bw_gpu;
     cuda_vector_PRECISION coarse_in_gpu, coarse_out_gpu;
     // GMRES of the odd-even smoother of a coarse level on the GPU: basis (gmres_V_cols columns of
     // l->vector_size entries), right-hand side, solution, residual and small vector
     cuda_vector_PRECISION gmres_V_gpu, gmres_b_gpu, gmres_x_gpu, gmres_r_gpu, gmres_h_gpu;
     int gmres_V_cols;
+    // -DCUDA_HALF_COARSE_OPERATORS: half-precision copy of the basis (gmres_V_cols columns of l->vector_size
+    // __half2, single precision only) and partial sums of the inner products (gmres_part_cols x 64)
+    void *gmres_Vh_gpu;
+    cuda_vector_PRECISION gmres_part_gpu;
 #endif
     // -DHALF_COARSE_OPERATORS: half-precision copies (_Float16, void* because this header is also compiled
     // as C++) of D_vectorized, D_transformed_vectorized and clover_vectorized of the odd-even operator of a
